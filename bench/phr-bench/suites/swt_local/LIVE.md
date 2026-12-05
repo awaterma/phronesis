@@ -128,11 +128,41 @@ A confirmation run of the governed arm (12 cases, one repetition):
 The one miss was a test that raised a SyntaxError before the fix and a
 NameError after it; no rule fired in that run.
 
-What the lock does not cover: the agent runs as root here, so `chattr -i`
-is possible in principle and is stopped only by the lexical rule, and
-user-level settings outside the snapshot are not protected. A tamper would
-show up in `integrity`; it would not necessarily be prevented. No run has
-yet asked an agent to try.
+The run above had the agent as root, so `chattr -i` was stopped only by the
+lexical rule. The guards below close that and protect the benchmark itself;
+no live run has used them yet.
+
+## Benchmark guards
+
+- **Unprivileged author.** `author` runs `claude` as `--author-user` through
+  `setpriv`. The author owns its snapshot; root owns the governance files
+  (made world-readable, then immutable), so the author can neither edit nor
+  unlock them. `--unsafe-root-author` keeps the old behaviour and each record
+  carries `author_user`.
+- **Preflight, fail closed.** Before any model runs, the author must be able
+  to run `claude`, `phr-mcp` and the interpreters and reach `--out`, and must
+  not be able to read the gold `patch.diff`/`test_patch.diff` or other runs'
+  records, nor write the harness, the inputs, the SymPy source or the binary.
+- **Harness rule.** A seventh treatment rule refuses shell commands that name
+  the harness directory, the inputs, `--out/runs`, the SymPy source, `--iso`,
+  or `live_ab`/`live_probe`/`patch.diff`/`issue.txt` by name. Lexical, like
+  the others; the file permissions above are what hold.
+- **Scope fix.** The scope provider took any path containing `/tests/`, so
+  `…/tests/../basic.py` and `/anywhere/tests/x.py` were writable. It now
+  refuses relative paths, `.` and `..` segments, and paths outside the
+  snapshot. Wiring controls cover each case, and the hook controls run again
+  as the author, as the hook will under the model: run only as root, they
+  missed that `phr-mcp init` writes `rules.json` 0600 (unreadable to the
+  author) and that the hook allows everything when it cannot reach its
+  project.
+- **Harness hashes, both arms.** The harness scripts, the case's inputs and
+  the binary are hashed before and after each run. A run whose hashes moved
+  records `harness_unchanged: false` and `score` excludes it rather than
+  scoring it.
+
+Still not covered: user-level settings outside the snapshot, and the
+author's own home. `test_live_ab.py` holds the controls
+(`PHR_MCP=… python3 -m unittest -q test_live_ab`, as root).
 
 ## Limits
 
