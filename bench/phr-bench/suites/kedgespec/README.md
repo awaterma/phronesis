@@ -34,6 +34,8 @@ records individual evidence. Its packaged reference adapter is CORE only.
   implementations; the adapter reports those vectors unsupported.
   [EFFECT.md](EFFECT.md) describes an experimental EFFECT boundary over a
   disposable provider. It is kept out of the qualified adapter.
+  [EXPERIMENTAL.md](EXPERIMENTAL.md) does the same for LIFECYCLE and
+  AGGREGATE over disposable local models.
 
 The benchmark is language-neutral; no native language packs enter the
 paper-policy arm. Keep preconfigured language packs in separate native-rules
