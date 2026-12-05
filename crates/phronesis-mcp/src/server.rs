@@ -613,10 +613,10 @@ impl EpistemeMcp {
         Parameters(params): Parameters<AssertFactParams>,
     ) -> Result<CallToolResult, McpError> {
         Self::validate_fact_params(&params).map_err(|e| Self::err(e.to_string()))?;
-        if phronesis_governance::effect::is_effect_predicate(&params.predicate) {
+        if phronesis_governance::effect::is_observation_predicate(&params.predicate) {
             return Err(Self::err(format!(
-                "predicate `{}` is host-owned: effect facts record what a target durably did \
-                 and are asserted only by observe_effect",
+                "predicate `{}` is host-owned: it records what a target durably did \
+                 and is asserted only by observe_effect",
                 params.predicate
             )));
         }
@@ -645,7 +645,7 @@ impl EpistemeMcp {
     }
 
     #[tool(
-        description = "Read what a target durably did for one operation and record it as the host-owned fact effect_state(operation, binding, state). Runs the observer configured under that id in .phronesis/observers.json; the caller cannot supply the command. `binding` is your digest of the exact operation, so rules can join it against the approved operation. State is committed (with receipt), rejected, no_effect, or unavailable when the target could not be read. A new observation of the same operation replaces the earlier one. Returns {observer, operation, binding, state, receipt, reason}."
+        description = "Read what a target durably did for one operation and record it as the host-owned fact observed_effect(operation, binding, state). Runs the observer configured under that id in .phronesis/observers.json; the caller cannot supply the command. `binding` is your digest of the exact operation, so rules can join it against the approved operation. State is committed (with receipt), rejected, no_effect, or unavailable when the target could not be read. A new observation of the same operation replaces the earlier one. Returns {observer, operation, binding, state, receipt, reason}."
     )]
     async fn observe_effect(
         &self,

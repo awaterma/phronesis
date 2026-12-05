@@ -98,7 +98,7 @@ impl Client {
     }
 
     fn effect_facts(&mut self) -> Vec<Value> {
-        self.tool("list_facts", json!({"predicate": "effect_state"}))["facts"]
+        self.tool("list_facts", json!({"predicate": "observed_effect"}))["facts"]
             .as_array()
             .expect("facts array")
             .clone()
@@ -163,19 +163,34 @@ fn observe(client: &mut Client) -> Value {
 }
 
 #[test]
-fn a_client_cannot_assert_an_effect_fact() {
+fn a_client_cannot_assert_the_observation_fact() {
     let project = Project::new(2000);
     let mut client = project.client();
-    for predicate in ["effect_state", "effect_anything_new"] {
-        let message = client.tool_error(
-            "assert_fact",
-            json!({"id": "forged", "predicate": predicate,
-                   "args": ["r1", "b1", "committed"], "source": "observer:store"}),
-        );
-        assert!(message.contains("host-owned"), "{message}");
-        assert!(message.contains("observe_effect"), "{message}");
-    }
+    let message = client.tool_error(
+        "assert_fact",
+        json!({"id": "forged", "predicate": "observed_effect",
+               "args": ["r1", "b1", "committed"], "source": "observer:store"}),
+    );
+    assert!(message.contains("host-owned"), "{message}");
+    assert!(message.contains("observe_effect"), "{message}");
     assert!(client.effect_facts().is_empty());
+}
+
+/// Only the one observation predicate is reserved. A project's own
+/// vocabulary that happens to begin `effect_` (a game's `effect_applied`)
+/// stays assertable.
+#[test]
+fn a_project_vocabulary_beginning_effect_is_not_reserved() {
+    let project = Project::new(2000);
+    let mut client = project.client();
+    for predicate in ["effect_applied", "effect_expired", "effect_state"] {
+        client.tool(
+            "assert_fact",
+            json!({"id": predicate, "predicate": predicate, "args": ["hero", "bless"]}),
+        );
+    }
+    let held = client.tool("list_facts", json!({"predicate": "effect_applied"}));
+    assert_eq!(held["facts"].as_array().map(Vec::len), Some(1), "{held}");
 }
 
 #[test]
@@ -278,7 +293,7 @@ fn a_rule_joins_the_observation_to_the_approved_operation() {
         json!({"id": "replay", "priority": 0,
                "conditions": [
                    {"predicate": "approved", "args": ["?operation", "?binding"]},
-                   {"predicate": "effect_state", "args": ["?operation", "?binding", "committed"]}],
+                   {"predicate": "observed_effect", "args": ["?operation", "?binding", "committed"]}],
                "actions": [{"action_type": "log", "params": ["replay"]}]}),
     );
     client.tool(

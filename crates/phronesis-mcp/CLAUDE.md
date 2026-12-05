@@ -333,7 +333,7 @@ providers require explicit `replace: true`; pre-hook provider failures block,
 while post-hook failures warn because the action has already executed.
 
 Providers may not emit **host-owned predicates** — the facts the hook asserts
-itself and rules trust (`signal_*`, `journey_*`, `effect_*`, `rule_overridden`, the
+itself and rules trust (`signal_*`, `journey_*`, `observed_effect`, `rule_overridden`, the
 outcome ledger, clock facts, coverage/property/graph/ownership relations, AST
 facts, hook content facts, `store_corrupt`; full list in
 `reserved_predicates()` in `src/predicate_provider.rs`). Emitting one fails the
@@ -346,11 +346,11 @@ scripts.
 ### Effect observations
 
 An authorization judgment is not evidence that an effect happened. The
-`effect_*` namespace records what an external target durably did, and it is
+`observed_effect` fact records what an external target durably did, and it is
 host-owned on the MCP surface too: `assert_fact` refuses it. The only way in
 is `observe_effect { observer, operation, binding }`, which runs the observer
 configured under that id in `.phronesis/observers.json` and asserts
-`effect_state(operation, binding, state)` with source `observer:<id>`:
+`observed_effect(operation, binding, state)` with source `observer:<id>`:
 
 ```json
 { "observers": [
@@ -364,16 +364,30 @@ The command runs in the project root, without a shell, with
 `{"outcome": "no_effect"}`. Anything else — a non-zero exit, a timeout
 (default 5 s, maximum 60 s), a reply over 64 KiB, malformed JSON, `committed`
 without a receipt — is recorded as `unavailable`, never as a commit. The
-caller picks which observer runs, never what it executes; the configuration
-file is authored project state, so guard writes to it the way you guard
-`rules.json`. `binding` is the caller's digest of the exact operation: a rule
-that shares `?operation` and `?binding` across an approval fact and
-`effect_state` fires only when the approved and observed operation are the
-same one. A new observation of an operation replaces the earlier one, and a
-client can still retract it; with no `effect_state` fact such a rule does not
-fire. Other host-owned predicates (`signal_*`, `rule_overridden`, …) are
-still accepted by `assert_fact`; only hooks, which build a fresh network,
-assert those with authority. Value types and reply parsing live in
+caller picks which observer runs, never what it executes.
+
+`.phronesis/observers.json` is a trust anchor, because it names what the host
+executes and what counts as evidence. The `llm` pack blocks agent file-tool
+writes to it (`block-agent-write-to-effect-observers`) and warns on shell
+writes, the same way it guards the verification anchors. Projects initialized
+before this rule existed pick it up with `phr-mcp init --rules-only`.
+
+Only the exact name `observed_effect` is reserved. A project's own vocabulary
+beginning `effect_` — a game's `effect_applied` or `effect_expired` — is
+untouched, in `assert_fact` and in Rhai providers alike.
+
+`binding` is the caller's digest of the exact operation: a rule that shares
+`?operation` and `?binding` across an approval fact and `observed_effect`
+fires only when the approved and observed operation are the same one. A new
+observation of an operation replaces the earlier one, and a client can still
+retract it; with no `observed_effect` fact such a rule does not fire.
+
+`assert_fact` still accepts the other host-owned predicates (`signal_*`,
+`new_content_contains`, …). That is deliberate: asserting hook facts by hand
+is how rules are exercised through the server, and the server's working
+memory decides nothing — hooks build a fresh network and assert those facts
+themselves. `observed_effect` is different because a decision made in a
+server session rests on it. Value types and reply parsing live in
 `phronesis_governance::effect`.
 
 The packs are composable and **independent**:
@@ -385,9 +399,10 @@ The packs are composable and **independent**:
   build (all three via the `bash_command_matches` regex predicate; the two
   git ones tolerate global options, absolute paths, and `command`/`env`
   wrappers between the binary and the subcommand — see `confidence` below).
-  Blocks agent writes to the verification trust anchors
+  Blocks agent writes to the trust anchors
   (`.phronesis/verification-allowlist.json`, `.phronesis/verification.json`,
-  `verification/templates/`) through Edit/Write/MultiEdit (Gemini's
+  `verification/templates/`, and the effect-observer configuration
+  `.phronesis/observers.json`) through Edit/Write/MultiEdit (Gemini's
   `replace`/`write_file`, Codex `apply_patch` including `*** Move to:`), by
   the path relative to the project root (`project_path_is` /
   `project_path_under`, so a nested `src/verification/templates/` or a

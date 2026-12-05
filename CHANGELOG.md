@@ -10,16 +10,20 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 - **Effect observations.** New MCP tool `observe_effect` runs an observer
   configured in `.phronesis/observers.json` and records the host-owned fact
-  `effect_state(operation, binding, state)`, where state is `committed`,
+  `observed_effect(operation, binding, state)`, where state is `committed`,
   `rejected`, `no_effect`, or `unavailable`. `phronesis-governance` gains the
   `effect` module (`EffectObservation`, `EffectObserver`, `OperationRef`).
   The server now exposes 42 tools.
+- **`.phronesis/observers.json` is a guarded trust anchor.** The `llm` pack
+  gains `block-agent-write-to-effect-observers` for file-tool writes, and the
+  shell-write warning covers the file. Run `phr-mcp init --rules-only` to add
+  the rule to an existing project.
 
 ### Changed
 
-- **`effect_*` predicates are host-owned.** MCP `assert_fact` refuses them and
-  Rhai predicate providers may not emit them. A project that already asserts
-  or emits a predicate beginning `effect_` must rename it.
+- **`observed_effect` is host-owned.** MCP `assert_fact` refuses that exact
+  predicate and Rhai predicate providers may not emit it. No prefix is
+  reserved: predicates beginning `effect_` are unaffected.
 
 ## [0.42.1]
 

@@ -118,6 +118,8 @@ const RESERVED_EXACT: &[&str] = &[
     "bug_check_outcome",
     // Store-integrity diagnostics.
     "store_corrupt",
+    // What a target durably did; asserted only by `observe_effect`.
+    phronesis_governance::effect::OBSERVED_EFFECT_PREDICATE,
     crate::rule_layers::OVERRIDE_PREDICATE,
 ];
 
@@ -129,7 +131,7 @@ const RESERVED_EXACT: &[&str] = &[
 /// name only, so a provider's own `store_opened` or `context_switch` (and
 /// vocabularies such as this repository's `change_set_*`) stays available.
 #[cfg(feature = "rhai")]
-const RESERVED_PREFIXES: &[&str] = &["signal_", "journey_", "effect_"];
+const RESERVED_PREFIXES: &[&str] = &["signal_", "journey_"];
 
 /// The host-owned predicates a project provider may not emit (C17).
 ///
@@ -523,8 +525,7 @@ mod reserved_tests {
             "proof_run_outcome",
             "signal_anything_new",
             "journey_anything_new",
-            "effect_state",
-            "effect_anything_new",
+            "observed_effect",
         ] {
             let script = format!("emit_fact(\"{host_owned}\", []);");
             assert!(
@@ -583,6 +584,8 @@ mod reserved_tests {
         // re-validated, so an over-broad prefix would block every hook call.
         for own in [
             "store_opened",
+            "effect_applied",
+            "effect_state",
             "context_switch",
             "confidence_note",
             "proof_reviewed",

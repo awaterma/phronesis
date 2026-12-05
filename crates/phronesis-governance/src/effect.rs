@@ -5,28 +5,28 @@
 //! one fact shape rules join on:
 //!
 //! ```text
-//! effect_state(operation, binding, committed | rejected | no_effect | unavailable)
+//! observed_effect(operation, binding, committed | rejected | no_effect | unavailable)
 //! ```
 //!
 //! `binding` is the caller's digest of the exact operation, so a rule can
 //! require that the approved, presented, and observed operation are the same
-//! one by sharing the variable. The `effect_` namespace is host-owned: hosts
-//! reserve [`EFFECT_PREDICATE_PREFIX`] against extension and client facts and
-//! assert it only from an [`EffectObserver`].
+//! one by sharing the variable. The predicate is host-owned: hosts reserve
+//! exactly [`OBSERVED_EFFECT_PREDICATE`] against extension and client facts
+//! and assert it only from an [`EffectObserver`]. Nothing else is reserved,
+//! so a project's own vocabulary beginning `effect_` (a game's
+//! `effect_applied`) is untouched.
 //!
 //! Pure values and parsing only. Reaching the target is the host's concern.
 
 use phr::Fact;
 use serde::{Deserialize, Serialize};
 
-/// Namespace of host-owned effect facts.
-pub const EFFECT_PREDICATE_PREFIX: &str = "effect_";
-/// The observation fact: `effect_state(operation, binding, state)`.
-pub const EFFECT_STATE_PREDICATE: &str = "effect_state";
+/// The observation fact: `observed_effect(operation, binding, state)`.
+pub const OBSERVED_EFFECT_PREDICATE: &str = "observed_effect";
 
-/// True when `predicate` belongs to the host-owned effect namespace.
-pub fn is_effect_predicate(predicate: &str) -> bool {
-    predicate.starts_with(EFFECT_PREDICATE_PREFIX)
+/// True when `predicate` is the host-owned observation fact.
+pub fn is_observation_predicate(predicate: &str) -> bool {
+    predicate == OBSERVED_EFFECT_PREDICATE
 }
 
 /// Identity of one operation: its caller-chosen id and the digest that binds
@@ -59,7 +59,7 @@ pub enum EffectObservation {
 }
 
 impl EffectObservation {
-    /// The third argument of the `effect_state` fact.
+    /// The third argument of the `observed_effect` fact.
     pub fn state(&self) -> &'static str {
         match self {
             Self::Committed { .. } => "committed",
@@ -129,11 +129,11 @@ pub trait EffectObserver {
     fn observe(&self, operation: &OperationRef) -> EffectObservation;
 }
 
-/// Id of the single `effect_state` fact an observer holds for an operation.
+/// Id of the single `observed_effect` fact an observer holds for an operation.
 /// A later observation replaces the earlier one under the same id.
 pub fn observation_fact_id(observer: &str, operation: &OperationRef) -> String {
     format!(
-        "effect-state:{observer}:{}:{}",
+        "observed-effect:{observer}:{}:{}",
         operation.operation, operation.binding
     )
 }
@@ -147,7 +147,7 @@ pub fn observation_fact(
 ) -> Fact {
     Fact {
         id: observation_fact_id(observer, operation),
-        predicate: EFFECT_STATE_PREDICATE.to_string(),
+        predicate: OBSERVED_EFFECT_PREDICATE.to_string(),
         args: vec![
             operation.operation.clone(),
             operation.binding.clone(),
@@ -212,13 +212,15 @@ mod tests {
             receipt: "x".to_string(),
         };
         let fact = observation_fact("store", &operation(), &committed, 9);
-        assert_eq!(fact.predicate, "effect_state");
+        assert_eq!(fact.predicate, "observed_effect");
         assert_eq!(fact.args, ["r1", "b1", "committed"]);
         assert_eq!(fact.source.as_deref(), Some("observer:store"));
         assert_eq!(fact.timestamp, 9);
         let later = observation_fact("store", &operation(), &EffectObservation::Rejected, 10);
         assert_eq!(fact.id, later.id);
-        assert!(is_effect_predicate(&fact.predicate));
-        assert!(!is_effect_predicate("side_effect_state"));
+        assert!(is_observation_predicate(&fact.predicate));
+        for own in ["effect_applied", "effect_state", "observed_effects"] {
+            assert!(!is_observation_predicate(own), "{own}");
+        }
     }
 }
