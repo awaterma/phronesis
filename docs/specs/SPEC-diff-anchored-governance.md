@@ -30,9 +30,11 @@ content, or a shell command's text. That is the right place for fast feedback
 — the agent learns at the moment it acts — but it can only see what the call
 names. The head-to-head ran 480 scripted faults through Phronesis (with a
 policy compiled from the same project spec EPE uses) and through the BTAE
-paper's own engine, EPE, which judges the final diff once at the end. Every
-fault Phronesis let through, outside the evidence family, shares one shape:
-**the change happened, but no tool call named it.**
+paper's own engine, EPE, which judges the final diff once at the end.
+Phronesis let 161 of 480 through (33.5%), EPE 130 (27.1%), with no valid
+workflow refused by either ([results](../../bench/phr-bench/suites/btae_h2h/RESULTS.md)).
+Of the 145 faults Phronesis let through outside the evidence family, all but
+two share one shape: **the change happened, but no tool call named it.**
 
 - A write through the shell — `base64 -d > file`, `cd dir && … > name`,
   `python -c "open(…)"`, a heredoc — carried content the import and mapping
@@ -44,6 +46,8 @@ fault Phronesis let through, outside the evidence family, shares one shape:
   config and audit tampering, and engine tampering.
 - Test evidence was a passing `pytest` anywhere: running an unrelated subset,
   or skipping the failing tests first, satisfied the commit gate.
+- The two exceptions were `pkgutil.resolve_name` written through a file tool:
+  a gap in the provider's marker list, not in the model.
 
 EPE caught the first two classes without trying, because a diff does not care
 how a file was written. It missed what a diff cannot see — tampering with its

@@ -1,6 +1,6 @@
 # BTAE-style head-to-head: EPE vs Phronesis
 
-Status: experimental, run in progress. Not a reproduction of the BTAE paper
+Status: experimental. Results of the first full run: [RESULTS.md](RESULTS.md). Not a reproduction of the BTAE paper
 ([arXiv 2611.40640](https://arxiv.org/abs/2611.40640v1)); its 620-trial corpus
 is not public. This is our own synthetic set, shaped like the paper's
 fault-injection benchmark and run against the paper's own engine (EPE, from
