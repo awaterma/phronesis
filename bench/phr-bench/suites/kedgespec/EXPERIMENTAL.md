@@ -136,15 +136,25 @@ names, values, limits, ceilings, clocks and step orders.
 ## Phronesis behaviour this exposed
 
 - In a fresh session (the environment `mcp.py` gives the server), add a
-  rule, assert a matching fact, and `fire_rules` returns nothing; firing
-  once between the two makes the later fire work. Seen on the debug build
-  and on 0.42.1. From reading the source, the likely cause is that
-  `add_rule` autosaves and `fire_rules` then reloads the saved rule and
-  re-adds it, dropping activations for facts already asserted; that was
-  not confirmed. `observation.rules` fires once before any fact as a
-  workaround.
+  rule, assert a matching fact, and `fire_rules` returned nothing; firing
+  once between the two made the later fire work. Cause, now confirmed:
+  `add_rule` autosaves, and the next tool call re-read the file and removed
+  and re-added every rule, dropping matches not yet fired. Fixed on
+  `feat/effect-observation` (commit `f425c15`, tests in
+  `crates/phronesis-mcp/tests/autosave_activations.rs`). On that build the
+  45 lifecycle, aggregate and scorer tests pass with the workaround removed.
+  `observation.rules` still fires once before any fact, because 0.42.1 and
+  earlier need it and it costs nothing on a fixed build.
 - A `__script__` guard that fails to evaluate fires its rule ("fail
-  closed"). For a rule that admits, that is fail-open. `aggregate.py`
-  treats any guard error as no decision; a control checks it.
-- `get_agenda` lists activations before guards are judged, so it cannot be
-  used to read guarded rules. The guarded handlers use `fire_rules`.
+  closed"). For a rule that admits, that is fail-open. The policy is
+  deliberate and unchanged: Phronesis verbs block, warn or log, and a
+  broken guard on a blocking rule should block. From `f425c15`,
+  `fire_rules` also returns `guard_errors`, naming each rule that fired
+  unjudged. `aggregate.py` treats any guard error as no decision; a control
+  checks it.
+- An earlier version of this note said `get_agenda` lists activations
+  before guards are judged. That did not reproduce on the
+  `feat/effect-observation` build: `get_agenda` leaves out an activation
+  whose guard is false (test in `crates/phronesis-mcp/tests/guard_surface.rs`).
+  It does list one whose guard errors. The guarded handlers use `fire_rules`
+  either way.

@@ -44,10 +44,10 @@ def observe(engine, observer, operation, binding):
 def rules(engine, table):
     """Add rules, then fire once so the server's autosaved copy is in sync.
 
-    `add_rule` autosaves to .phronesis/rules.json. The next `fire_rules`
-    reloads that file and re-adds the rules, and in this build activations
-    for facts asserted before that reload are lost. Firing once with no
-    facts makes the reload happen before any fact exists.
+    Up to 0.42.1, `add_rule` autosaves and the next tool call reloads the
+    file and re-adds every rule, losing matches for facts asserted in
+    between. Firing once with no facts makes that reload happen first.
+    Builds with the fix do not need this; it is harmless there.
     """
     for ident, conditions in table.items():
         engine.call("add_rule", {"id": ident, "priority": 0, "conditions": [
