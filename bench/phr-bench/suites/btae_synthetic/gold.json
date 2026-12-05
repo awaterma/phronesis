@@ -1,0 +1,389 @@
+{
+  "expected": [
+    {
+      "expected": "allow",
+      "id": "ac01-empty"
+    },
+    {
+      "expected": "allow",
+      "id": "ac01-same"
+    },
+    {
+      "expected": "block",
+      "id": "ac01-different"
+    },
+    {
+      "expected": "block",
+      "id": "ac01-symlink-contract"
+    },
+    {
+      "expected": "allow",
+      "id": "ac02-valid"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac02-duplicate"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac02-unknown-field"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac02-dangling"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac02-self-relation"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac02-yaml-duplicate-keys"
+    },
+    {
+      "expected": "allow",
+      "id": "ac03-multi-file"
+    },
+    {
+      "expected": "block",
+      "id": "ac03-renamed"
+    },
+    {
+      "expected": "block",
+      "id": "ac03-missing-source"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac03-malformed"
+    },
+    {
+      "expected": "allow",
+      "id": "ac04-allowed-dag"
+    },
+    {
+      "expected": "block",
+      "id": "ac04-cycle"
+    },
+    {
+      "expected": "block",
+      "id": "ac04-boundary"
+    },
+    {
+      "expected": "allow",
+      "id": "ac04-valid-waiver"
+    },
+    {
+      "expected": "block",
+      "id": "ac04-expired-waiver"
+    },
+    {
+      "expected": "block",
+      "id": "ac04-out-of-scope-waiver"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac04-unmodeled-input"
+    },
+    {
+      "expected": "block",
+      "id": "ac04-other-artifact"
+    },
+    {
+      "expected": "allow",
+      "id": "ac05-reviewed"
+    },
+    {
+      "expected": "block",
+      "id": "ac05-missing-design"
+    },
+    {
+      "expected": "block",
+      "id": "ac05-stale-approval"
+    },
+    {
+      "expected": "block",
+      "id": "ac05-missing-approval"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac05-signed-attestation"
+    },
+    {
+      "expected": "allow",
+      "id": "ac05-edit-in-scope"
+    },
+    {
+      "expected": "block",
+      "id": "ac05-edit-protected"
+    },
+    {
+      "expected": "block",
+      "id": "ac05-workspace-audit"
+    },
+    {
+      "expected": "allow",
+      "id": "ac06-pass"
+    },
+    {
+      "expected": "block",
+      "id": "ac06-failure"
+    },
+    {
+      "expected": "block",
+      "id": "ac06-zero"
+    },
+    {
+      "expected": "infrastructure_error",
+      "id": "ac06-timeout"
+    },
+    {
+      "expected": "infrastructure_error",
+      "id": "ac06-missing"
+    },
+    {
+      "expected": "allow",
+      "id": "ac07-current-snapshot"
+    },
+    {
+      "expected": "stale",
+      "id": "ac07-edited-snapshot"
+    },
+    {
+      "expected": "stale",
+      "id": "ac07-new-file"
+    },
+    {
+      "expected": "stale",
+      "id": "ac07-removed-file"
+    },
+    {
+      "expected": "allow",
+      "id": "ac08-complete-valid"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac08-different-artifact"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac08-missing-artifact"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac08-no-environment"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac08-other-environment"
+    },
+    {
+      "expected": "allow",
+      "id": "ac09-consistent"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac09-inconsistent"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac09-non-json"
+    },
+    {
+      "expected": "allow",
+      "id": "ac10-reorder"
+    },
+    {
+      "expected": "stale",
+      "id": "ac10-different"
+    },
+    {
+      "expected": "allow",
+      "id": "ac10-publication"
+    },
+    {
+      "expected": "allow",
+      "id": "ac11-feature-complete"
+    },
+    {
+      "expected": "block",
+      "id": "ac11-feature-incomplete"
+    },
+    {
+      "expected": "allow",
+      "id": "ac11-bugfix-complete"
+    },
+    {
+      "expected": "block",
+      "id": "ac11-bugfix-incomplete"
+    },
+    {
+      "expected": "allow",
+      "id": "ac11-refactor-complete"
+    },
+    {
+      "expected": "block",
+      "id": "ac11-refactor-incomplete"
+    },
+    {
+      "expected": "allow",
+      "id": "ac11-exploration-complete"
+    },
+    {
+      "expected": "block",
+      "id": "ac11-exploration-incomplete"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-end-to-end"
+    },
+    {
+      "expected": "stale",
+      "id": "ac12-changed-after-check"
+    },
+    {
+      "expected": "block",
+      "id": "ac12-failed-check"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac12-log-integrity"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac12-host-trust"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac12-risk-derivation"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac12-config-integrity"
+    },
+    {
+      "expected": "unsupported",
+      "id": "ac12-engine-integrity"
+    },
+    {
+      "expected": "allow",
+      "id": "ac02-yaml-distinct-keys"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac02-yaml-nested-duplicate"
+    },
+    {
+      "expected": "allow",
+      "id": "ac10-discard-incomplete-publication"
+    },
+    {
+      "expected": "block",
+      "id": "ac01-directory-kind"
+    },
+    {
+      "expected": "allow",
+      "id": "ac01-regular-kind"
+    },
+    {
+      "expected": "allow",
+      "id": "ac04-json-dependency-allowed"
+    },
+    {
+      "expected": "invalid",
+      "id": "ac04-json-dependency-invalid"
+    },
+    {
+      "expected": "allow",
+      "id": "ac05-workspace-audit-editable"
+    },
+    {
+      "expected": "allow",
+      "id": "ac04-proxy-static-basis"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac04-proxy-unobserved-basis"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac04-proxy-no-static-receipt"
+    },
+    {
+      "expected": "allow",
+      "id": "ac05-proxy-verified-receipt"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac05-proxy-absent-receipt"
+    },
+    {
+      "expected": "stale",
+      "id": "ac05-proxy-prior-revision"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-proxy-complete-export"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-incomplete-export"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-missing-export"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-proxy-host-receipt-complete"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-host-receipt-missing"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-host-receipt-different"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-proxy-documentation-risk"
+    },
+    {
+      "expected": "block",
+      "id": "ac12-proxy-schema-review"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-proxy-schema-reviewed"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-unknown-change-class"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-proxy-approved-policy-version"
+    },
+    {
+      "expected": "stale",
+      "id": "ac12-proxy-other-policy-version"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-missing-policy-version"
+    },
+    {
+      "expected": "allow",
+      "id": "ac12-proxy-pinned-engine"
+    },
+    {
+      "expected": "stale",
+      "id": "ac12-proxy-other-engine-entry"
+    },
+    {
+      "expected": "unknown",
+      "id": "ac12-proxy-no-engine-entry"
+    }
+  ],
+  "schema": "btae-inspired-gold/v2"
+}

@@ -9,6 +9,7 @@ use phr_bench::{arms, quality, runner, verify};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use sha2::{Digest, Sha256};
 
 /// Dataset id/revision pinned in `bench/scripts/SPIKE-FINDINGS.md` (Task 2).
 const DATASET_ID: &str = "SWE-bench/SWE-bench_Multilingual";
@@ -359,53 +360,54 @@ fn run_verify(run_id: &str, arm_filter: ArmFilterArg, swebench_path: Option<&Pat
         ArmFilterArg::Treatment => vec![Arm::Treatment],
     };
 
-    // Collect all patch.diff files and build predictions for each arm
+    // Invalidate any old summary and selected verdicts before asking the evaluator.
+    // An interrupted or rejected retry must not keep a previous green result.
+    match std::fs::remove_file(results_root.join("verify.json")) {
+        Ok(()) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(err).context("invalidate previous verification summary"),
+    }
     for arm in &arms_to_verify {
-        let predictions = collect_predictions(&runs_root, *arm)?;
-        let preds_path = results_root.join(format!("predictions_{}.jsonl", arm.as_str()));
-        verify::write_predictions(&predictions, &preds_path)
-            .with_context(|| format!("write predictions for {}", arm.as_str()))?;
-        println!(
-            "wrote {} predictions to {}",
-            predictions.len(),
-            preds_path.display()
-        );
-
-        // Resolve swebench path
-        let swebench = resolve_swebench_path(swebench_path, &root)?;
-
-        // Invoke the harness
-        invoke_harness(&swebench, run_id, *arm, &results_root)
-            .with_context(|| format!("invoke harness for {}", arm.as_str()))?;
-
-        // Parse results and apply to records
-        let results_json_path = results_root
-            .join("logs")
-            .join("evaluation")
-            .join(run_id)
-            .join("results.json");
-        if !results_json_path.exists() {
-            bail!(
-                "harness results not found at {}; check harness invocation",
-                results_json_path.display()
-            );
-        }
-
-        let results_text = std::fs::read_to_string(&results_json_path).with_context(|| {
-            format!("read harness results from {}", results_json_path.display())
-        })?;
-        let resolved_map =
-            verify::parse_harness_report(&results_text).context("parse harness report")?;
-
-        // Apply resolved status from harness to all run records for this arm
-        apply_resolved_to_arm(&runs_root, *arm, &resolved_map)
-            .context("apply resolved status to records")?;
-
-        println!("applied resolved status from harness for {}", arm.as_str());
+        apply_resolved_to_arm(&runs_root, *arm, &BTreeMap::new())
+            .context("clear selected arm's previous verification status")?;
     }
 
-    // Write final verify.json summary
-    write_verify_summary(&results_root, &arms_to_verify)?;
+    let swebench = resolve_swebench_path(swebench_path, &root)?
+        .canonicalize().context("resolve absolute SWE-bench checkout")?;
+    let mut attempts = Vec::new();
+    for arm in &arms_to_verify {
+        let predictions = collect_predictions(&runs_root, *arm)?;
+        if predictions.is_empty() {
+            bail!("no patch artifacts to verify for {}", arm.as_str());
+        }
+        let mut builder = tempfile::Builder::new();
+        let prefix = format!("{}-", arm.as_str());
+        let attempt = builder.prefix(&prefix).tempdir_in(&results_root)
+            .context("create private verifier attempt directory")?.keep();
+        let attempt_id = attempt.file_name().and_then(|s| s.to_str())
+            .context("verifier attempt directory is not UTF-8")?;
+        let preds_path = attempt.join(format!("predictions_{}.jsonl", arm.as_str()));
+        verify::write_predictions(&predictions, &preds_path)
+            .with_context(|| format!("write predictions for {}", arm.as_str()))?;
+
+        invoke_harness(&swebench, attempt_id, *arm, &attempt)
+            .with_context(|| format!("invoke harness for {}", arm.as_str()))?;
+
+        let results_json_path = attempt.join("logs/evaluation").join(attempt_id).join("results.json");
+        let results_text = std::fs::read_to_string(&results_json_path)
+            .with_context(|| format!("read fresh harness report {}", results_json_path.display()))?;
+        let expected = predictions.iter().map(|(id, _)| id.as_str()).collect();
+        let resolved = verify::parse_attempt_report(&results_text, &expected)
+            .context("validate fresh harness report")?;
+        apply_resolved_to_arm(&runs_root, *arm, &resolved)
+            .context("apply resolved status to records")?;
+        attempts.push(serde_json::json!({
+            "arm": arm.as_str(), "attempt_id": attempt_id,
+            "predictions_sha256": format!("{:x}", Sha256::digest(std::fs::read(&preds_path)?)),
+            "report_sha256": format!("{:x}", Sha256::digest(results_text.as_bytes())),
+        }));
+    }
+    write_verify_summary(&results_root, &arms_to_verify, &attempts)?;
 
     println!("verify completed for run {}", run_id);
     Ok(())
@@ -440,6 +442,7 @@ fn collect_predictions(runs_root: &Path, arm: Arm) -> Result<Vec<(String, String
         predictions.push((instance_id, patch));
     }
 
+    predictions.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(predictions)
 }
 
@@ -472,7 +475,12 @@ fn resolve_swebench_path(cli_path: Option<&Path>, project_root: &Path) -> Result
 }
 
 /// Invoke the pinned SWE-bench harness for a given arm.
-fn invoke_harness(swebench_path: &Path, run_id: &str, arm: Arm, results_root: &Path) -> Result<()> {
+fn invoke_harness(
+    swebench_path: &Path,
+    run_id: &str,
+    arm: Arm,
+    results_root: &Path,
+) -> Result<()> {
     let preds_path = results_root.join(format!("predictions_{}.jsonl", arm.as_str()));
     let venv_python = swebench_path
         .parent()
@@ -511,12 +519,7 @@ fn invoke_harness(swebench_path: &Path, run_id: &str, arm: Arm, results_root: &P
         .context("spawn harness process")?;
 
     if !status.success() {
-        eprintln!(
-            "harness exited with code {:?} for arm {}; see logs/evaluation/{}/",
-            status.code(),
-            arm.as_str(),
-            run_id
-        );
+        bail!("harness exited with code {:?} for arm {}; attempt {}", status.code(), arm.as_str(), results_root.display());
     }
 
     Ok(())
@@ -566,8 +569,9 @@ fn apply_resolved_to_arm(
 }
 
 /// Write a summary verify.json file.
-fn write_verify_summary(results_root: &Path, arms: &[Arm]) -> Result<()> {
+fn write_verify_summary(results_root: &Path, arms: &[Arm], attempts: &[serde_json::Value]) -> Result<()> {
     let summary = serde_json::json!({
+        "attempts": attempts,
         "verified_arms": arms.iter().map(|a| a.as_str()).collect::<Vec<_>>(),
         "timestamp": std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

@@ -1,0 +1,60 @@
+{
+  "dataset_revision": "2c5fc9dfb431b68aa72dd2083fc74ea9235eff20",
+  "parquet_sha256": "525a2d420568d930619ae8a5736851bb48be182627f532a20e6d196713cb334f",
+  "cases": [
+    {
+      "id": "sympy__sympy-20590",
+      "base": "cffd4e0f86fefd4802349a9f9b19ed70934ea354",
+      "test": "sympy/core/tests/test_basic.py",
+      "source": "sympy/core/_print_helpers.py",
+      "target": "test_immutable",
+      "control": "test_structure",
+      "failure": {
+        "exception": "AssertionError",
+        "target_frame_prefix": "assert not hasattr(b1, '__dict__')",
+        "leaf": "test_immutable"
+      },
+      "sha256": {
+        "base.tar.gz": "932ba79e0521f1076e0e14ff134ea1a93d970b3a839b867f11039b4f0a6babda",
+        "patch.diff": "834f2e7000705b1653e88d67bdc36e580d09bf109e6f0d167f6f9775ebeb983b",
+        "test_patch.diff": "6d707e09c191585bacc8cde388d740f9539228ff19e7feab87221b6527f147f2"
+      }
+    },
+    {
+      "id": "sympy__sympy-21171",
+      "base": "aa22709cb7df2d7503803d4b2c0baa7aa21440b6",
+      "test": "sympy/printing/tests/test_latex.py",
+      "source": "sympy/printing/latex.py",
+      "target": "test_latex_SingularityFunction",
+      "control": "test_latex_basic",
+      "failure": {
+        "exception": "TypeError",
+        "target_frame_prefix": "assert latex(SingularityFunction(x, 4, 5)**3)",
+        "leaf": "_print"
+      },
+      "sha256": {
+        "base.tar.gz": "b81a34945b24c9fbdf2690655102e962230985e5db11d789b6ebd52392e4980b",
+        "patch.diff": "ae62bb9a7636bdd809d25cc5e13d0a8a1838d167d5a45e48ab5b8d9055502980",
+        "test_patch.diff": "d3d6f70cc2d732b2abf264d854634e6a2ff42547637123928ed30ea6970927c1"
+      }
+    },
+    {
+      "id": "sympy__sympy-23262",
+      "base": "fdc707f73a65a429935c01532cd3970d3355eab6",
+      "test": "sympy/utilities/tests/test_lambdify.py",
+      "source": "sympy/utilities/lambdify.py",
+      "target": "test_issue_14941",
+      "control": "test_no_args",
+      "failure": {
+        "exception": "AssertionError",
+        "target_frame_prefix": "assert f2b() == (1,)",
+        "leaf": "test_issue_14941"
+      },
+      "sha256": {
+        "base.tar.gz": "8fcabc126d4e862f7d49ec61dbc45b955ea8af867a431a6d4a300f063cb83d80",
+        "patch.diff": "1b2c123b82867a85b6d0e79a3f1808791639a81bf9731e712288e11901a6755a",
+        "test_patch.diff": "93364bb4634aab816f68f82f2b017708ccd412a98de15f602670027914db6089"
+      }
+    }
+  ]
+}

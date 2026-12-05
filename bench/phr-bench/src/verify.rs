@@ -1,6 +1,6 @@
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Write predictions in SWE-bench JSONL format: one instance per line.
@@ -72,6 +72,53 @@ pub fn parse_harness_report(json: &str) -> Result<BTreeMap<String, bool>> {
     }
 
     Ok(result)
+}
+
+/// Validate the pinned SWE-bench schema-2 receipt for this attempt.
+/// Infra/ambiguous IDs overlay the primary outcomes; they never score as false.
+pub fn parse_attempt_report(json: &str, expected: &BTreeSet<&str>) -> Result<BTreeMap<String, bool>> {
+    #[derive(Deserialize)]
+    struct Report {
+        schema_version: u32,
+        submitted_ids: Vec<String>,
+        resolved_ids: Vec<String>,
+        unresolved_ids: Vec<String>,
+        error_ids: Vec<String>,
+        empty_patch_ids: Vec<String>,
+        infra_failure_ids: Vec<String>,
+        ambiguous_failure_ids: Vec<String>,
+    }
+
+    let report: Report = serde_json::from_str(json).context("parse SWE-bench schema-2 receipt")?;
+    ensure!(report.schema_version == 2, "unsupported SWE-bench report schema");
+    let submitted: BTreeSet<_> = report.submitted_ids.iter().map(String::as_str).collect();
+    ensure!(&submitted == expected && submitted.len() == report.submitted_ids.len(),
+            "SWE-bench submitted IDs differ from this arm's predictions");
+    let primary = [
+        (&report.resolved_ids, Some(true)),
+        (&report.unresolved_ids, Some(false)),
+        (&report.empty_patch_ids, Some(false)),
+        (&report.error_ids, None),
+    ];
+    let mut observed = BTreeSet::new();
+    let mut scored = BTreeMap::new();
+    let infrastructure: BTreeSet<_> = report.infra_failure_ids.iter()
+        .chain(&report.ambiguous_failure_ids).map(String::as_str).collect();
+    for (ids, verdict) in primary {
+        for id in ids {
+            let name = id.as_str();
+            ensure!(submitted.contains(name) && observed.insert(name),
+                    "SWE-bench terminal ID is unexpected or repeated: {name}");
+            if infrastructure.contains(name) {
+                ensure!(verdict != Some(true), "resolved ID also has an infrastructure failure: {name}");
+            } else if let Some(value) = verdict {
+                scored.insert(id.clone(), value);
+            }
+        }
+    }
+    ensure!(observed == submitted && infrastructure.is_subset(&observed),
+            "SWE-bench receipt has missing or unexpected terminal IDs");
+    Ok(scored)
 }
 
 /// Apply resolved status from harness report to run records.

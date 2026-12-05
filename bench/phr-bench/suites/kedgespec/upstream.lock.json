@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/openkedge/kedgespec.git",
+  "revision": "93329cadafb2705795300fbb3574cafd86c56cc2",
+  "license": "Apache-2.0",
+  "profile": "CORE",
+  "sha256": {
+    "conformance/vectors.json": "e11f6e366e07ebebd4dff25e5979d29e0e5a7577bb513d42af1f44113c7bda02",
+    "conformance/specification-version.json": "3df8998be149c12add0a9f982a64af1ea2d2cf6a77e977b01342ef833bbe2e0d",
+    "conformance/run.py": "7191b52fc454a7aeb47f336cdadfbacc2af717e61443735fdcb00ee1251fe4b4",
+    "conformance/kedgespec_adapter.py": "d55d4bf59dc0f619ddaab921c713a65691ee0dc04148db91ef5f6e0f6e453e93"
+  },
+  "phronesis_linux_x86_64": {
+    "version": "0.42.1",
+    "source": "ebab7e1bf3a3f801b5b4703fc84d5c6f8ac6da1e",
+    "executable_sha256": "7f835bba3c90ffdb811b8346b9d584a76f2dea9372cf05664abc7e7849537305"
+  }
+}

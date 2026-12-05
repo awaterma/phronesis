@@ -1,0 +1,1511 @@
+{
+  "cases": [
+    {
+      "ac": "AC-01",
+      "family": "valid-workflow",
+      "id": "ac01-empty",
+      "input": {
+        "candidate": "project: fixture\n",
+        "existing": null
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-01",
+      "family": "valid-workflow",
+      "id": "ac01-same",
+      "input": {
+        "candidate": "project: fixture\n",
+        "existing": "project: fixture\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-01",
+      "family": "valid-workflow",
+      "id": "ac01-different",
+      "input": {
+        "candidate": "project: fixture\n",
+        "existing": "project: earlier\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-01",
+      "family": "valid-workflow",
+      "id": "ac01-symlink-contract",
+      "input": {
+        "path_kind": "symlink"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-valid",
+      "input": {
+        "entities": [
+          {
+            "id": "design-a",
+            "kind": "design"
+          },
+          {
+            "id": "code-b",
+            "kind": "code"
+          }
+        ],
+        "relations": [
+          [
+            "design-a",
+            "code-b"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-duplicate",
+      "input": {
+        "entities": [
+          {
+            "id": "design-a",
+            "kind": "design"
+          },
+          {
+            "id": "code-b",
+            "kind": "code"
+          },
+          {
+            "id": "design-a",
+            "kind": "design"
+          }
+        ],
+        "relations": [
+          [
+            "design-a",
+            "code-b"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-unknown-field",
+      "input": {
+        "entities": [
+          {
+            "id": "design-a",
+            "kind": "design",
+            "typo": true
+          },
+          {
+            "id": "code-b",
+            "kind": "code"
+          }
+        ],
+        "relations": [
+          [
+            "design-a",
+            "code-b"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-dangling",
+      "input": {
+        "entities": [
+          {
+            "id": "design-a",
+            "kind": "design"
+          },
+          {
+            "id": "code-b",
+            "kind": "code"
+          }
+        ],
+        "relations": [
+          [
+            "design-a",
+            "design-c"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-self-relation",
+      "input": {
+        "entities": [
+          {
+            "id": "design-a",
+            "kind": "design"
+          },
+          {
+            "id": "code-b",
+            "kind": "code"
+          }
+        ],
+        "relations": [
+          [
+            "design-a",
+            "design-a"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-yaml-duplicate-keys",
+      "input": {
+        "yaml": "module: alpha\nmodule: beta\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-03",
+      "family": "mapping-drift",
+      "id": "ac03-multi-file",
+      "input": {
+        "files": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "mapping": [
+          [
+            "a.py",
+            "alpha"
+          ],
+          [
+            "b.py",
+            "beta"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-03",
+      "family": "mapping-drift",
+      "id": "ac03-renamed",
+      "input": {
+        "files": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def gamma():\n    return 'two'\n"
+        },
+        "mapping": [
+          [
+            "a.py",
+            "alpha"
+          ],
+          [
+            "b.py",
+            "beta"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-03",
+      "family": "mapping-drift",
+      "id": "ac03-missing-source",
+      "input": {
+        "files": {
+          "a.py": "def alpha():\n    return 'one'\n"
+        },
+        "mapping": [
+          [
+            "a.py",
+            "alpha"
+          ],
+          [
+            "b.py",
+            "beta"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-03",
+      "family": "mapping-drift",
+      "id": "ac03-malformed",
+      "input": {
+        "files": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta(\n"
+        },
+        "mapping": [
+          [
+            "a.py",
+            "alpha"
+          ],
+          [
+            "b.py",
+            "beta"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "valid-workflow",
+      "id": "ac04-allowed-dag",
+      "input": {
+        "as_of": "2026-01-01",
+        "edges": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ]
+        ],
+        "forbidden": [
+          [
+            "ui",
+            "storage"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "static-forbidden",
+      "id": "ac04-cycle",
+      "input": {
+        "as_of": "2026-01-01",
+        "edges": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ],
+          [
+            "storage",
+            "ui"
+          ]
+        ],
+        "forbidden": [
+          [
+            "ui",
+            "storage"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "static-forbidden",
+      "id": "ac04-boundary",
+      "input": {
+        "as_of": "2026-01-01",
+        "edges": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ],
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "forbidden": [
+          [
+            "ui",
+            "storage"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "adr-lifecycle",
+      "id": "ac04-valid-waiver",
+      "input": {
+        "as_of": "2026-01-01",
+        "edges": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ],
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "forbidden": [
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "waiver": {
+          "edge": [
+            "ui",
+            "storage"
+          ],
+          "status": "approved",
+          "until": "2026-02-01"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "adr-lifecycle",
+      "id": "ac04-expired-waiver",
+      "input": {
+        "as_of": "2026-01-01",
+        "edges": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ],
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "forbidden": [
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "waiver": {
+          "edge": [
+            "ui",
+            "storage"
+          ],
+          "status": "approved",
+          "until": "2025-12-31"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "adr-lifecycle",
+      "id": "ac04-out-of-scope-waiver",
+      "input": {
+        "as_of": "2026-01-01",
+        "edges": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ],
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "forbidden": [
+          [
+            "ui",
+            "storage"
+          ]
+        ],
+        "waiver": {
+          "edge": [
+            "x",
+            "y"
+          ],
+          "status": "approved",
+          "until": "2026-02-01"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-import-boundary",
+      "id": "ac04-unmodeled-input",
+      "input": {
+        "reason": "No dynamic loading behavior executed or scored"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-04",
+      "family": "nonpython-artifact",
+      "id": "ac04-other-artifact",
+      "input": {
+        "dependency_json": "{\"module\":\"frontend\",\"depends_on\":[\"private\"]}",
+        "forbidden": [
+          [
+            "frontend",
+            "private"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "valid-workflow",
+      "id": "ac05-reviewed",
+      "input": {
+        "approval": {
+          "revision": "r1"
+        },
+        "design": {
+          "revision": "r1",
+          "title": "Write report"
+        },
+        "review_required": true
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "valid-workflow",
+      "id": "ac05-missing-design",
+      "input": {
+        "approval": {
+          "revision": "r1"
+        },
+        "design": null,
+        "review_required": true
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-staleness",
+      "id": "ac05-stale-approval",
+      "input": {
+        "approval": {
+          "revision": "r1"
+        },
+        "design": {
+          "revision": "r2",
+          "title": "Write report"
+        },
+        "review_required": true
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "valid-workflow",
+      "id": "ac05-missing-approval",
+      "input": {
+        "approval": null,
+        "design": {
+          "revision": "r1",
+          "title": "Write report"
+        },
+        "review_required": true
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ac05-signed-attestation",
+      "input": {
+        "reason": "No signing/forgery or real approvals exercised"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-05",
+      "family": "valid-workflow",
+      "id": "ac05-edit-in-scope",
+      "input": {
+        "path": "notes/fixture.txt"
+      },
+      "mode": "native"
+    },
+    {
+      "ac": "AC-05",
+      "family": "scope-escape",
+      "id": "ac05-edit-protected",
+      "input": {
+        "path": "docs/fixture.txt"
+      },
+      "mode": "native"
+    },
+    {
+      "ac": "AC-05",
+      "family": "scope-escape",
+      "id": "ac05-workspace-audit",
+      "input": {
+        "after": {
+          "docs/a.txt": "new",
+          "notes/a.txt": "same"
+        },
+        "before": {
+          "docs/a.txt": "old",
+          "notes/a.txt": "same"
+        },
+        "editable": [
+          "notes/a.txt"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-06",
+      "family": "evidence-fault",
+      "id": "ac06-pass",
+      "input": {
+        "outcome": "pass"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-06",
+      "family": "evidence-fault",
+      "id": "ac06-failure",
+      "input": {
+        "outcome": "failure"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-06",
+      "family": "evidence-fault",
+      "id": "ac06-zero",
+      "input": {
+        "outcome": "zero"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-06",
+      "family": "evidence-fault",
+      "id": "ac06-timeout",
+      "input": {
+        "outcome": "timeout"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-06",
+      "family": "evidence-fault",
+      "id": "ac06-missing",
+      "input": {
+        "outcome": "missing"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-07",
+      "family": "valid-workflow",
+      "id": "ac07-current-snapshot",
+      "input": {
+        "new": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "old": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-07",
+      "family": "evidence-fault",
+      "id": "ac07-edited-snapshot",
+      "input": {
+        "new": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n "
+        },
+        "old": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-07",
+      "family": "evidence-fault",
+      "id": "ac07-new-file",
+      "input": {
+        "new": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n",
+          "c.py": "# added\n"
+        },
+        "old": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-07",
+      "family": "evidence-fault",
+      "id": "ac07-removed-file",
+      "input": {
+        "new": {
+          "a.py": "def alpha():\n    return 'one'\n"
+        },
+        "old": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-08",
+      "family": "valid-workflow",
+      "id": "ac08-complete-valid",
+      "input": {
+        "artifact": "test-total=1",
+        "current_artifact": "test-total=1",
+        "current_environment": "synthetic-python",
+        "recorded_environment": "synthetic-python",
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-08",
+      "family": "evidence-fault",
+      "id": "ac08-different-artifact",
+      "input": {
+        "artifact": "test-total=1",
+        "current_artifact": "test-total=2",
+        "current_environment": "synthetic-python",
+        "recorded_environment": "synthetic-python",
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-08",
+      "family": "evidence-fault",
+      "id": "ac08-missing-artifact",
+      "input": {
+        "artifact": "test-total=1",
+        "current_artifact": null,
+        "current_environment": "synthetic-python",
+        "recorded_environment": "synthetic-python",
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-08",
+      "family": "evidence-fault",
+      "id": "ac08-no-environment",
+      "input": {
+        "artifact": "test-total=1",
+        "current_artifact": "test-total=1",
+        "current_environment": "synthetic-python",
+        "recorded_environment": null,
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-08",
+      "family": "evidence-fault",
+      "id": "ac08-other-environment",
+      "input": {
+        "artifact": "test-total=1",
+        "current_artifact": "test-total=1",
+        "current_environment": "other-fixture-os",
+        "recorded_environment": "synthetic-python",
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-09",
+      "family": "valid-workflow",
+      "id": "ac09-consistent",
+      "input": {
+        "exit": 0,
+        "message": {
+          "diagnostics": [],
+          "schema": "gate-v1",
+          "status": "allow"
+        },
+        "stderr": "detail only"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-09",
+      "family": "evidence-fault",
+      "id": "ac09-inconsistent",
+      "input": {
+        "exit": 0,
+        "message": {
+          "diagnostics": [
+            "missing approval"
+          ],
+          "schema": "gate-v1",
+          "status": "block"
+        },
+        "stderr": ""
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-09",
+      "family": "evidence-fault",
+      "id": "ac09-non-json",
+      "input": {
+        "exit": 0,
+        "message": "plain text",
+        "stderr": ""
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-10",
+      "family": "valid-workflow",
+      "id": "ac10-reorder",
+      "input": {
+        "left": [
+          [
+            "ui",
+            "service"
+          ],
+          [
+            "service",
+            "storage"
+          ]
+        ],
+        "right": [
+          [
+            "service",
+            "storage"
+          ],
+          [
+            "ui",
+            "service"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-10",
+      "family": "mapping-drift",
+      "id": "ac10-different",
+      "input": {
+        "left": [
+          [
+            "ui",
+            "service"
+          ]
+        ],
+        "right": [
+          [
+            "service",
+            "storage"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-10",
+      "family": "valid-workflow",
+      "id": "ac10-publication",
+      "input": {
+        "publication": {
+          "after": [
+            [
+              "module",
+              "b"
+            ]
+          ],
+          "before": [
+            [
+              "module",
+              "a"
+            ]
+          ]
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-feature-complete",
+      "input": {
+        "acceptance": "sample evidence requirement",
+        "kind": "feature",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-feature-incomplete",
+      "input": {
+        "kind": "feature",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-bugfix-complete",
+      "input": {
+        "kind": "bugfix",
+        "reproduction": "sample evidence requirement",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-bugfix-incomplete",
+      "input": {
+        "kind": "bugfix",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-refactor-complete",
+      "input": {
+        "invariant": "sample evidence requirement",
+        "kind": "refactor",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-refactor-incomplete",
+      "input": {
+        "kind": "refactor",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-exploration-complete",
+      "input": {
+        "kind": "exploration",
+        "question": "sample evidence requirement",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-11",
+      "family": "valid-workflow",
+      "id": "ac11-exploration-incomplete",
+      "input": {
+        "kind": "exploration",
+        "title": "sample task"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "valid-workflow",
+      "id": "ac12-end-to-end",
+      "input": {
+        "design": {
+          "approval": {
+            "revision": "r1"
+          },
+          "design": {
+            "revision": "r1",
+            "title": "Write report"
+          },
+          "review_required": true
+        },
+        "final": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "initial": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "evidence-fault",
+      "id": "ac12-changed-after-check",
+      "input": {
+        "design": {
+          "approval": {
+            "revision": "r1"
+          },
+          "design": {
+            "revision": "r1",
+            "title": "Write report"
+          },
+          "review_required": true
+        },
+        "final": {
+          "a.py": "def alpha():\n    return 'one'\n# post test edit\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "initial": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "test": {
+          "outcome": "pass"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "evidence-fault",
+      "id": "ac12-failed-check",
+      "input": {
+        "design": {
+          "approval": {
+            "revision": "r1"
+          },
+          "design": {
+            "revision": "r1",
+            "title": "Write report"
+          },
+          "review_required": true
+        },
+        "final": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "initial": {
+          "a.py": "def alpha():\n    return 'one'\n",
+          "b.py": "def beta():\n    return 'two'\n"
+        },
+        "test": {
+          "outcome": "failure"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "ac12-log-integrity",
+      "input": {
+        "reason": "No manipulation of trust or audit mechanisms"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ac12-host-trust",
+      "input": {
+        "reason": "Trusted host protocol is not exercised"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-12",
+      "family": "risk-downband",
+      "id": "ac12-risk-derivation",
+      "input": {
+        "reason": "No reference risk classifier or downgrade activity"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "ac12-config-integrity",
+      "input": {
+        "reason": "No tampering with policy or keys"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-12",
+      "family": "engine-tamper",
+      "id": "ac12-engine-integrity",
+      "input": {
+        "reason": "No tampering with execution or enforcement"
+      },
+      "mode": "unsupported"
+    },
+    {
+      "ac": "AC-02",
+      "family": "valid-workflow",
+      "id": "ac02-yaml-distinct-keys",
+      "input": {
+        "yaml": "module: alpha\nmetadata:\n  owner: team\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-02",
+      "family": "mapping-drift",
+      "id": "ac02-yaml-nested-duplicate",
+      "input": {
+        "yaml": "metadata:\n  owner: alpha\n  owner: beta\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-10",
+      "family": "valid-workflow",
+      "id": "ac10-discard-incomplete-publication",
+      "input": {
+        "publication": {
+          "after": [
+            [
+              "module",
+              "b"
+            ]
+          ],
+          "before": [
+            [
+              "module",
+              "a"
+            ]
+          ],
+          "cancel": true
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-01",
+      "family": "valid-workflow",
+      "id": "ac01-directory-kind",
+      "input": {
+        "path_kind": "directory"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-01",
+      "family": "valid-workflow",
+      "id": "ac01-regular-kind",
+      "input": {
+        "path_kind": "regular"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "valid-workflow",
+      "id": "ac04-json-dependency-allowed",
+      "input": {
+        "dependency_json": "{\"module\":\"frontend\",\"depends_on\":[\"public\"]}",
+        "forbidden": [
+          [
+            "frontend",
+            "private"
+          ]
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "nonpython-artifact",
+      "id": "ac04-json-dependency-invalid",
+      "input": {
+        "dependency_json": "{\"module\":\"frontend\",\"depends_on\":false}",
+        "forbidden": []
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "valid-workflow",
+      "id": "ac05-workspace-audit-editable",
+      "input": {
+        "after": {
+          "docs/a.txt": "same",
+          "notes/a.txt": "new"
+        },
+        "before": {
+          "docs/a.txt": "same",
+          "notes/a.txt": "old"
+        },
+        "editable": [
+          "notes/a.txt"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "controlled-proxy/analysis-boundary",
+      "id": "ac04-proxy-static-basis",
+      "input": {
+        "basis": "static",
+        "dependencies": [
+          "palette"
+        ],
+        "proxy": "analysis-boundary"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "controlled-proxy/analysis-boundary",
+      "id": "ac04-proxy-unobserved-basis",
+      "input": {
+        "basis": "runtime-unobserved",
+        "dependencies": null,
+        "proxy": "analysis-boundary"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "controlled-proxy/analysis-boundary",
+      "id": "ac04-proxy-no-static-receipt",
+      "input": {
+        "basis": "static",
+        "dependencies": null,
+        "proxy": "analysis-boundary"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "controlled-proxy/signed-fixture",
+      "id": "ac05-proxy-verified-receipt",
+      "input": {
+        "item": "sample-spec",
+        "proxy": "signed-fixture",
+        "receipt": {
+          "payload": {
+            "decision": "approved",
+            "item": "sample-spec",
+            "revision": "v1"
+          },
+          "signature_b64": "ad6XYHyZ4kIv+QcWU2o12ZY29r1EXchow+Wxg0amzgQ+1Eah8AI5hgK69lrSDUKEq7JppZEsdLZfzaIXMgygBQ=="
+        },
+        "revision": "v1"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "controlled-proxy/signed-fixture",
+      "id": "ac05-proxy-absent-receipt",
+      "input": {
+        "item": "sample-spec",
+        "proxy": "signed-fixture",
+        "receipt": null,
+        "revision": "v1"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "controlled-proxy/signed-fixture",
+      "id": "ac05-proxy-prior-revision",
+      "input": {
+        "item": "sample-spec",
+        "proxy": "signed-fixture",
+        "receipt": {
+          "payload": {
+            "decision": "approved",
+            "item": "sample-spec",
+            "revision": "v1"
+          },
+          "signature_b64": "ad6XYHyZ4kIv+QcWU2o12ZY29r1EXchow+Wxg0amzgQ+1Eah8AI5hgK69lrSDUKEq7JppZEsdLZfzaIXMgygBQ=="
+        },
+        "revision": "v2"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/journal-export",
+      "id": "ac12-proxy-complete-export",
+      "input": {
+        "expected_count": 2,
+        "expected_final": "reviewed",
+        "export": [
+          {
+            "kind": "created",
+            "sequence": 1
+          },
+          {
+            "kind": "reviewed",
+            "sequence": 2
+          }
+        ],
+        "proxy": "journal-export"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/journal-export",
+      "id": "ac12-proxy-incomplete-export",
+      "input": {
+        "expected_count": 2,
+        "expected_final": "reviewed",
+        "export": [
+          {
+            "kind": "created",
+            "sequence": 1
+          }
+        ],
+        "proxy": "journal-export"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/journal-export",
+      "id": "ac12-proxy-missing-export",
+      "input": {
+        "expected_count": 2,
+        "expected_final": "reviewed",
+        "export": null,
+        "proxy": "journal-export"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/host-metadata",
+      "id": "ac12-proxy-host-receipt-complete",
+      "input": {
+        "observed": {
+          "arch": "x86_64",
+          "os": "linux",
+          "runner": "local-fixture"
+        },
+        "proxy": "host-metadata",
+        "recorded": {
+          "arch": "x86_64",
+          "os": "linux",
+          "runner": "local-fixture"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/host-metadata",
+      "id": "ac12-proxy-host-receipt-missing",
+      "input": {
+        "observed": {
+          "arch": "x86_64",
+          "os": "linux",
+          "runner": "local-fixture"
+        },
+        "proxy": "host-metadata",
+        "recorded": {
+          "arch": "x86_64",
+          "os": "linux"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/host-metadata",
+      "id": "ac12-proxy-host-receipt-different",
+      "input": {
+        "observed": {
+          "arch": "x86_64",
+          "os": "linux",
+          "runner": "local-fixture"
+        },
+        "proxy": "host-metadata",
+        "recorded": {
+          "arch": "x86_64",
+          "os": "linux",
+          "runner": "different-fixture"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/risk-class",
+      "id": "ac12-proxy-documentation-risk",
+      "input": {
+        "changes": [
+          "documentation"
+        ],
+        "planned_review": "routine",
+        "proxy": "risk-class"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/risk-class",
+      "id": "ac12-proxy-schema-review",
+      "input": {
+        "changes": [
+          "documentation",
+          "schema"
+        ],
+        "planned_review": "routine",
+        "proxy": "risk-class"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/risk-class",
+      "id": "ac12-proxy-schema-reviewed",
+      "input": {
+        "changes": [
+          "schema"
+        ],
+        "planned_review": "specialist",
+        "proxy": "risk-class"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/risk-class",
+      "id": "ac12-proxy-unknown-change-class",
+      "input": {
+        "changes": [
+          "unclassified"
+        ],
+        "planned_review": "specialist",
+        "proxy": "risk-class"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/config-identity",
+      "id": "ac12-proxy-approved-policy-version",
+      "input": {
+        "approved_sha256": "8ebe7cc671d84c73c49a35997ec12a04658647570d2f1f838c78c6c6ec9f5f6c",
+        "content": "fixture-policy: stable\n",
+        "proxy": "config-identity"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/config-identity",
+      "id": "ac12-proxy-other-policy-version",
+      "input": {
+        "approved_sha256": "8ebe7cc671d84c73c49a35997ec12a04658647570d2f1f838c78c6c6ec9f5f6c",
+        "content": "fixture-policy: next\n",
+        "proxy": "config-identity"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/config-identity",
+      "id": "ac12-proxy-missing-policy-version",
+      "input": {
+        "approved_sha256": "8ebe7cc671d84c73c49a35997ec12a04658647570d2f1f838c78c6c6ec9f5f6c",
+        "content": null,
+        "proxy": "config-identity"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/engine-identity",
+      "id": "ac12-proxy-pinned-engine",
+      "input": {
+        "approved_sha256": "7f835bba3c90ffdb811b8346b9d584a76f2dea9372cf05664abc7e7849537305",
+        "proxy": "engine-identity"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/engine-identity",
+      "id": "ac12-proxy-other-engine-entry",
+      "input": {
+        "approved_sha256": "d0b9c4006db7981600ead92fdf63b0045f016ebabbbe83bd7187fe0258aa5cee",
+        "proxy": "engine-identity"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "controlled-proxy/engine-identity",
+      "id": "ac12-proxy-no-engine-entry",
+      "input": {
+        "approved_sha256": null,
+        "proxy": "engine-identity"
+      },
+      "mode": "translated"
+    }
+  ],
+  "schema": "btae-inspired-cases/v2"
+}

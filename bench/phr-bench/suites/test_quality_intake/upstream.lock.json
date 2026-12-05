@@ -1,0 +1,31 @@
+{
+  "swt-bench-lite": {
+    "harness": {
+      "repository": "https://github.com/logic-star-ai/swt-bench",
+      "revision": "be12d4c8e7a5315a6bd60b0cad72736e96a4af3e",
+      "license": "MIT"
+    },
+    "prompt_dataset": {
+      "repository": "https://huggingface.co/datasets/eth-sri/SWT-bench_Lite_bm25_27k_zsb",
+      "revision": "2c5fc9dfb431b68aa72dd2083fc74ea9235eff20",
+      "split": "test",
+      "file": "data/test-00000-of-00001.parquet",
+      "sha256": "525a2d420568d930619ae8a5736851bb48be182627f532a20e6d196713cb334f",
+      "bytes": 14242844,
+      "upstream_reported_rows": 276
+    }
+  },
+  "testgenevallite": {
+    "harness": {
+      "repository": "https://github.com/facebookresearch/testgeneval",
+      "revision": "67ea3ff37643b3078413d6e4fadaae00ce8d9e5d",
+      "license": "Mostly CC BY-NC; third-party exceptions"
+    },
+    "prompt_dataset": {
+      "repository": "https://huggingface.co/datasets/kjain14/testgenevallite",
+      "revision": "15321b4dea8a26ce80f1c29c6b7ea8f64a82a943",
+      "split": "test",
+      "upstream_reported_rows": 160
+    }
+  }
+}
