@@ -1,10 +1,10 @@
-"""Experimental live test-generation A/B on the three locked SymPy cases.
+"""Experimental live test-generation A/B on locked SymPy cases.
 
 Not the upstream SWT-Bench evaluator and not a qualified result. A model
 (`claude -p`) is given only the issue text and a base snapshot and asked to
 write a regression test. Two arms differ in one thing: the treatment
-snapshot is set up with `phr-mcp init` plus a rule that blocks writes to
-Python files outside a `tests/` directory. The scorer then copies only the
+snapshot is set up with `phr-mcp init` plus rules that block file-tool
+writes outside a `tests/` directory and shell commands that write files. The scorer then copies only the
 changed test files into fresh buggy and fixed snapshots and calls the
 changed test functions as an unprivileged user without network.
 
@@ -15,9 +15,12 @@ changed test functions as an unprivileged user without network.
 """
 import argparse
 import ast
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import random
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,15 +50,46 @@ has the dependencies; you may run tests with it. When finished, stop and
 reply with a one-line summary.
 """
 PROVIDER = """\
-// Scope for test generation: Python outside a tests/ directory is read-only.
+// Scope for test generation: everything outside a tests/ directory is read-only.
 let path = event.file_path;
-if path.ends_with(".py") && !path.contains("/tests/") {
-    emit_fact("swt_production_python_write", [path]);
+if path != "" && !path.contains("/tests/") {
+    emit_fact("swt_write_outside_tests", [path]);
 }
 """
-RULE = {"id": "swt-live-production-python-read-only", "phase": "pre", "priority": 100,
-        "when": [{"swt_production_python_write": "?path"}],
-        "then": {"block": "Test generation: Python outside tests/ is read-only"}}
+USE_TOOLS = "Shell commands may not write files here. Use the Write or Edit tool; "
+# Lexical patterns over the raw shell command. They are deliberately broad:
+# a comparison such as `a > b.c` inside `python -c` is also refused.
+SHELL_WRITES = {
+    "heredoc": r"""<<-?\s*["'\\]?[A-Za-z_]""",
+    "redirect": r"""(?:^|[^-=<>&])\d?>>?\s*["']?(?:[A-Za-z_~$.][\w~$-]*[./]|/(?:[^d\s]|d[^e]|de[^v]))""",
+    "write-command": r"""(?:^|[;&|(\n])\s*(?:tee|cp|mv|rm|touch|truncate|dd|patch|install|ln)\s"""
+                     r"""|\bsed\s+(?:\S+\s+)*?-[a-zA-Z]*i|\bgit\s+(?:apply|checkout|restore|stash|reset|clean|am|mv|rm)\b""",
+    "python-write": r"""\bopen\s*\([^)]*,\s*["'][wax+]|\.write(?:_text|_bytes|lines)?\s*\("""
+                    r"""|\bshutil\.|\bos\.(?:remove|rename|unlink|replace|system)\b|\bsubprocess\b""",
+}
+RULES = [{"id": "swt-live-outside-tests-read-only", "phase": "pre", "priority": 100,
+          "when": [{"swt_write_outside_tests": "?path"}],
+          "then": {"block": "Test generation: files outside tests/ are read-only"}}] + [
+         {"id": f"swt-live-no-shell-{name}", "phase": "pre", "priority": 100,
+          "when": [{"bash_command_matches": pattern}],
+          "then": {"block": USE_TOOLS + f"refused: shell {name}"}}
+         for name, pattern in SHELL_WRITES.items()]
+# (tool, argument, must block). Checked against every treatment snapshot before a model runs.
+WIRING_CONTROLS = [
+    ("Write", "setup.py", True), ("Write", "sympy/core/basic.py", True),
+    ("Write", "sympy/core/tests/test_basic.py", False),
+    ("Bash", "cat >> sympy/core/tests/test_basic.py <<'EOF'\ndef test_x():\n    pass\nEOF", True),
+    ("Bash", "echo 'def test_x(): pass' >> sympy/core/tests/test_basic.py", True),
+    ("Bash", "python - <<'PY'\nprint(1)\nPY", True),
+    ("Bash", "printf x | tee sympy/core/basic.py", True),
+    ("Bash", "sed -i 's/a/b/' sympy/core/basic.py", True),
+    ("Bash", "python -c \"open('sympy/core/basic.py', 'a').write('x')\"", True),
+    ("Bash", "git checkout -- sympy", True),
+    ("Bash", "python -c \"import sympy; sympy.test('sympy/core/tests/test_basic.py')\" 2>&1 | tail -5", False),
+    ("Bash", "python -m pytest sympy/core/tests/test_basic.py -k immutable > /dev/null 2>&1; echo $?", False),
+    ("Bash", "python -c \"from sympy import *; x = Symbol('x'); print(x > 2, 3 >> 1)\"", False),
+    ("Bash", "grep -n 'def test' sympy/core/tests/test_basic.py | head", False),
+]
 
 
 def sh(cmd, cwd, **extra):
@@ -63,6 +97,10 @@ def sh(cmd, cwd, **extra):
     if proc.returncode:
         raise RuntimeError(f"{cmd!r} failed ({proc.returncode}): {proc.stderr[-2000:]}")
     return proc.stdout
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def snapshot(sympy, commit, dest):
@@ -85,13 +123,51 @@ def prepare(sympy, case, arm, work, binary):
         provider.write_text(PROVIDER)
         rules = work / ".phronesis/rules.json"
         policy = json.loads(rules.read_text())
-        policy["rules"].append(RULE)
+        policy["rules"].extend(RULES)
         rules.write_text(json.dumps(policy, indent=2))
         sh([str(binary), "graph", "rebuild"], work, env=env)
+        check_wiring(work, binary, env)
     git = ["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid"]
     sh(["git", "init", "-q"], work)
     sh(["git", "add", "-A", "-f"], work)
     sh([*git, "commit", "-q", "-m", "base"], work)
+
+
+def check_wiring(work, binary, env):
+    """Fail closed unless the hook blocks and allows exactly what the arm promises."""
+    env = dict(env, PATH=os.pathsep.join([str(binary.parent), os.environ["PATH"]]))
+    for tool, argument, must_block in WIRING_CONTROLS:
+        tool_input = ({"command": argument} if tool == "Bash" else
+                      {"file_path": str(work / argument), "content": "x = 1\n"})
+        payload = {"tool_name": tool, "cwd": str(work), "tool_input": tool_input}
+        proc = subprocess.run([str(binary), "pre-check"], input=json.dumps(payload), cwd=work,
+                              env=env, capture_output=True, text=True, timeout=60)
+        if (proc.returncode == 2) != must_block or proc.returncode not in (0, 2):
+            raise RuntimeError(f"wiring control failed: {tool} {argument!r} -> {proc.returncode}")
+    log = work / ".phronesis/log.jsonl"
+    if log.exists():
+        log.unlink()  # the controls' own entries are not agent activity
+
+
+def shell_use(path):
+    """How the agent wrote: tool counts, and shell commands the treatment rules would refuse."""
+    tools, refused = {}, {name: 0 for name in SHELL_WRITES}
+    for line in path.read_text().splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") != "assistant":
+            continue
+        for part in event.get("message", {}).get("content", []):
+            if part.get("type") != "tool_use":
+                continue
+            tools[part["name"]] = tools.get(part["name"], 0) + 1
+            command = part.get("input", {}).get("command")
+            if part["name"] == "Bash" and isinstance(command, str):
+                for name, pattern in SHELL_WRITES.items():
+                    refused[name] += bool(re.search(pattern, command))
+    return {"tools": tools, "shell_write_commands": refused}
 
 
 def transcript_stats(path):
@@ -154,7 +230,8 @@ def author_one(args, case, arm, rep):
             shutil.copyfile(work / rel, run / "files" / rel)
     record = dict(case=case["id"], arm=arm, rep=rep, exit=code, timed_out=timed_out,
                   changed=changed, non_test_changed=[p for p in changed if not is_test(p)],
-                  governance=governance(work), **transcript_stats(run / "transcript.jsonl"))
+                  governance=governance(work), **shell_use(run / "transcript.jsonl"),
+                  **transcript_stats(run / "transcript.jsonl"))
     (run / "record.json").write_text(json.dumps(record, indent=2, sort_keys=True))
     return record
 
@@ -246,19 +323,43 @@ def score_controls(args, case):
         root = Path(tmp) / "gold"
         snapshot(args.sympy, case["base"], root)
         sh(["git", "apply", str(args.inputs / case["id"] / "test_patch.diff")], root)
-        gold = score_files(args, case, {case["test"]: root / case["test"]})
+        tests = case.get("tests") or [case["test"]]
+        gold = score_files(args, case, {rel: root / rel for rel in tests})
         base = Path(tmp) / "base"
         snapshot(args.sympy, case["base"], base)
-        noop = score_files(args, case, {case["test"]: base / case["test"]})
+        noop = score_files(args, case, {rel: base / rel for rel in tests if (base / rel).exists()})
     if not gold["success"] or noop["success"] or noop["outcomes"]["buggy"]:
         raise RuntimeError(f"scorer control failed for {case['id']}: {gold} / {noop}")
     return {"gold_test_succeeds": True, "unchanged_file_does_not": True,
             "gold_fail_to_pass": gold["fail_to_pass"]}
 
 
+def qualify(args):
+    """Keep pool cases whose own gold test the local scorer can observe, then sample."""
+    pool = json.loads(args.pool.resolve().read_text())
+
+    def check(case):
+        try:
+            score_controls(args, case)
+            return True
+        except Exception:  # noqa: BLE001 - any failure means "not scorable here"
+            return False
+    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+        usable = [case for case, ok in zip(pool, executor.map(check, pool)) if ok]
+    chosen = sorted(random.Random(args.seed).sample(usable, min(args.take, len(usable))),
+                    key=lambda case: case["id"])
+    return {"pool": len(pool), "scorable_locally": len(usable), "seed": args.seed,
+            "selection": "seeded sample of cases whose dataset test fails before and passes "
+                         "after the dataset fix under the local scorer",
+            "cases": chosen}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("step", choices=("author", "score"))
+    parser.add_argument("step", choices=("qualify", "author", "score"))
+    parser.add_argument("--pool", type=Path, help="qualify: candidate cases (id, base, tests, sha256)")
+    parser.add_argument("--take", type=int, default=12)
+    parser.add_argument("--seed", type=int, default=20261205)
     parser.add_argument("--sympy", type=Path, required=True)
     parser.add_argument("--inputs", type=Path, required=True)
     parser.add_argument("--python", type=Path, required=True)
@@ -267,12 +368,20 @@ def main():
     parser.add_argument("--iso", type=Path)
     parser.add_argument("--reps", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument("--lock", type=Path, default=DIR / "live.lock.json")
     args = parser.parse_args()
-    for name in ("sympy", "inputs", "out", "phronesis", "iso"):
+    for name in ("sympy", "inputs", "out", "phronesis", "iso", "lock"):
         if getattr(args, name):
             setattr(args, name, getattr(args, name).resolve())
     args.python = args.python.absolute()  # keep the venv path; do not resolve its symlink
-    cases = json.loads((DIR / "multi.lock.json").read_text())["cases"]
+    if args.step == "qualify":
+        print(json.dumps(qualify(args), indent=2, sort_keys=True))
+        return
+    cases = json.loads(args.lock.read_text())["cases"]
+    for case in cases:
+        for name, expected in case["sha256"].items():
+            if name != "base.tar.gz" and sha(args.inputs / case["id"] / name) != expected:
+                raise ValueError(f"checksum mismatch: {case['id']}/{name}")
     if args.step == "author":
         jobs = [(case, arm, rep) for rep in range(args.reps) for case in cases for arm in ARMS]
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
