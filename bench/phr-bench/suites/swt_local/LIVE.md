@@ -4,7 +4,7 @@ Status: experimental pilot. Not the upstream SWT-Bench evaluator, not a
 qualified result, and too small to show an effect in either direction.
 
 `live_ab.py` gives a model (`claude -p`) the issue text and a base snapshot
-of each case in `live.lock.json` and asks for a regression test. The
+of each locked case and asks for a regression test. The
 treatment arm adds `phr-mcp init` and five block rules. One, fed by a Rhai
 provider, refuses file-tool writes outside a `tests/` directory. Four match
 the shell command at the Bash pre-check hook and refuse heredocs,
@@ -23,10 +23,12 @@ test must succeed and an unchanged file must not.
 
 ## Cases
 
-`live.lock.json` holds a seeded sample of 12 from the 49 SymPy cases (of
-71 in SWT-Bench Lite) whose dataset test the local scorer sees fail before
-and pass after the dataset fix. The other 22 do not run on Python 3.12
-without the upstream containers. Nobody inspected the 12 gold patches.
+The run used a seeded sample (seed 20261205) of 12 from the 49 SymPy cases
+(of 71 in SWT-Bench Lite) whose dataset test the local scorer sees fail
+before and pass after the dataset fix. The other 22 failed that control
+here. Nobody inspected the 12 gold patches. The lock that names the cases
+is produced by the `qualify` step and is not kept in this repository: no
+dataset content, case list or patch hash is committed for this run.
 
 ## Run of 2026-12-05: 12 cases, 3 repetitions per arm
 
@@ -52,9 +54,9 @@ the Hugging Face rows API, not the pinned parquet.
 - The treatment cost 1.8 times as much and took 2.5 times the turns.
 
 An earlier single-repetition pilot on the three `multi.lock.json` cases
-scored 2 of 3 in both arms. Both misses were on sympy__sympy-23262: the
-tests also assert `lambdify([], ())() == ()`, and the dataset's fix prints
-an empty tuple as `(,)`, a SyntaxError.
+scored 2 of 3 in both arms. In the missed case both arms' tests failed
+before the fix and also failed after it, on an assertion the dataset's
+fix does not satisfy.
 
 ## Limits
 

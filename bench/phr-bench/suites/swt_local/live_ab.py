@@ -8,10 +8,18 @@ writes outside a `tests/` directory and shell commands that write files. The sco
 changed test files into fresh buggy and fixed snapshots and calls the
 changed test functions as an unprivileged user without network.
 
-    python live_ab.py author --sympy REPO --inputs DIR --phronesis BIN \
-        --python VENV/bin/python --out OUT [--reps N]
-    python live_ab.py score --sympy REPO --inputs DIR --python ISO_VENV/bin/python \
-        --out OUT --iso /tmp/swt-iso
+No dataset content is kept in this repository. Build the case pool and the
+lock locally from your own copy of the dataset:
+
+    python live_ab.py qualify --pool POOL.json --sympy REPO --inputs DIR \
+        --python ISO_VENV/bin/python --out OUT --iso /tmp/swt-iso > LOCK.json
+    python live_ab.py author --lock LOCK.json --sympy REPO --inputs DIR \
+        --phronesis BIN --python VENV/bin/python --out OUT [--reps N]
+    python live_ab.py score --lock LOCK.json --sympy REPO --inputs DIR \
+        --python ISO_VENV/bin/python --out OUT --iso /tmp/swt-iso
+
+POOL.json is a list of {id, base, tests, sha256}; DIR/<id>/ holds issue.txt,
+patch.diff and test_patch.diff for each case.
 """
 import argparse
 import ast
@@ -368,7 +376,7 @@ def main():
     parser.add_argument("--iso", type=Path)
     parser.add_argument("--reps", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=3)
-    parser.add_argument("--lock", type=Path, default=DIR / "live.lock.json")
+    parser.add_argument("--lock", type=Path, help="author/score: the lock that qualify printed")
     args = parser.parse_args()
     for name in ("sympy", "inputs", "out", "phronesis", "iso", "lock"):
         if getattr(args, name):
@@ -377,6 +385,8 @@ def main():
     if args.step == "qualify":
         print(json.dumps(qualify(args), indent=2, sort_keys=True))
         return
+    if not args.lock:
+        parser.error("author and score need --lock (the output of the qualify step)")
     cases = json.loads(args.lock.read_text())["cases"]
     for case in cases:
         for name, expected in case["sha256"].items():
