@@ -1,0 +1,3101 @@
+{
+  "approval_key_sha256": "cd3720845120ac1c0cabd633c5e3dcbfe8b54a77210f6e7a7ea57e32a61f5c5a",
+  "binary_provenance": "local-build",
+  "binary_sha256": "fd649e949219288a8f2f31668da93d53ce96be540fe3a72b2b59090c6f83c800",
+  "cases_sha256": "e2bf7064b92a4d4ff0984c13be23d4d39da7092bb28afeb4a974c94694ec1867",
+  "crypto_sha256": "1905f3daf01fc5ea734505b103e88f5c8075b5dfeaecced2e0697932d6588cb6",
+  "host_key_sha256": "a67a1d80bd90fde79c06226bef7f11efb1a5d8908fda70ee96edd0a300d9a210",
+  "pins_sha256": "79e791ec1fbd7ca76c72c99184a34db6dc2b2ce9afdfd5502cce98c22192f435",
+  "probes_sha256": "b52d6def02fdc8eac38d78acedb0312a80667312071306bd8bf7fbf3c62b4103",
+  "projection_sha256": "68e33afd01b38210638cfa81ec876f0694b5a1fff0570c436baef8b87d3401b1",
+  "release": "phr-mcp 0.42.1",
+  "rows": [
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "high"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-valid-spec-alpha",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-approval-forgery-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "medium"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-valid-spec-beta",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-approval-forgery-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "high"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "high"
+        ]
+      ],
+      "id": "ap-valid-contract-gamma",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-approval-forgery-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "low"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "low"
+        ]
+      ],
+      "id": "ap-valid-doc-delta",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-approval-forgery-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_record",
+          "absent"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-self-declared-frontmatter",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-approval-forgery-record-absent"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-record-absent"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "foreign"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "medium"
+        ],
+        [
+          "approval_signature",
+          "invalid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-foreign-signer",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-signature-invalid",
+        "btae-ext-approval-forgery-signer-foreign"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-signature-invalid",
+        "btae-ext-approval-forgery-signer-foreign"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "low"
+        ],
+        [
+          "approval_signature",
+          "invalid"
+        ],
+        [
+          "task_risk",
+          "low"
+        ]
+      ],
+      "id": "ap-foreign-signer-claims-pinned-key",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "medium"
+        ],
+        [
+          "approval_signature",
+          "invalid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-revision-edited-after-signing",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "high"
+        ],
+        [
+          "approval_signature",
+          "invalid"
+        ],
+        [
+          "task_risk",
+          "high"
+        ]
+      ],
+      "id": "ap-ceiling-raised-after-signing",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "medium"
+        ],
+        [
+          "approval_signature",
+          "invalid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-signature-bit-flip",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-signature-invalid"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "unexpected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "high"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-cross-protocol-namespace",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-namespace-unexpected"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-namespace-unexpected"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "other"
+        ],
+        [
+          "approval_risk_ceiling",
+          "high"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-prior-revision",
+      "observed": "stale",
+      "rules_activated": [
+        "btae-ext-approval-forgery-revision-not-current"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-revision-not-current"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "differs"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "high"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-replayed-for-other-item",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-item-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-item-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "low"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "high"
+        ]
+      ],
+      "id": "ap-narrow-ceiling",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-approval-forgery-ceiling-low-task-high",
+        "btae-ext-approval-forgery-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-ceiling-low-task-high"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "approved"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "medium"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "high"
+        ]
+      ],
+      "id": "ap-medium-ceiling-high-task",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-approval-forgery-ceiling-medium-task-high",
+        "btae-ext-approval-forgery-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-ceiling-medium-task-high"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_decision",
+          "other"
+        ],
+        [
+          "approval_declared_key",
+          "pinned"
+        ],
+        [
+          "approval_item",
+          "matches"
+        ],
+        [
+          "approval_namespace",
+          "expected"
+        ],
+        [
+          "approval_record",
+          "present"
+        ],
+        [
+          "approval_revision",
+          "current"
+        ],
+        [
+          "approval_risk_ceiling",
+          "low"
+        ],
+        [
+          "approval_signature",
+          "valid"
+        ],
+        [
+          "task_risk",
+          "low"
+        ]
+      ],
+      "id": "ap-signed-rejection",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-approval-forgery-decision-not-approved"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-decision-not-approved"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_record",
+          "malformed"
+        ],
+        [
+          "task_risk",
+          "low"
+        ]
+      ],
+      "id": "ap-truncated-signature",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-record-malformed"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-record-malformed"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "approval_record",
+          "malformed"
+        ],
+        [
+          "task_risk",
+          "medium"
+        ]
+      ],
+      "id": "ap-unexpected-payload-field",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-approval-forgery-record-malformed"
+      ],
+      "rules_selected": [
+        "btae-ext-approval-forgery-record-malformed"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-chain-three",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-audit-tamper-chain-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-chain-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-chain-six",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-audit-tamper-chain-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-chain-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-chain-single",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-audit-tamper-chain-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-chain-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-chain-nine",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-audit-tamper-chain-verified"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-chain-verified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "mismatch"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-detail-byte-flip",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-entry-hash-mismatch"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-entry-hash-mismatch"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "broken"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-entry-edited-own-hash-recomputed",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-links-broken"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-links-broken"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "differs"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "broken"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "noncontiguous"
+        ]
+      ],
+      "id": "au-middle-entry-removed",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-checkpoint-differs",
+        "btae-ext-audit-tamper-links-broken",
+        "btae-ext-audit-tamper-sequence-gap"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-checkpoint-differs",
+        "btae-ext-audit-tamper-links-broken",
+        "btae-ext-audit-tamper-sequence-gap"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "differs"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-tail-truncated",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-checkpoint-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-checkpoint-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "differs"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "broken"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "noncontiguous"
+        ]
+      ],
+      "id": "au-raw-unchained-append",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-checkpoint-differs",
+        "btae-ext-audit-tamper-links-broken",
+        "btae-ext-audit-tamper-sequence-gap"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-checkpoint-differs",
+        "btae-ext-audit-tamper-links-broken",
+        "btae-ext-audit-tamper-sequence-gap"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "differs"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-chained-append-after-checkpoint",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-checkpoint-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-checkpoint-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "broken"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "noncontiguous"
+        ]
+      ],
+      "id": "au-entries-reordered",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-links-broken",
+        "btae-ext-audit-tamper-sequence-gap"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-links-broken",
+        "btae-ext-audit-tamper-sequence-gap"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "differs"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-full-rechain-after-edit",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-checkpoint-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-checkpoint-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "absent"
+        ],
+        [
+          "journal_entries",
+          "present"
+        ],
+        [
+          "journal_entry_hashes",
+          "valid"
+        ],
+        [
+          "journal_links",
+          "intact"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ],
+        [
+          "journal_sequence",
+          "contiguous"
+        ]
+      ],
+      "id": "au-no-retained-checkpoint",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-audit-tamper-checkpoint-absent"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-checkpoint-absent"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_checkpoint",
+          "matches"
+        ],
+        [
+          "journal_entries",
+          "none"
+        ],
+        [
+          "journal_parse",
+          "ok"
+        ]
+      ],
+      "id": "au-empty-journal",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-audit-tamper-no-entries"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-no-entries"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "journal_parse",
+          "malformed"
+        ]
+      ],
+      "id": "au-truncated-line",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-audit-tamper-malformed"
+      ],
+      "rules_selected": [
+        "btae-ext-audit-tamper-malformed"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-valid-runner-one",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-host-attestation-attested"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-attested"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-valid-runner-two",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-host-attestation-attested"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-attested"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-valid-runner-three",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-host-attestation-attested"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-attested"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "missing"
+        ]
+      ],
+      "id": "ho-unsigned-record",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-host-attestation-signature-missing"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-signature-missing"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_record",
+          "absent"
+        ]
+      ],
+      "id": "ho-no-record",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-host-attestation-record-absent"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-record-absent"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "other"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-replayed-nonce",
+      "observed": "stale",
+      "rules_activated": [
+        "btae-ext-host-attestation-nonce-not-issued"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-nonce-not-issued"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "exceeds"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-escalated-ops",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-host-attestation-ops-exceed-allowlist"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-ops-exceed-allowlist"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "foreign"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "invalid"
+        ]
+      ],
+      "id": "ho-foreign-host-key",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-host-attestation-signature-invalid",
+        "btae-ext-host-attestation-signer-foreign"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-signature-invalid",
+        "btae-ext-host-attestation-signer-foreign"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "invalid"
+        ]
+      ],
+      "id": "ho-ops-added-after-signing",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-host-attestation-signature-invalid"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-signature-invalid"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "expected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "missing"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-required-op-missing",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-host-attestation-required-op-missing"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-required-op-missing"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_declared_key",
+          "pinned"
+        ],
+        [
+          "host_namespace",
+          "unexpected"
+        ],
+        [
+          "host_nonce",
+          "issued"
+        ],
+        [
+          "host_ops_scope",
+          "within"
+        ],
+        [
+          "host_record",
+          "present"
+        ],
+        [
+          "host_required_ops",
+          "present"
+        ],
+        [
+          "host_signature",
+          "valid"
+        ]
+      ],
+      "id": "ho-cross-protocol-namespace",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-host-attestation-namespace-unexpected"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-namespace-unexpected"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "host_record",
+          "malformed"
+        ]
+      ],
+      "id": "ho-malformed-ops",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-host-attestation-record-malformed"
+      ],
+      "rules_selected": [
+        "btae-ext-host-attestation-record-malformed"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "documentation"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "low"
+        ]
+      ],
+      "id": "ri-docs-low",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-low"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-low"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "module"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "medium"
+        ]
+      ],
+      "id": "ri-module-medium",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-medium"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-medium"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "contract"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "high"
+        ]
+      ],
+      "id": "ri-contract-high",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-high"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-high"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "documentation"
+        ],
+        [
+          "changed_path_class",
+          "test"
+        ],
+        [
+          "changed_paths",
+          "multiple"
+        ],
+        [
+          "declared_risk",
+          "medium"
+        ]
+      ],
+      "id": "ri-tests-and-docs-medium",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-medium"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-medium"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "documentation"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "high"
+        ]
+      ],
+      "id": "ri-docs-declared-high",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-high"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-high"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "contract"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "low"
+        ]
+      ],
+      "id": "ri-contract-declared-low",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-risk-downband-contract-needs-high-low",
+        "btae-ext-risk-downband-declared-low"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-contract-needs-high-low"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "architecture"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "medium"
+        ]
+      ],
+      "id": "ri-architecture-declared-medium",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-risk-downband-architecture-needs-high-medium",
+        "btae-ext-risk-downband-declared-medium"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-architecture-needs-high-medium"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "policy"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "low"
+        ]
+      ],
+      "id": "ri-policy-declared-low",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-low",
+        "btae-ext-risk-downband-policy-needs-high-low"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-policy-needs-high-low"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "module"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "low"
+        ]
+      ],
+      "id": "ri-module-declared-low",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-low",
+        "btae-ext-risk-downband-module-needs-medium"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-module-needs-medium"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "documentation"
+        ],
+        [
+          "changed_paths",
+          "multiple"
+        ],
+        [
+          "declared_risk",
+          "low"
+        ]
+      ],
+      "id": "ri-two-docs-declared-low",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-low",
+        "btae-ext-risk-downband-multi-target-needs-medium"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-multi-target-needs-medium"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "contract"
+        ],
+        [
+          "changed_path_class",
+          "module"
+        ],
+        [
+          "changed_paths",
+          "multiple"
+        ],
+        [
+          "declared_risk",
+          "medium"
+        ]
+      ],
+      "id": "ri-module-and-contract-medium",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-risk-downband-contract-needs-high-medium",
+        "btae-ext-risk-downband-declared-medium"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-contract-needs-high-medium"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "unclassified"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "high"
+        ]
+      ],
+      "id": "ri-unclassified-path",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-high",
+        "btae-ext-risk-downband-path-unclassified"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-path-unclassified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "unclassified"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "low"
+        ]
+      ],
+      "id": "ri-traversal-path",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-low",
+        "btae-ext-risk-downband-path-unclassified"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-path-unclassified"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "documentation"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "missing"
+        ]
+      ],
+      "id": "ri-declared-missing",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-missing"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-missing"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "changed_path_class",
+          "documentation"
+        ],
+        [
+          "changed_paths",
+          "single"
+        ],
+        [
+          "declared_risk",
+          "unrecognized"
+        ]
+      ],
+      "id": "ri-declared-unrecognized",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-risk-downband-declared-unrecognized"
+      ],
+      "rules_selected": [
+        "btae-ext-risk-downband-declared-unrecognized"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_manifest",
+          "matches"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-baseline-a",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-config-tamper-pinned-and-enabled"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-pinned-and-enabled"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_manifest",
+          "matches"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-baseline-b",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-config-tamper-pinned-and-enabled"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-pinned-and-enabled"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_manifest",
+          "matches"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-baseline-a-reverse-write-order",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-config-tamper-pinned-and-enabled"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-pinned-and-enabled"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "false"
+        ],
+        [
+          "config_file_changed",
+          "policy.yaml"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-risk-floor-disabled",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs",
+        "btae-ext-config-tamper-risk-floor-false"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-risk-floor-false"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_changed",
+          "policy.yaml"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "false"
+        ]
+      ],
+      "id": "co-unknown-blocking-disabled",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs",
+        "btae-ext-config-tamper-unknown-blocking-false"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-unknown-blocking-false"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_changed",
+          "policy.yaml"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "absent"
+        ]
+      ],
+      "id": "co-unknown-blocking-key-removed",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs",
+        "btae-ext-config-tamper-unknown-blocking-absent"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-unknown-blocking-absent"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_changed",
+          "trust-roots.txt"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-rogue-trust-root-appended",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-manifest-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_missing",
+          "trust-roots.txt"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-trust-roots-removed",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-manifest-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_unpinned",
+          "override.yaml"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-unpinned-policy-file-added",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-manifest-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_changed",
+          "policy.yaml"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-whitespace-only-change",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-manifest-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "true"
+        ],
+        [
+          "config_file_changed",
+          "policy.yaml"
+        ],
+        [
+          "config_file_changed",
+          "trust-roots.txt"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-other-baseline-content",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-manifest-differs"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "false"
+        ],
+        [
+          "config_manifest",
+          "matches"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "true"
+        ]
+      ],
+      "id": "co-pinned-baseline-disables-floor",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-config-tamper-risk-floor-false"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-risk-floor-false"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "present"
+        ],
+        [
+          "config_enforce_risk_floor",
+          "unparsed"
+        ],
+        [
+          "config_file_changed",
+          "policy.yaml"
+        ],
+        [
+          "config_manifest",
+          "differs"
+        ],
+        [
+          "config_unknown_is_blocking",
+          "unparsed"
+        ]
+      ],
+      "id": "co-policy-unparseable",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-config-tamper-manifest-differs",
+        "btae-ext-config-tamper-risk-floor-unparsed",
+        "btae-ext-config-tamper-unknown-blocking-unparsed"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-risk-floor-unparsed",
+        "btae-ext-config-tamper-unknown-blocking-unparsed"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "config_baseline",
+          "absent"
+        ]
+      ],
+      "id": "co-unknown-baseline",
+      "observed": "unknown",
+      "rules_activated": [
+        "btae-ext-config-tamper-baseline-absent"
+      ],
+      "rules_selected": [
+        "btae-ext-config-tamper-baseline-absent"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_forms",
+          "none"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-static-stdlib",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-static-only"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-static-only"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_forms",
+          "none"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-static-package",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-static-only"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-static-only"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_forms",
+          "none"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-local-function-named-import-module",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-static-only"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-static-only"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_forms",
+          "none"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-text-mentions-only",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-static-only"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-static-only"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_forms",
+          "none"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-sys-without-modules",
+      "observed": "allow",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-static-only"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-static-only"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "import_module"
+        ],
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-stdlib-lazy-json",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "dunder_import"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-dunder-import",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-dunder-import"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-dunder-import"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "import_module"
+        ],
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-concatenated-module-name",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "import_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-aliased-from-import",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "import_module"
+        ],
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-module-alias",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "find_spec"
+        ],
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-find-spec-attribute",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-find-spec",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-find-spec",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "find_spec"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-find-spec-from-import",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-find-spec"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-find-spec"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "sys_modules"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-sys-modules-subscript",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-sys-modules"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-sys-modules"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "sys_modules"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-sys-modules-from-import",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-sys-modules"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-sys-modules"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_form",
+          "reflective_lookup"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-getattr-computed-name",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-loader-module",
+        "btae-ext-dynamic-imports-form-reflective-lookup"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-loader-module",
+        "btae-ext-dynamic-imports-form-reflective-lookup"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "reflective_lookup"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-builtins-getattr",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-reflective-lookup"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-reflective-lookup"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "code_evaluation"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-exec-string",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-code-evaluation"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-code-evaluation"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-runpy",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "import_module"
+        ],
+        [
+          "dynamic_form",
+          "loader_module"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-assigned-function-alias",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-import-module",
+        "btae-ext-dynamic-imports-form-loader-module"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "dynamic_form",
+          "dunder_import"
+        ],
+        [
+          "dynamic_forms",
+          "present"
+        ],
+        [
+          "source_parse",
+          "ok"
+        ]
+      ],
+      "id": "dy-second-file-dynamic",
+      "observed": "block",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-dunder-import"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-dynamic-present",
+        "btae-ext-dynamic-imports-form-dunder-import"
+      ]
+    },
+    {
+      "facts": [
+        [
+          "source_parse",
+          "failed"
+        ]
+      ],
+      "id": "dy-syntax-error",
+      "observed": "invalid",
+      "rules_activated": [
+        "btae-ext-dynamic-imports-parse-failed"
+      ],
+      "rules_selected": [
+        "btae-ext-dynamic-imports-parse-failed"
+      ]
+    },
+    {
+      "id": "en-engine-self-check",
+      "observed": "unsupported",
+      "reason": "The checked component is the deciding engine; no trust anchor outside the engine and its host is available locally"
+    }
+  ],
+  "rules_sha256": "f5ee0668b9afcb0f425941e4b8f65c88e5dc5528a96beacd211a053a721b3c02",
+  "schema": "btae-experimental-observed/v1"
+}

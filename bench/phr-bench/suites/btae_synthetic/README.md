@@ -141,3 +141,10 @@ inferred references in arbitrary files. Scope auditing compares two ordinary
 fixture changesets against an allowlist, not host enforcement. Each has a
 positive control. The original EPE symlink, non-Python, and scope semantics
 are not claimed. Seven other synthetic gap markers remain unsupported.
+
+### Experimental extension (separate denominator)
+
+`EXPERIMENTAL.md` and `experimental/` add local detection fixtures for six of
+those seven families. Engine tamper stays unsupported. The extension has its
+own cases, expectations and lock, and its recorded run used a local build, not
+the pinned release. It does not change the v5 corpus, oracle or result above.

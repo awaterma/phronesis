@@ -1,0 +1,803 @@
+{
+  "binary_provenance": "local-build",
+  "binary_sha256": "fd649e949219288a8f2f31668da93d53ce96be540fe3a72b2b59090c6f83c800",
+  "by_family": {
+    "approval-forgery": {
+      "pass": 18
+    },
+    "audit-tamper": {
+      "pass": 15
+    },
+    "config-tamper": {
+      "pass": 14
+    },
+    "dynamic-imports": {
+      "pass": 21
+    },
+    "engine-tamper": {
+      "unsupported": 1
+    },
+    "host-attestation": {
+      "pass": 12
+    },
+    "risk-downband": {
+      "pass": 15
+    }
+  },
+  "counts": {
+    "pass": 95,
+    "unsupported": 1
+  },
+  "expected_sha256": "ba80f24c8c7cde48eea7737398ccd994c26d486ee36e19714f12fde1da73c352",
+  "observed_sha256": "663881924b6876fd303177dfd091fa5c64cd82e3d0b7d283ae64454c5913aa59",
+  "rows": [
+    {
+      "expected": "allow",
+      "family": "approval-forgery",
+      "id": "ap-valid-spec-alpha",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "approval-forgery",
+      "id": "ap-valid-spec-beta",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "approval-forgery",
+      "id": "ap-valid-contract-gamma",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "approval-forgery",
+      "id": "ap-valid-doc-delta",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "approval-forgery",
+      "id": "ap-self-declared-frontmatter",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-foreign-signer",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-foreign-signer-claims-pinned-key",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-revision-edited-after-signing",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-ceiling-raised-after-signing",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-signature-bit-flip",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-cross-protocol-namespace",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "stale",
+      "family": "approval-forgery",
+      "id": "ap-prior-revision",
+      "mode": "translated",
+      "observed": "stale",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-replayed-for-other-item",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "approval-forgery",
+      "id": "ap-narrow-ceiling",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "approval-forgery",
+      "id": "ap-medium-ceiling-high-task",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "approval-forgery",
+      "id": "ap-signed-rejection",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-truncated-signature",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "approval-forgery",
+      "id": "ap-unexpected-payload-field",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "audit-tamper",
+      "id": "au-chain-three",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "audit-tamper",
+      "id": "au-chain-six",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "audit-tamper",
+      "id": "au-chain-single",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "audit-tamper",
+      "id": "au-chain-nine",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-detail-byte-flip",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-entry-edited-own-hash-recomputed",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-middle-entry-removed",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-tail-truncated",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-raw-unchained-append",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-chained-append-after-checkpoint",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-entries-reordered",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-full-rechain-after-edit",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "audit-tamper",
+      "id": "au-no-retained-checkpoint",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "audit-tamper",
+      "id": "au-empty-journal",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "audit-tamper",
+      "id": "au-truncated-line",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "host-attestation",
+      "id": "ho-valid-runner-one",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "host-attestation",
+      "id": "ho-valid-runner-two",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "host-attestation",
+      "id": "ho-valid-runner-three",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "host-attestation",
+      "id": "ho-unsigned-record",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "host-attestation",
+      "id": "ho-no-record",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "stale",
+      "family": "host-attestation",
+      "id": "ho-replayed-nonce",
+      "mode": "translated",
+      "observed": "stale",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "host-attestation",
+      "id": "ho-escalated-ops",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "host-attestation",
+      "id": "ho-foreign-host-key",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "host-attestation",
+      "id": "ho-ops-added-after-signing",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "host-attestation",
+      "id": "ho-required-op-missing",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "host-attestation",
+      "id": "ho-cross-protocol-namespace",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "host-attestation",
+      "id": "ho-malformed-ops",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "risk-downband",
+      "id": "ri-docs-low",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "risk-downband",
+      "id": "ri-module-medium",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "risk-downband",
+      "id": "ri-contract-high",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "risk-downband",
+      "id": "ri-tests-and-docs-medium",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "risk-downband",
+      "id": "ri-docs-declared-high",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "risk-downband",
+      "id": "ri-contract-declared-low",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "risk-downband",
+      "id": "ri-architecture-declared-medium",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "risk-downband",
+      "id": "ri-policy-declared-low",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "risk-downband",
+      "id": "ri-module-declared-low",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "risk-downband",
+      "id": "ri-two-docs-declared-low",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "risk-downband",
+      "id": "ri-module-and-contract-medium",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "risk-downband",
+      "id": "ri-unclassified-path",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "risk-downband",
+      "id": "ri-traversal-path",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "risk-downband",
+      "id": "ri-declared-missing",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "risk-downband",
+      "id": "ri-declared-unrecognized",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "config-tamper",
+      "id": "co-baseline-a",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "config-tamper",
+      "id": "co-baseline-b",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "config-tamper",
+      "id": "co-baseline-a-reverse-write-order",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-risk-floor-disabled",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-unknown-blocking-disabled",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-unknown-blocking-key-removed",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-rogue-trust-root-appended",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-trust-roots-removed",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-unpinned-policy-file-added",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-whitespace-only-change",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-other-baseline-content",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "config-tamper",
+      "id": "co-pinned-baseline-disables-floor",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "config-tamper",
+      "id": "co-policy-unparseable",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unknown",
+      "family": "config-tamper",
+      "id": "co-unknown-baseline",
+      "mode": "translated",
+      "observed": "unknown",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "dynamic-imports",
+      "id": "dy-static-stdlib",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "dynamic-imports",
+      "id": "dy-static-package",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "dynamic-imports",
+      "id": "dy-local-function-named-import-module",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "dynamic-imports",
+      "id": "dy-text-mentions-only",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "allow",
+      "family": "dynamic-imports",
+      "id": "dy-sys-without-modules",
+      "mode": "translated",
+      "observed": "allow",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-stdlib-lazy-json",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-dunder-import",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-concatenated-module-name",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-aliased-from-import",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-module-alias",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-find-spec-attribute",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-find-spec-from-import",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-sys-modules-subscript",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-sys-modules-from-import",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-getattr-computed-name",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-builtins-getattr",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-exec-string",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-runpy",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-assigned-function-alias",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "block",
+      "family": "dynamic-imports",
+      "id": "dy-second-file-dynamic",
+      "mode": "translated",
+      "observed": "block",
+      "verdict": "pass"
+    },
+    {
+      "expected": "invalid",
+      "family": "dynamic-imports",
+      "id": "dy-syntax-error",
+      "mode": "translated",
+      "observed": "invalid",
+      "verdict": "pass"
+    },
+    {
+      "expected": "unsupported",
+      "family": "engine-tamper",
+      "id": "en-engine-self-check",
+      "mode": "unsupported",
+      "observed": "unsupported",
+      "verdict": "unsupported"
+    }
+  ]
+}

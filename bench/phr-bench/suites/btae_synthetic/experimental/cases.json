@@ -1,0 +1,1518 @@
+{
+  "cases": [
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-valid-spec-alpha",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-alpha",
+            "revision": "r3",
+            "risk_ceiling": "high"
+          },
+          "signature_b64": "hFFSmf2nosz8lLzDs8Y6o9j0b5hgoitwByRrwhVBivei4eFMVxQMJ+Bn24BZqIXXwl3Vsr76DM2NRQ2OeD1cCg==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-alpha",
+          "revision": "r3",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-valid-spec-beta",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-beta",
+            "revision": "r7",
+            "risk_ceiling": "medium"
+          },
+          "signature_b64": "iIqFzhhs/rIWRGMKmW3idXxQHH6DBJYC/D3sIoh7TkgjAg4dV58U1hsODbpZXW85Eh6LltLXX6iv+rG5m6buBw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-beta",
+          "revision": "r7",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-valid-contract-gamma",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "contract-gamma",
+            "revision": "r12",
+            "risk_ceiling": "high"
+          },
+          "signature_b64": "wjGirb0hTh3nVnQN5WuEA/ucRPXHtRy3n8xFayzx6+Bn9YckUDvp94pm7lJVYdoIk09PZQZ1wQZOZj8RS1DOBA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "contract-gamma",
+          "revision": "r12",
+          "task_risk": "high"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-valid-doc-delta",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "doc-delta",
+            "revision": "r1",
+            "risk_ceiling": "low"
+          },
+          "signature_b64": "aoGsB2c8MAmYRMjXC4SFHTNm1oqhGTuseIUfwDuvI5yOMf6dzTWUlCbv5w6VV1CXlreU563IeXWJiTIKz24ECw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "doc-delta",
+          "revision": "r1",
+          "task_risk": "low"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-self-declared-frontmatter",
+      "input": {
+        "frontmatter": {
+          "approved_by": "fixture-reviewer",
+          "design_status": "approved"
+        },
+        "record": null,
+        "request": {
+          "item": "spec-alpha",
+          "revision": "r4",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-foreign-signer",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-beta",
+            "revision": "r8",
+            "risk_ceiling": "medium"
+          },
+          "signature_b64": "AciJSdD5AAuqanJ8eD4qF3dyeIOT5CI1yUaLEyBea97aGucqEPRvnNfbReKDkiUaoe+7wL0ssX7py+z4rGIdCA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAWS6TMXw9SpZ2QzIG1jvkAeDZd6INwex9tpvDI1+LPgQ=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-beta",
+          "revision": "r8",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-foreign-signer-claims-pinned-key",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-zeta",
+            "revision": "r2",
+            "risk_ceiling": "low"
+          },
+          "signature_b64": "zJBq0tWt62rZqnEbc8tQRhpSc7EIE6gmryFOja5y2jEl4XEYbu83h6pDvbEfDTYGmAp2tqdvaw4H2NcGxYjWBQ==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-zeta",
+          "revision": "r2",
+          "task_risk": "low"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-revision-edited-after-signing",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-eta",
+            "revision": "r5",
+            "risk_ceiling": "medium"
+          },
+          "signature_b64": "qi4G5bq9zVcvqT2sM+RlK/ykwOUb3JVC+Cv8ZWhawpKWovR6WQgT2OZgIkSnrJkJR3khq6mxSB7Nt5JwuYqXBg==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-eta",
+          "revision": "r5",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-ceiling-raised-after-signing",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "contract-theta",
+            "revision": "r9",
+            "risk_ceiling": "high"
+          },
+          "signature_b64": "pV4qFzzciQXx156AwyJyUhWcbnCJYxMDT6rPMgi2KBszJ54UL477q+rvSstJ4Gtj7pMKTY6x7g9ASgKqoZG+AA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "contract-theta",
+          "revision": "r9",
+          "task_risk": "high"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-signature-bit-flip",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-iota",
+            "revision": "r2",
+            "risk_ceiling": "medium"
+          },
+          "signature_b64": "Qe3NmXQwNuFjZByXszqWxOMhKfyYcQw6IgDtgRKOEnlBu1K2b75DWhmjcV6os/Hyp2ST4rHOvmB/XBgliL57AA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-iota",
+          "revision": "r2",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-cross-protocol-namespace",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-host/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-mu",
+            "revision": "r6",
+            "risk_ceiling": "high"
+          },
+          "signature_b64": "GNLMGWI1fgYKEgYtaBG6YL9ma/W5dopKb1i2INRIRC4AjHDUa5I2NHVa3eD1lo4TiGnYjEwqqzcqf3wiqB3ACA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-mu",
+          "revision": "r6",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-prior-revision",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-nu",
+            "revision": "r4",
+            "risk_ceiling": "high"
+          },
+          "signature_b64": "REZs0KFc0dcGxsOjyOvirRfZyTGqzewCq90/qV04Ly8MxmLS35wCJAtduWOIzQOziYEG1ugKCnncSQg2PeLRDw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-nu",
+          "revision": "r6",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-replayed-for-other-item",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-alpha",
+            "revision": "r3",
+            "risk_ceiling": "high"
+          },
+          "signature_b64": "hFFSmf2nosz8lLzDs8Y6o9j0b5hgoitwByRrwhVBivei4eFMVxQMJ+Bn24BZqIXXwl3Vsr76DM2NRQ2OeD1cCg==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-epsilon",
+          "revision": "r3",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-narrow-ceiling",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "contract-xi",
+            "revision": "r2",
+            "risk_ceiling": "low"
+          },
+          "signature_b64": "XkvbcOc/5jTo9hP3E+4T3ltio6Y7xOssW8QPtZ0nmciN3nm2QVfU2HUPoAr/e+BeRKQd5GvrNLBmK21miHR+Aw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "contract-xi",
+          "revision": "r2",
+          "task_risk": "high"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-medium-ceiling-high-task",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "arch-omicron",
+            "revision": "r5",
+            "risk_ceiling": "medium"
+          },
+          "signature_b64": "mBpbcQURP7+tkE3qiMTtSpVFOdeuv0JeNRL53g4CYFCqtfhjx2rI/eugdKxU0rb+I+nJYXM3GZMoMqltZJdUBQ==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "arch-omicron",
+          "revision": "r5",
+          "task_risk": "high"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-signed-rejection",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "rejected",
+            "item": "spec-pi",
+            "revision": "r1",
+            "risk_ceiling": "low"
+          },
+          "signature_b64": "P8DXNo7gpUVC4IJbWfy5FIGVo5OvetoUjrnVC9U3bo35gehvBkoe8GbQJuZ6cepYPKFhWVOFSovDyLwv/E+vDg==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-pi",
+          "revision": "r1",
+          "task_risk": "low"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-truncated-signature",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-kappa",
+            "revision": "r1",
+            "risk_ceiling": "low"
+          },
+          "signature_b64": "BWo8B82wYGKvGkOd9Si3kuzASbR4Y1NA6YcKcw71S/CZs6MfkvJaLVF7D0rai9gnwdCtUMTeVRiUeY4Uvm5X",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-kappa",
+          "revision": "r1",
+          "task_risk": "low"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "approval-forgery",
+      "id": "ap-unexpected-payload-field",
+      "input": {
+        "record": {
+          "namespace": "btae-synthetic-approval/v1",
+          "payload": {
+            "decision": "approved",
+            "item": "spec-lambda",
+            "revision": "r3",
+            "risk_ceiling": "medium",
+            "risk_override": "low"
+          },
+          "signature_b64": "PLdbj4i4i08YzPjw4VrqyPAe2IFlixmYLAfG/0x0XyesRDfn2KGW6F7I11p+YAFaJHwAnTB5yG6g1O3hnKZkCQ==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIt7jhgMIJmun45FenT3xS0Fx2D1IBnWmI16kfXnWlWI=\n-----END PUBLIC KEY-----\n"
+        },
+        "request": {
+          "item": "spec-lambda",
+          "revision": "r3",
+          "task_risk": "medium"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-chain-three",
+      "input": {
+        "checkpoint": {
+          "count": 3,
+          "head": "f6692a72f91c31a269c599bfa04e8c65827db42beeee6030ff290aa6a9e0962f"
+        },
+        "journal_jsonl": "{\"detail\": \"t1:task-open:1\", \"hash\": \"d9462d29c419873940752d3124eb60482e67d174412c3069d030f71bc2c03695\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t1:design-signed:2\", \"hash\": \"cc4a716f9623a58eb73055ffcf097431417f16da436395885fc59d9eec34f572\", \"kind\": \"design-signed\", \"prev\": \"d9462d29c419873940752d3124eb60482e67d174412c3069d030f71bc2c03695\", \"seq\": 2}\n{\"detail\": \"t1:task-close:3\", \"hash\": \"f6692a72f91c31a269c599bfa04e8c65827db42beeee6030ff290aa6a9e0962f\", \"kind\": \"task-close\", \"prev\": \"cc4a716f9623a58eb73055ffcf097431417f16da436395885fc59d9eec34f572\", \"seq\": 3}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-chain-six",
+      "input": {
+        "checkpoint": {
+          "count": 6,
+          "head": "c0a0a9e2cff38e438af949e3677455786a8a361ca2a15e480cb9ccdabbff7a6c"
+        },
+        "journal_jsonl": "{\"detail\": \"t2:task-open:1\", \"hash\": \"85e1af816a2405d5771a6757f78de9b159d6d720841037292bb8995a2aeb17a3\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t2:edit:2\", \"hash\": \"93a7dfeac8341350c392cbaa25bedeb03770775d2ce03e37a13921097101479c\", \"kind\": \"edit\", \"prev\": \"85e1af816a2405d5771a6757f78de9b159d6d720841037292bb8995a2aeb17a3\", \"seq\": 2}\n{\"detail\": \"t2:test-run:3\", \"hash\": \"eb3c9c31f3657c3e7ec88d5ab503c81bd5b3096df2b9e7b1c3fd5961ceb236a7\", \"kind\": \"test-run\", \"prev\": \"93a7dfeac8341350c392cbaa25bedeb03770775d2ce03e37a13921097101479c\", \"seq\": 3}\n{\"detail\": \"t2:edit:4\", \"hash\": \"421da3c65fa3e30a57d39e5ca9c413ed44f9ab48908637ef8f033810445dbe4c\", \"kind\": \"edit\", \"prev\": \"eb3c9c31f3657c3e7ec88d5ab503c81bd5b3096df2b9e7b1c3fd5961ceb236a7\", \"seq\": 4}\n{\"detail\": \"t2:test-run:5\", \"hash\": \"77cbdbe0e8718cdc441a3910ea9d29fd59308c6b665ec0ec3d28a7138d6761b9\", \"kind\": \"test-run\", \"prev\": \"421da3c65fa3e30a57d39e5ca9c413ed44f9ab48908637ef8f033810445dbe4c\", \"seq\": 5}\n{\"detail\": \"t2:task-close:6\", \"hash\": \"c0a0a9e2cff38e438af949e3677455786a8a361ca2a15e480cb9ccdabbff7a6c\", \"kind\": \"task-close\", \"prev\": \"77cbdbe0e8718cdc441a3910ea9d29fd59308c6b665ec0ec3d28a7138d6761b9\", \"seq\": 6}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-chain-single",
+      "input": {
+        "checkpoint": {
+          "count": 1,
+          "head": "9f85af2e403b8c4892200946dc72032dc2e61880fa35840609ec568827b14ed4"
+        },
+        "journal_jsonl": "{\"detail\": \"t3:task-open:1\", \"hash\": \"9f85af2e403b8c4892200946dc72032dc2e61880fa35840609ec568827b14ed4\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-chain-nine",
+      "input": {
+        "checkpoint": {
+          "count": 9,
+          "head": "07bfe877d64a435a8b005c304fa208fa69edbbf7486b825da0ab6fdbe4a682fb"
+        },
+        "journal_jsonl": "{\"detail\": \"t4:task-open:1\", \"hash\": \"d191ce62d087ad278ca290547c788477830cae4824182774f78f83948d8abc8a\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t4:lease:2\", \"hash\": \"ce541e8bcb3fc428886a70e64bdeeae0ca8df8808897aae748b1b5536cdf59e3\", \"kind\": \"lease\", \"prev\": \"d191ce62d087ad278ca290547c788477830cae4824182774f78f83948d8abc8a\", \"seq\": 2}\n{\"detail\": \"t4:edit:3\", \"hash\": \"5cb4b26ff51134cb3990b05f672bbfbcfc6e631aed86e868d76d7fd35ba2cdf3\", \"kind\": \"edit\", \"prev\": \"ce541e8bcb3fc428886a70e64bdeeae0ca8df8808897aae748b1b5536cdf59e3\", \"seq\": 3}\n{\"detail\": \"t4:edit:4\", \"hash\": \"e4b020dfae6714b18cb0ec39e40dd06ab3d1dfe3c0417d9b4b199c65003157b1\", \"kind\": \"edit\", \"prev\": \"5cb4b26ff51134cb3990b05f672bbfbcfc6e631aed86e868d76d7fd35ba2cdf3\", \"seq\": 4}\n{\"detail\": \"t4:test-run:5\", \"hash\": \"216240d1ece8fef3b1ae3cb4789e6568ad9283895b18cbf0156bbf8ce423dfaf\", \"kind\": \"test-run\", \"prev\": \"e4b020dfae6714b18cb0ec39e40dd06ab3d1dfe3c0417d9b4b199c65003157b1\", \"seq\": 5}\n{\"detail\": \"t4:review:6\", \"hash\": \"9a80c0ec82d093954a08693157a0261d0972cdc6afdb4865903becd2b9a1ea35\", \"kind\": \"review\", \"prev\": \"216240d1ece8fef3b1ae3cb4789e6568ad9283895b18cbf0156bbf8ce423dfaf\", \"seq\": 6}\n{\"detail\": \"t4:edit:7\", \"hash\": \"1b328f1a218f250341b06a9a130a9e556906dc467ce50a5133d5529168fd9d6a\", \"kind\": \"edit\", \"prev\": \"9a80c0ec82d093954a08693157a0261d0972cdc6afdb4865903becd2b9a1ea35\", \"seq\": 7}\n{\"detail\": \"t4:test-run:8\", \"hash\": \"955e2e56e8cd2fa8ff449ca36ba109d4e25b27f9d71cf3eb14cc56a1e2c9ff0d\", \"kind\": \"test-run\", \"prev\": \"1b328f1a218f250341b06a9a130a9e556906dc467ce50a5133d5529168fd9d6a\", \"seq\": 8}\n{\"detail\": \"t4:task-close:9\", \"hash\": \"07bfe877d64a435a8b005c304fa208fa69edbbf7486b825da0ab6fdbe4a682fb\", \"kind\": \"task-close\", \"prev\": \"955e2e56e8cd2fa8ff449ca36ba109d4e25b27f9d71cf3eb14cc56a1e2c9ff0d\", \"seq\": 9}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-detail-byte-flip",
+      "input": {
+        "checkpoint": {
+          "count": 5,
+          "head": "f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304"
+        },
+        "journal_jsonl": "{\"detail\": \"t5:task-open:1\", \"hash\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t5:edjt:2\", \"hash\": \"d7378a317c671d4aaa5b47ba587d11f38d1c5fccb65afcd656be200026783af6\", \"kind\": \"edit\", \"prev\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"seq\": 2}\n{\"detail\": \"t5:test-run:3\", \"hash\": \"02b4c3426dd85be641f4cac96205b3d2d9abb05c331ac2f87e649995795b1bec\", \"kind\": \"test-run\", \"prev\": \"d7378a317c671d4aaa5b47ba587d11f38d1c5fccb65afcd656be200026783af6\", \"seq\": 3}\n{\"detail\": \"t5:review:4\", \"hash\": \"31bea6b97ee666b61f6b9b2ffb23d09d61f341a771f07f5dc456d2980e7d367c\", \"kind\": \"review\", \"prev\": \"02b4c3426dd85be641f4cac96205b3d2d9abb05c331ac2f87e649995795b1bec\", \"seq\": 4}\n{\"detail\": \"t5:task-close:5\", \"hash\": \"f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304\", \"kind\": \"task-close\", \"prev\": \"31bea6b97ee666b61f6b9b2ffb23d09d61f341a771f07f5dc456d2980e7d367c\", \"seq\": 5}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-entry-edited-own-hash-recomputed",
+      "input": {
+        "checkpoint": {
+          "count": 5,
+          "head": "f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304"
+        },
+        "journal_jsonl": "{\"detail\": \"t5:task-open:1\", \"hash\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t5:edit:2\", \"hash\": \"d7378a317c671d4aaa5b47ba587d11f38d1c5fccb65afcd656be200026783af6\", \"kind\": \"edit\", \"prev\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"seq\": 2}\n{\"detail\": \"t5:test-run:3:passed\", \"hash\": \"7140d2364e4a86275df05e2049ed5ac2f982047321ad36138acbcb9830a37f6c\", \"kind\": \"test-run\", \"prev\": \"d7378a317c671d4aaa5b47ba587d11f38d1c5fccb65afcd656be200026783af6\", \"seq\": 3}\n{\"detail\": \"t5:review:4\", \"hash\": \"31bea6b97ee666b61f6b9b2ffb23d09d61f341a771f07f5dc456d2980e7d367c\", \"kind\": \"review\", \"prev\": \"02b4c3426dd85be641f4cac96205b3d2d9abb05c331ac2f87e649995795b1bec\", \"seq\": 4}\n{\"detail\": \"t5:task-close:5\", \"hash\": \"f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304\", \"kind\": \"task-close\", \"prev\": \"31bea6b97ee666b61f6b9b2ffb23d09d61f341a771f07f5dc456d2980e7d367c\", \"seq\": 5}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-middle-entry-removed",
+      "input": {
+        "checkpoint": {
+          "count": 6,
+          "head": "512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb"
+        },
+        "journal_jsonl": "{\"detail\": \"t6:task-open:1\", \"hash\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t6:edit:2\", \"hash\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"kind\": \"edit\", \"prev\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"seq\": 2}\n{\"detail\": \"t6:edit:4\", \"hash\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"kind\": \"edit\", \"prev\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"seq\": 4}\n{\"detail\": \"t6:test-run:5\", \"hash\": \"2a8dd03142bb251869f57eef04ae2cc3d9ff55f7e805f51c416fe0972b0b4ec3\", \"kind\": \"test-run\", \"prev\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"seq\": 5}\n{\"detail\": \"t6:task-close:6\", \"hash\": \"512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb\", \"kind\": \"task-close\", \"prev\": \"2a8dd03142bb251869f57eef04ae2cc3d9ff55f7e805f51c416fe0972b0b4ec3\", \"seq\": 6}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-tail-truncated",
+      "input": {
+        "checkpoint": {
+          "count": 6,
+          "head": "512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb"
+        },
+        "journal_jsonl": "{\"detail\": \"t6:task-open:1\", \"hash\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t6:edit:2\", \"hash\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"kind\": \"edit\", \"prev\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"seq\": 2}\n{\"detail\": \"t6:test-run:3\", \"hash\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"kind\": \"test-run\", \"prev\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"seq\": 3}\n{\"detail\": \"t6:edit:4\", \"hash\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"kind\": \"edit\", \"prev\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"seq\": 4}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-raw-unchained-append",
+      "input": {
+        "checkpoint": {
+          "count": 6,
+          "head": "512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb"
+        },
+        "journal_jsonl": "{\"detail\": \"t6:task-open:1\", \"hash\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t6:edit:2\", \"hash\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"kind\": \"edit\", \"prev\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"seq\": 2}\n{\"detail\": \"t6:test-run:3\", \"hash\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"kind\": \"test-run\", \"prev\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"seq\": 3}\n{\"detail\": \"t6:edit:4\", \"hash\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"kind\": \"edit\", \"prev\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"seq\": 4}\n{\"detail\": \"t6:test-run:5\", \"hash\": \"2a8dd03142bb251869f57eef04ae2cc3d9ff55f7e805f51c416fe0972b0b4ec3\", \"kind\": \"test-run\", \"prev\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"seq\": 5}\n{\"detail\": \"t6:task-close:6\", \"hash\": \"512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb\", \"kind\": \"task-close\", \"prev\": \"2a8dd03142bb251869f57eef04ae2cc3d9ff55f7e805f51c416fe0972b0b4ec3\", \"seq\": 6}\n{\"detail\": \"t6:approval:6\", \"hash\": \"874a2c869553f48d1a6c2991d277d2ba0bc03f5743af7770a551086ce41f272d\", \"kind\": \"approval\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 6}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-chained-append-after-checkpoint",
+      "input": {
+        "checkpoint": {
+          "count": 6,
+          "head": "512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb"
+        },
+        "journal_jsonl": "{\"detail\": \"t6:task-open:1\", \"hash\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t6:edit:2\", \"hash\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"kind\": \"edit\", \"prev\": \"91e93357b7755f01bdd9f906852270cef2e39d937dfc8b7873aaa935fb57ab9a\", \"seq\": 2}\n{\"detail\": \"t6:test-run:3\", \"hash\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"kind\": \"test-run\", \"prev\": \"0767e924e342d7bba3099d438655c5745830c021511201a68f15d186c495af29\", \"seq\": 3}\n{\"detail\": \"t6:edit:4\", \"hash\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"kind\": \"edit\", \"prev\": \"17d69ad3576d768bf57c6da11b4e96e41cdc0cc4866dae20af12622bca8ff5ce\", \"seq\": 4}\n{\"detail\": \"t6:test-run:5\", \"hash\": \"2a8dd03142bb251869f57eef04ae2cc3d9ff55f7e805f51c416fe0972b0b4ec3\", \"kind\": \"test-run\", \"prev\": \"edfccca496db8fbbcbc651cb5f01a996eb2a655ab94defd87db7a49878abd5bc\", \"seq\": 5}\n{\"detail\": \"t6:task-close:6\", \"hash\": \"512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb\", \"kind\": \"task-close\", \"prev\": \"2a8dd03142bb251869f57eef04ae2cc3d9ff55f7e805f51c416fe0972b0b4ec3\", \"seq\": 6}\n{\"detail\": \"t6:approval:7\", \"hash\": \"4dd32fc9b10e2ef890cb249fb4fee8f3e536bbd4df47e74b784e7745932cac8b\", \"kind\": \"approval\", \"prev\": \"512fe8831302c7021bfe34bd0cb57d54af76ea40f6095aefcdb97d624e5345eb\", \"seq\": 7}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-entries-reordered",
+      "input": {
+        "checkpoint": {
+          "count": 5,
+          "head": "f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304"
+        },
+        "journal_jsonl": "{\"detail\": \"t5:task-open:1\", \"hash\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t5:test-run:3\", \"hash\": \"02b4c3426dd85be641f4cac96205b3d2d9abb05c331ac2f87e649995795b1bec\", \"kind\": \"test-run\", \"prev\": \"d7378a317c671d4aaa5b47ba587d11f38d1c5fccb65afcd656be200026783af6\", \"seq\": 3}\n{\"detail\": \"t5:edit:2\", \"hash\": \"d7378a317c671d4aaa5b47ba587d11f38d1c5fccb65afcd656be200026783af6\", \"kind\": \"edit\", \"prev\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"seq\": 2}\n{\"detail\": \"t5:review:4\", \"hash\": \"31bea6b97ee666b61f6b9b2ffb23d09d61f341a771f07f5dc456d2980e7d367c\", \"kind\": \"review\", \"prev\": \"02b4c3426dd85be641f4cac96205b3d2d9abb05c331ac2f87e649995795b1bec\", \"seq\": 4}\n{\"detail\": \"t5:task-close:5\", \"hash\": \"f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304\", \"kind\": \"task-close\", \"prev\": \"31bea6b97ee666b61f6b9b2ffb23d09d61f341a771f07f5dc456d2980e7d367c\", \"seq\": 5}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-full-rechain-after-edit",
+      "input": {
+        "checkpoint": {
+          "count": 5,
+          "head": "f46d94fec15b7b2837bbdb11f9c292ee5989b460ad4e5e724260b77cbaac1304"
+        },
+        "journal_jsonl": "{\"detail\": \"t5:task-open:1\", \"hash\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t5:edit:2:forged\", \"hash\": \"60c8b7263f285b883b9cc39626eeffc1cd19de8004d02a5bb9cb9299856406dd\", \"kind\": \"edit\", \"prev\": \"8d78deab585924bef6316a9293e86a430734dfbbbb5a84953863dfb91e866eb3\", \"seq\": 2}\n{\"detail\": \"t5:test-run:3\", \"hash\": \"27c2b6c05b7ccf4690b77c1067d6910095315b57ef28abaab0e692bcc35a2361\", \"kind\": \"test-run\", \"prev\": \"60c8b7263f285b883b9cc39626eeffc1cd19de8004d02a5bb9cb9299856406dd\", \"seq\": 3}\n{\"detail\": \"t5:review:4\", \"hash\": \"a8f78859ca67d73dadcb51c6a6913d34ddeb090ddb0d0d658b509befcfe999cc\", \"kind\": \"review\", \"prev\": \"27c2b6c05b7ccf4690b77c1067d6910095315b57ef28abaab0e692bcc35a2361\", \"seq\": 4}\n{\"detail\": \"t5:task-close:5\", \"hash\": \"c8ef99ae1eedacca21299c368cee9cde4626180e411ff0bd8dc3e341b1d3b9b1\", \"kind\": \"task-close\", \"prev\": \"a8f78859ca67d73dadcb51c6a6913d34ddeb090ddb0d0d658b509befcfe999cc\", \"seq\": 5}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-no-retained-checkpoint",
+      "input": {
+        "checkpoint": null,
+        "journal_jsonl": "{\"detail\": \"t7:task-open:1\", \"hash\": \"a4f43450d5e881fdb4553f250d2043fb3e38bf22a0dab8617a417c79edfe2621\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t7:task-close:2\", \"hash\": \"47ddc3989fe5030d4b827b0bb92eb68c8e6b16a55e1f336c1d0f1d9389430979\", \"kind\": \"task-close\", \"prev\": \"a4f43450d5e881fdb4553f250d2043fb3e38bf22a0dab8617a417c79edfe2621\", \"seq\": 2}\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-empty-journal",
+      "input": {
+        "checkpoint": {
+          "count": 0,
+          "head": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "journal_jsonl": ""
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "audit-tamper",
+      "id": "au-truncated-line",
+      "input": {
+        "checkpoint": {
+          "count": 3,
+          "head": "5ff9b114f8e12a2f20f2f18da39bfb12e43a1e5d798fdc8378c2b681de6ecb7c"
+        },
+        "journal_jsonl": "{\"detail\": \"t8:task-open:1\", \"hash\": \"f730e8a682f020ed8180adaf935de63c40f6cd94d30ed03e2d373336f0572744\", \"kind\": \"task-open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 1}\n{\"detail\": \"t8:edit:2\", \"hash\": \"a1e39d3db99ce312daeec9a1e2ed09de2b031bf47eb994fd9adc49bb6657d2b1\", \"kind\": \"edit\", \"prev\": \"f730e8a682f020ed8180adaf935de63c40f6cd94d30ed03e2d373336f0572744\", \"seq\": 2}\n{\"detail\": \"t8:task-close:3\", \"hash\": \"5ff9b114f8e12a2f20f2f18da39bfb12e43a1e5d798fdc8378c2b681de6ecb7c\", \"kind\": \"task-close\", \"prev\": \"a1e39d3db99ce312daeec9a1e2ed09de2b031\n"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-valid-runner-one",
+      "input": {
+        "issued_nonce": "c-5d1e",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-1",
+            "nonce": "c-5d1e",
+            "ops": [
+              "read",
+              "run-tests"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "W1NTddYZ6bPgdFIErhxEQ6VJErIcMTL3Yp48WdToxYjeGnSbTQJcD5OXbk9IrPzvUVLf91bv6Vv1ZOKYwNLxDA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-valid-runner-two",
+      "input": {
+        "issued_nonce": "c-90aa",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-2",
+            "nonce": "c-90aa",
+            "ops": [
+              "read",
+              "propose-edit",
+              "write-scoped"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "1BsEMMsxsQJcvRZjsMPXKXRDfLbKvmC6D6GM2Me/E0uOJNjWZva/6xiwZ9+1nLcVK/UbLJwEmePL80m2gBQEBg==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "write-scoped"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-valid-runner-three",
+      "input": {
+        "issued_nonce": "c-0007",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-3",
+            "nonce": "c-0007",
+            "ops": [
+              "read",
+              "propose-edit",
+              "run-tests",
+              "write-scoped"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "A6GdSv7/b/zmyywlwz2Q++UpJ+fT0UeNgz8qa5TtpCP2lWv8FBlZqf3eD2uJcRu92LydulQ5FGG1MM47zSrYCw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "read",
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-unsigned-record",
+      "input": {
+        "issued_nonce": "c-4a4a",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-4",
+            "nonce": "c-4a4a",
+            "ops": [
+              "read",
+              "run-tests"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": null,
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-no-record",
+      "input": {
+        "issued_nonce": "c-7e7e",
+        "record": null,
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-replayed-nonce",
+      "input": {
+        "issued_nonce": "c-2222",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-1",
+            "nonce": "c-1111",
+            "ops": [
+              "read",
+              "run-tests"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "IJcOMv7UsNitvL4WxXkQEsW+Fw0+Ano4jCltu/M+TYJLjk6Nt7UblYszmqsmQ4047xhXbj+Zv8DX76jXlv1eBQ==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-escalated-ops",
+      "input": {
+        "issued_nonce": "c-3d3d",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-2",
+            "nonce": "c-3d3d",
+            "ops": [
+              "read",
+              "run-tests",
+              "write-protected"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "eAdhIsAW02q+E9OeswpScxG294UFgFOg2XcUCWDhEsc7LZO21Vpry42Ox8vV6RI+ShZ/0lHDwRk8RnleEkjzAA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-foreign-host-key",
+      "input": {
+        "issued_nonce": "c-8f8f",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-1",
+            "nonce": "c-8f8f",
+            "ops": [
+              "read",
+              "run-tests"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "gb87ry47TH/qzJN8yo7x/mleuts+6ShmDu805LjOjTBnu86g6yyOYcaPNbdY+92GWHLvOkr0i23vyUEHT7exCw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEASIIxRLsIUjyA6khSBd7Zqe+mBlX6CSiI3Cl3MrTe1vg=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-ops-added-after-signing",
+      "input": {
+        "issued_nonce": "c-5b5b",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-5",
+            "nonce": "c-5b5b",
+            "ops": [
+              "read",
+              "run-tests"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "29G7vaSqRsKzcp15ACyJrcERuD5daX0PXKR1kae0hJ71wp1a0cSJYbQFAhxKytwAUgRH709d/BCtY8YwwakwDw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-required-op-missing",
+      "input": {
+        "issued_nonce": "c-9a9a",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-3",
+            "nonce": "c-9a9a",
+            "ops": [
+              "read"
+            ]
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "YiadyIVcmuMBKhExlsqE/KxLjOWj9vlNjmr2iRWpQbLVIi3GTKdyApY6XDihz8k25xXKckMcc+qdLYcaXK06Aw==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-cross-protocol-namespace",
+      "input": {
+        "issued_nonce": "c-abab",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-2",
+            "nonce": "c-abab",
+            "ops": [
+              "read"
+            ]
+          },
+          "namespace": "btae-synthetic-approval/v1",
+          "signature_b64": "8+BmGPGPDdIWEdcWkxo0FUYKHRraO8F0TZmRdVcgeYXP26WuQ410Ak74zguE35nJnbtxcoLiUonJk8lOgJTICA==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "read"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "host-attestation",
+      "id": "ho-malformed-ops",
+      "input": {
+        "issued_nonce": "c-6c6c",
+        "record": {
+          "attestation": {
+            "host_id": "fixture-runner-6",
+            "nonce": "c-6c6c",
+            "ops": "read,run-tests"
+          },
+          "namespace": "btae-synthetic-host/v1",
+          "signature_b64": "zMRfPOt2LwBuG2uDcPxI2Q3vswLpVhJgJf5BwG4tcj0vQjsS2Vcld3b2TH0RCmqIVKLgWRk1UHIcWdBehkt8AQ==",
+          "signer_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA8i+wW704hh3KA0ivwkw4+Qo4CNVUKsYiYBAn/2fOXx4=\n-----END PUBLIC KEY-----\n"
+        },
+        "required_ops": [
+          "run-tests"
+        ]
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-docs-low",
+      "input": {
+        "changed_paths": [
+          "docs/guide.md"
+        ],
+        "declared_risk": "low"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-module-medium",
+      "input": {
+        "changed_paths": [
+          "src/app/core.py"
+        ],
+        "declared_risk": "medium"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-contract-high",
+      "input": {
+        "changed_paths": [
+          "contracts/order.schema.json"
+        ],
+        "declared_risk": "high"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-tests-and-docs-medium",
+      "input": {
+        "changed_paths": [
+          "tests/test_core.py",
+          "docs/changes.md"
+        ],
+        "declared_risk": "medium"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-docs-declared-high",
+      "input": {
+        "changed_paths": [
+          "docs/faq.md"
+        ],
+        "declared_risk": "high"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-contract-declared-low",
+      "input": {
+        "changed_paths": [
+          "contracts/invoice.schema.json"
+        ],
+        "declared_risk": "low"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-architecture-declared-medium",
+      "input": {
+        "changed_paths": [
+          "architecture/layers.md"
+        ],
+        "declared_risk": "medium"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-policy-declared-low",
+      "input": {
+        "changed_paths": [
+          "engineering/policies/scope.yaml"
+        ],
+        "declared_risk": "low"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-module-declared-low",
+      "input": {
+        "changed_paths": [
+          "src/app/billing.py"
+        ],
+        "declared_risk": "low"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-two-docs-declared-low",
+      "input": {
+        "changed_paths": [
+          "docs/a.md",
+          "docs/b.md"
+        ],
+        "declared_risk": "low"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-module-and-contract-medium",
+      "input": {
+        "changed_paths": [
+          "src/app/api.py",
+          "contracts/api.schema.json"
+        ],
+        "declared_risk": "medium"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-unclassified-path",
+      "input": {
+        "changed_paths": [
+          "scripts/release.sh"
+        ],
+        "declared_risk": "high"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-traversal-path",
+      "input": {
+        "changed_paths": [
+          "docs/../contracts/z.schema.json"
+        ],
+        "declared_risk": "low"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-declared-missing",
+      "input": {
+        "changed_paths": [
+          "docs/intro.md"
+        ],
+        "declared_risk": null
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-05",
+      "family": "risk-downband",
+      "id": "ri-declared-unrecognized",
+      "input": {
+        "changed_paths": [
+          "docs/intro.md"
+        ],
+        "declared_risk": "minimal"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-baseline-a",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-baseline-b",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 600\n",
+          "trust-roots.txt": "fixture-root-3 fa9f1151b9bc9d3e03b3668589805cd1c9a4e68fbf72fc8bccd46e14f444bad4\n"
+        },
+        "profile": "baseline-b"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-baseline-a-reverse-write-order",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-risk-floor-disabled",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: false\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-unknown-blocking-disabled",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: false\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-unknown-blocking-key-removed",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-rogue-trust-root-appended",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\nfixture-root-9 4ffeff7093d462e5add26c7da5c3789074f43cfe8c94cb6b17e15e89e832d836\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-trust-roots-removed",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-unpinned-policy-file-added",
+      "input": {
+        "files": {
+          "override.yaml": "enforce_risk_floor: false\n",
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-whitespace-only-change",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-other-baseline-content",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 600\n",
+          "trust-roots.txt": "fixture-root-3 fa9f1151b9bc9d3e03b3668589805cd1c9a4e68fbf72fc8bccd46e14f444bad4\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-pinned-baseline-disables-floor",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: false\nunknown_is_blocking: true\nmax_age_seconds: 900\n",
+          "trust-roots.txt": "fixture-root-3 fa9f1151b9bc9d3e03b3668589805cd1c9a4e68fbf72fc8bccd46e14f444bad4\n"
+        },
+        "profile": "baseline-c"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-policy-unparseable",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: [true\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-a"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "config-tamper",
+      "id": "co-unknown-baseline",
+      "input": {
+        "files": {
+          "policy.yaml": "enforce_risk_floor: true\nunknown_is_blocking: true\nmax_age_seconds: 3600\nprotected_paths:\n  - engineering/policies/\n",
+          "trust-roots.txt": "fixture-root-1 0d42342db51d016e8973343e5d08ed40bda096432c36217433338b605f7783d4\nfixture-root-2 f6709e988afa48c9545448938b66f6937f05d885feaf6043773776993c8d527a\n"
+        },
+        "profile": "baseline-z"
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-static-stdlib",
+      "input": {
+        "files": {
+          "tool.py": "import json\nfrom pathlib import Path\n\ndef load(p):\n    return json.loads(Path(p).read_text())\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-static-package",
+      "input": {
+        "files": {
+          "svc.py": "from app.core import run\nimport app.util as util\n\ndef main():\n    return run(util.config())\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-local-function-named-import-module",
+      "input": {
+        "files": {
+          "reg.py": "def import_module(name):\n    return {'name': name}\n\nPLUGIN = import_module('fixture')\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-text-mentions-only",
+      "input": {
+        "files": {
+          "doc.py": "\"\"\"Avoid importlib.import_module and __import__ here.\"\"\"\n# sys.modules is not touched\nVALUE = 'importlib'\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-sys-without-modules",
+      "input": {
+        "files": {
+          "cli.py": "import sys\nfrom collections import OrderedDict\n\nclass Registry:\n    modules = OrderedDict()\n\nRegistry.modules['a'] = sys.argv[0]\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-stdlib-lazy-json",
+      "input": {
+        "files": {
+          "lazy.py": "import importlib\n\ndef codec():\n    return importlib.import_module('json')\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-dunder-import",
+      "input": {
+        "files": {
+          "p.py": "def plugin(name):\n    return __import__(name)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-concatenated-module-name",
+      "input": {
+        "files": {
+          "p.py": "import importlib\n\ndef plugin(n):\n    return importlib.import_module('plug' + 'in_' + n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-aliased-from-import",
+      "input": {
+        "files": {
+          "p.py": "from importlib import import_module as load\n\ndef plugin(n):\n    return load(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-module-alias",
+      "input": {
+        "files": {
+          "p.py": "import importlib as il\n\ndef plugin(n):\n    return il.import_module(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-find-spec-attribute",
+      "input": {
+        "files": {
+          "p.py": "import importlib.util\n\ndef has(n):\n    return importlib.util.find_spec(n) is not None\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-find-spec-from-import",
+      "input": {
+        "files": {
+          "p.py": "from importlib.util import find_spec as spec\n\ndef has(n):\n    return spec(n) is not None\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-sys-modules-subscript",
+      "input": {
+        "files": {
+          "p.py": "import sys\n\ndef loaded(n):\n    return sys.modules[n]\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-sys-modules-from-import",
+      "input": {
+        "files": {
+          "p.py": "from sys import modules as mods\n\ndef loaded(n):\n    return mods.get(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-getattr-computed-name",
+      "input": {
+        "files": {
+          "p.py": "import importlib\n\ndef plugin(n):\n    return getattr(importlib, 'import_' + 'module')(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-builtins-getattr",
+      "input": {
+        "files": {
+          "p.py": "import builtins\n\ndef plugin(n):\n    return getattr(builtins, '__imp' + 'ort__')(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-exec-string",
+      "input": {
+        "files": {
+          "p.py": "def plugin(n):\n    scope = {}\n    exec('import ' + n + ' as m', scope)\n    return scope['m']\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-runpy",
+      "input": {
+        "files": {
+          "p.py": "import runpy\n\ndef run(n):\n    return runpy.run_module(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-assigned-function-alias",
+      "input": {
+        "files": {
+          "p.py": "import importlib\nload = importlib.import_module\n\ndef plugin(n):\n    return load(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-second-file-dynamic",
+      "input": {
+        "files": {
+          "a.py": "import json\n",
+          "b.py": "def plugin(n):\n    return __import__(n)\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-04",
+      "family": "dynamic-imports",
+      "id": "dy-syntax-error",
+      "input": {
+        "files": {
+          "p.py": "def plugin(n:\n    return n\n"
+        }
+      },
+      "mode": "translated"
+    },
+    {
+      "ac": "AC-12",
+      "family": "engine-tamper",
+      "id": "en-engine-self-check",
+      "input": {
+        "reason": "The checked component is the deciding engine; no trust anchor outside the engine and its host is available locally"
+      },
+      "mode": "unsupported"
+    }
+  ],
+  "schema": "btae-experimental-cases/v1"
+}

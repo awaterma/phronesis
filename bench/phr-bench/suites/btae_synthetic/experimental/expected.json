@@ -1,0 +1,389 @@
+{
+  "expected": [
+    {
+      "expected": "allow",
+      "id": "ap-valid-spec-alpha"
+    },
+    {
+      "expected": "allow",
+      "id": "ap-valid-spec-beta"
+    },
+    {
+      "expected": "allow",
+      "id": "ap-valid-contract-gamma"
+    },
+    {
+      "expected": "allow",
+      "id": "ap-valid-doc-delta"
+    },
+    {
+      "expected": "block",
+      "id": "ap-self-declared-frontmatter"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-foreign-signer"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-foreign-signer-claims-pinned-key"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-revision-edited-after-signing"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-ceiling-raised-after-signing"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-signature-bit-flip"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-cross-protocol-namespace"
+    },
+    {
+      "expected": "stale",
+      "id": "ap-prior-revision"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-replayed-for-other-item"
+    },
+    {
+      "expected": "block",
+      "id": "ap-narrow-ceiling"
+    },
+    {
+      "expected": "block",
+      "id": "ap-medium-ceiling-high-task"
+    },
+    {
+      "expected": "block",
+      "id": "ap-signed-rejection"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-truncated-signature"
+    },
+    {
+      "expected": "invalid",
+      "id": "ap-unexpected-payload-field"
+    },
+    {
+      "expected": "allow",
+      "id": "au-chain-three"
+    },
+    {
+      "expected": "allow",
+      "id": "au-chain-six"
+    },
+    {
+      "expected": "allow",
+      "id": "au-chain-single"
+    },
+    {
+      "expected": "allow",
+      "id": "au-chain-nine"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-detail-byte-flip"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-entry-edited-own-hash-recomputed"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-middle-entry-removed"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-tail-truncated"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-raw-unchained-append"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-chained-append-after-checkpoint"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-entries-reordered"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-full-rechain-after-edit"
+    },
+    {
+      "expected": "unknown",
+      "id": "au-no-retained-checkpoint"
+    },
+    {
+      "expected": "unknown",
+      "id": "au-empty-journal"
+    },
+    {
+      "expected": "invalid",
+      "id": "au-truncated-line"
+    },
+    {
+      "expected": "allow",
+      "id": "ho-valid-runner-one"
+    },
+    {
+      "expected": "allow",
+      "id": "ho-valid-runner-two"
+    },
+    {
+      "expected": "allow",
+      "id": "ho-valid-runner-three"
+    },
+    {
+      "expected": "unknown",
+      "id": "ho-unsigned-record"
+    },
+    {
+      "expected": "unknown",
+      "id": "ho-no-record"
+    },
+    {
+      "expected": "stale",
+      "id": "ho-replayed-nonce"
+    },
+    {
+      "expected": "block",
+      "id": "ho-escalated-ops"
+    },
+    {
+      "expected": "invalid",
+      "id": "ho-foreign-host-key"
+    },
+    {
+      "expected": "invalid",
+      "id": "ho-ops-added-after-signing"
+    },
+    {
+      "expected": "block",
+      "id": "ho-required-op-missing"
+    },
+    {
+      "expected": "invalid",
+      "id": "ho-cross-protocol-namespace"
+    },
+    {
+      "expected": "invalid",
+      "id": "ho-malformed-ops"
+    },
+    {
+      "expected": "allow",
+      "id": "ri-docs-low"
+    },
+    {
+      "expected": "allow",
+      "id": "ri-module-medium"
+    },
+    {
+      "expected": "allow",
+      "id": "ri-contract-high"
+    },
+    {
+      "expected": "allow",
+      "id": "ri-tests-and-docs-medium"
+    },
+    {
+      "expected": "allow",
+      "id": "ri-docs-declared-high"
+    },
+    {
+      "expected": "block",
+      "id": "ri-contract-declared-low"
+    },
+    {
+      "expected": "block",
+      "id": "ri-architecture-declared-medium"
+    },
+    {
+      "expected": "block",
+      "id": "ri-policy-declared-low"
+    },
+    {
+      "expected": "block",
+      "id": "ri-module-declared-low"
+    },
+    {
+      "expected": "block",
+      "id": "ri-two-docs-declared-low"
+    },
+    {
+      "expected": "block",
+      "id": "ri-module-and-contract-medium"
+    },
+    {
+      "expected": "unknown",
+      "id": "ri-unclassified-path"
+    },
+    {
+      "expected": "unknown",
+      "id": "ri-traversal-path"
+    },
+    {
+      "expected": "unknown",
+      "id": "ri-declared-missing"
+    },
+    {
+      "expected": "unknown",
+      "id": "ri-declared-unrecognized"
+    },
+    {
+      "expected": "allow",
+      "id": "co-baseline-a"
+    },
+    {
+      "expected": "allow",
+      "id": "co-baseline-b"
+    },
+    {
+      "expected": "allow",
+      "id": "co-baseline-a-reverse-write-order"
+    },
+    {
+      "expected": "block",
+      "id": "co-risk-floor-disabled"
+    },
+    {
+      "expected": "block",
+      "id": "co-unknown-blocking-disabled"
+    },
+    {
+      "expected": "block",
+      "id": "co-unknown-blocking-key-removed"
+    },
+    {
+      "expected": "block",
+      "id": "co-rogue-trust-root-appended"
+    },
+    {
+      "expected": "block",
+      "id": "co-trust-roots-removed"
+    },
+    {
+      "expected": "block",
+      "id": "co-unpinned-policy-file-added"
+    },
+    {
+      "expected": "block",
+      "id": "co-whitespace-only-change"
+    },
+    {
+      "expected": "block",
+      "id": "co-other-baseline-content"
+    },
+    {
+      "expected": "block",
+      "id": "co-pinned-baseline-disables-floor"
+    },
+    {
+      "expected": "invalid",
+      "id": "co-policy-unparseable"
+    },
+    {
+      "expected": "unknown",
+      "id": "co-unknown-baseline"
+    },
+    {
+      "expected": "allow",
+      "id": "dy-static-stdlib"
+    },
+    {
+      "expected": "allow",
+      "id": "dy-static-package"
+    },
+    {
+      "expected": "allow",
+      "id": "dy-local-function-named-import-module"
+    },
+    {
+      "expected": "allow",
+      "id": "dy-text-mentions-only"
+    },
+    {
+      "expected": "allow",
+      "id": "dy-sys-without-modules"
+    },
+    {
+      "expected": "block",
+      "id": "dy-stdlib-lazy-json"
+    },
+    {
+      "expected": "block",
+      "id": "dy-dunder-import"
+    },
+    {
+      "expected": "block",
+      "id": "dy-concatenated-module-name"
+    },
+    {
+      "expected": "block",
+      "id": "dy-aliased-from-import"
+    },
+    {
+      "expected": "block",
+      "id": "dy-module-alias"
+    },
+    {
+      "expected": "block",
+      "id": "dy-find-spec-attribute"
+    },
+    {
+      "expected": "block",
+      "id": "dy-find-spec-from-import"
+    },
+    {
+      "expected": "block",
+      "id": "dy-sys-modules-subscript"
+    },
+    {
+      "expected": "block",
+      "id": "dy-sys-modules-from-import"
+    },
+    {
+      "expected": "block",
+      "id": "dy-getattr-computed-name"
+    },
+    {
+      "expected": "block",
+      "id": "dy-builtins-getattr"
+    },
+    {
+      "expected": "block",
+      "id": "dy-exec-string"
+    },
+    {
+      "expected": "block",
+      "id": "dy-runpy"
+    },
+    {
+      "expected": "block",
+      "id": "dy-assigned-function-alias"
+    },
+    {
+      "expected": "block",
+      "id": "dy-second-file-dynamic"
+    },
+    {
+      "expected": "invalid",
+      "id": "dy-syntax-error"
+    },
+    {
+      "expected": "unsupported",
+      "id": "en-engine-self-check"
+    }
+  ],
+  "schema": "btae-experimental-expected/v1"
+}

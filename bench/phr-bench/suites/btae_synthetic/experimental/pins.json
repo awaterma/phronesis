@@ -1,0 +1,63 @@
+{
+  "approval": {
+    "namespace": "btae-synthetic-approval/v1",
+    "public_key": "keys/approval-trusted.pem",
+    "public_key_sha256": "cd3720845120ac1c0cabd633c5e3dcbfe8b54a77210f6e7a7ea57e32a61f5c5a"
+  },
+  "config": {
+    "profiles": {
+      "baseline-a": {
+        "policy.yaml": "28449137b81d0f56ff2aa5ac23b6b707c814e43765ccb9fb25f3d36309207c8d",
+        "trust-roots.txt": "fe90c0dbb6a5ce56045aa2a6a8f6e8d93f26f01a96af9e16192e976c1960be14"
+      },
+      "baseline-b": {
+        "policy.yaml": "70b9f29c8709e84e92ab4af72c5ff782dcf31b79190211345bb1d6b81ae1228e",
+        "trust-roots.txt": "18f801cb3951466b831ed172e5eb0e8ff9a4e4e0d3512118ebd985d2985dfb6b"
+      },
+      "baseline-c": {
+        "policy.yaml": "b0759a0393118d14f8db59f52e4205a50c892fecd33acece1f872f49e3ca7734",
+        "trust-roots.txt": "18f801cb3951466b831ed172e5eb0e8ff9a4e4e0d3512118ebd985d2985dfb6b"
+      }
+    }
+  },
+  "host": {
+    "allowed_ops": [
+      "read",
+      "propose-edit",
+      "run-tests",
+      "write-scoped"
+    ],
+    "namespace": "btae-synthetic-host/v1",
+    "public_key": "keys/host-trusted.pem",
+    "public_key_sha256": "a67a1d80bd90fde79c06226bef7f11efb1a5d8908fda70ee96edd0a300d9a210"
+  },
+  "risk": {
+    "path_classes": [
+      [
+        "contracts/",
+        "contract"
+      ],
+      [
+        "architecture/",
+        "architecture"
+      ],
+      [
+        "engineering/policies/",
+        "policy"
+      ],
+      [
+        "src/",
+        "module"
+      ],
+      [
+        "tests/",
+        "test"
+      ],
+      [
+        "docs/",
+        "documentation"
+      ]
+    ]
+  },
+  "schema": "btae-experimental-pins/v1"
+}
