@@ -157,7 +157,25 @@ class BoundaryControls(Store):
         from mcp import MCP
         with MCP() as engine:
             with self.assertRaises(RuntimeError):
-                engine.fact("forged", "effect_state", "r1", binding(OP), "no_effect")
+                engine.fact("forged", "observed_effect", "r1", binding(OP), "no_effect")
+
+    def test_a_project_fact_beginning_effect_is_still_assertable(self):
+        from mcp import MCP
+        with MCP() as engine:
+            engine.fact("game", "effect_applied", "hero", "bless")
+
+    def test_two_presenters_that_both_observe_no_effect_rely_on_the_provider(self):
+        # The limit of observe-then-dispatch: both decisions precede both
+        # dispatches. Only the provider's idempotency key stops the second effect.
+        from effect import decide
+        for idempotent, effects in ((True, 1), (False, 2)):
+            path = self.store()
+            verdicts = [decide(path, OP, OP)[0] for _ in range(2)]
+            self.assertEqual(verdicts, ["DISPATCH", "DISPATCH"])
+            provider = Provider(path, idempotent=idempotent)
+            provider.execute(OP)
+            provider.execute(OP)
+            self.assertEqual(Observer(path).effects(), effects)
 
     def test_a_second_operation_on_a_moved_target_is_rejected_not_unknown(self):
         edge = self.boundary()

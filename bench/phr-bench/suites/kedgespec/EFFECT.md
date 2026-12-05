@@ -27,13 +27,13 @@ so `run_reference.py` refuses this build and no receipt was produced.
 - `effect_observe.py` is the observer command. Phronesis runs it; it opens
   the target read-only and prints the outcome recorded for one operation.
 - `effect.py` gives Phronesis each presented operation in one session.
-  `observe_effect` records `effect_state(operation, binding, state)` from
+  `observe_effect` records `observed_effect(operation, binding, state)` from
   the observer. A RETE join on `(operation, binding)` across the approval,
   the presented operation and that observation then picks the disposition:
   dispatch, replay, closed, hold, or, when nothing joins, refused. `binding`
   is a digest of all six operation fields.
-- The adapter cannot write the observation. `assert_fact` refuses the
-  `effect_` namespace, and a control checks that.
+- The adapter cannot write the observation. `assert_fact` refuses
+  `observed_effect`, and a control checks that.
 - Phronesis does not execute the effect, hold the idempotency key, or check
   the target precondition. Those are the provider's.
 - The `effects` count in a report is read by the test side through a second
@@ -47,13 +47,14 @@ rerun both scenarios with different names, versions and faults.
 ## What changed in Phronesis
 
 The first version of this prototype ran on 0.42.1 by asserting
-`effect_state` itself through `assert_fact`. That matched the vectors and
+the observation itself through `assert_fact`. That matched the vectors and
 showed the gap: the MCP server accepted any predicate from any client, so
 the decision rested on the caller's own claim. `feat/effect-observation`
 closes that for effects:
 
-- `effect_*` is host-owned. `assert_fact` refuses it and Rhai providers may
-  not emit it.
+- `observed_effect` is host-owned. `assert_fact` refuses it and Rhai
+  providers may not emit it. Only that exact name is reserved, so a
+  project's own facts beginning `effect_` still work; a control checks it.
 - `observe_effect` is the one way in. It runs a command fixed in
   `.phronesis/observers.json`; the caller chooses the observer, not the
   command. A non-zero exit, timeout or malformed reply is `unavailable`,
@@ -61,14 +62,14 @@ closes that for effects:
 
 Still open:
 
-- `signal_*`, `rule_overridden` and the other host-owned predicates are
-  still accepted by `assert_fact`. Hooks are unaffected because they build
-  a fresh network, but a rule evaluated in a server session can be fed
-  them.
-- A client can retract an `effect_state` fact. The join then fails and the
+- `assert_fact` still accepts the other host-owned predicates. That is
+  how rules are exercised through the server, and hooks, which decide,
+  build a fresh network and assert those facts themselves.
+- A client can retract an `observed_effect` fact. The join then fails and the
   operation is refused, so this fails closed.
-- `observers.json` is authored project state an agent could edit. Guard it
-  like `rules.json`.
+- `observers.json` is a guarded trust anchor: the starter rules block
+  agent file-tool writes to it and warn on shell writes. The shell warning
+  is lexical and advisory.
 - `unavailable` would also serve LIFECYCLE-002 (`adoption-unknown`); that
   vector was not attempted.
 
@@ -98,6 +99,7 @@ Still open:
 - OBLIGATION and AGGREGATE depend on EFFECT. Merging this handler into the
   qualified adapter would turn the OBLIGATION profile to passed on the
   strength of a disposable-provider model. That run was not done here.
-- No concurrent presenters and no real provider. Two presenters could both
+- No real provider. Two presenters can both
   observe `no_effect` and dispatch; only the provider's idempotency key
-  stops the second effect.
+  stops the second effect. A control shows that: 1 effect with the key, 2
+  without.

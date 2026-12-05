@@ -7,15 +7,17 @@ For every presented operation Phronesis does two things in one session:
 
 1. `observe_effect` runs the configured observer, which reads the target
    through its own read-only connection, and records the host-owned fact
-   effect_state(operation, binding, state). This adapter cannot assert that
-   fact itself; `assert_fact` refuses the `effect_` namespace.
+   observed_effect(operation, binding, state). This adapter cannot assert
+   that fact itself; `assert_fact` refuses it.
 2. A RETE join on (operation, binding) across the approval, the presented
    operation and that observation picks the disposition. If the presented
    operation differs from the approved one in any field, no rule fires.
 
 Because every decision starts from a fresh read of the target, there is no
 journal of dispatch intents to lose: a retry after a lost reply observes the
-commit and replays instead of dispatching.
+commit and replays instead of dispatching. Two presenters that both observe
+no_effect before either dispatches are stopped only by the provider's
+idempotency key.
 """
 import json
 from pathlib import Path
@@ -59,7 +61,7 @@ def decide(path, approved, presented, *, replay=True):
                  ("operation_presented", "?operation", "?binding")]
         if replay:
             for name, verdict in STATES.items():
-                engine.rule(verdict, [*bound, ("effect_state", "?operation", "?binding", name)],
+                engine.rule(verdict, [*bound, ("observed_effect", "?operation", "?binding", name)],
                             "log", verdict)
         else:  # ablation: dispatch without consulting the observation
             engine.rule("DISPATCH", bound, "log", "DISPATCH")
