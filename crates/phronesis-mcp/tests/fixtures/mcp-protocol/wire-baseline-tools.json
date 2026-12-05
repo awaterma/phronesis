@@ -1,5 +1,5 @@
 {
-  "_source": "phronesis-rmcp-migration-20261126/artifacts/wire-baseline.json (pre-migration rmcp 0.17 capture), sessions[\"2024-11-05\"].tools.result.tools, sorted by name",
+  "_source": "phronesis-rmcp-migration-20261126/artifacts/wire-baseline.json (pre-migration rmcp 0.17 capture), sessions[\"2024-11-05\"].tools.result.tools, sorted by name; observe_effect appended 2026-12-05 from the server that introduced it",
   "tools": [
     {
       "description": "Acknowledge delivery of a next_interaction emitted capsule; idempotent",
@@ -1150,6 +1150,34 @@
         "type": "object"
       },
       "name": "test_predicate_provider"
+    },
+    {
+      "description": "Read what a target durably did for one operation and record it as the host-owned fact effect_state(operation, binding, state). Runs the observer configured under that id in .phronesis/observers.json; the caller cannot supply the command. `binding` is your digest of the exact operation, so rules can join it against the approved operation. State is committed (with receipt), rejected, no_effect, or unavailable when the target could not be read. A new observation of the same operation replaces the earlier one. Returns {observer, operation, binding, state, receipt, reason}.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "binding": {
+            "description": "Digest of the exact operation.",
+            "type": "string"
+          },
+          "observer": {
+            "description": "Id of an observer in `.phronesis/observers.json`.",
+            "type": "string"
+          },
+          "operation": {
+            "description": "Operation identifier, stable across retries.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observer",
+          "operation",
+          "binding"
+        ],
+        "title": "ObserveEffectParams",
+        "type": "object"
+      },
+      "name": "observe_effect"
     }
   ]
 }

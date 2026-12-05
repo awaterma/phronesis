@@ -259,6 +259,13 @@ impl EpistemeMcp {
         Ok(())
     }
 
+    fn now_secs() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+    }
+
     /// Returns true when `PHRONESIS_NO_AUTOPERSIST=1` is set. Tests of the
     /// explicit `save_rules` / `load_rules_file` tools set this to keep
     /// autoload/autosave from interfering with their isolation assertions.
@@ -606,6 +613,13 @@ impl EpistemeMcp {
         Parameters(params): Parameters<AssertFactParams>,
     ) -> Result<CallToolResult, McpError> {
         Self::validate_fact_params(&params).map_err(|e| Self::err(e.to_string()))?;
+        if phronesis_governance::effect::is_effect_predicate(&params.predicate) {
+            return Err(Self::err(format!(
+                "predicate `{}` is host-owned: effect facts record what a target durably did \
+                 and are asserted only by observe_effect",
+                params.predicate
+            )));
+        }
 
         let network = self.network.lock().await;
         let existing = network.get_all_wmes().await.map_err(Self::err)?.len();
@@ -628,6 +642,73 @@ impl EpistemeMcp {
         };
         network.assert_fact(fact).await.map_err(Self::err)?;
         Self::ok_text(format!("Fact '{}' asserted", params.id))
+    }
+
+    #[tool(
+        description = "Read what a target durably did for one operation and record it as the host-owned fact effect_state(operation, binding, state). Runs the observer configured under that id in .phronesis/observers.json; the caller cannot supply the command. `binding` is your digest of the exact operation, so rules can join it against the approved operation. State is committed (with receipt), rejected, no_effect, or unavailable when the target could not be read. A new observation of the same operation replaces the earlier one. Returns {observer, operation, binding, state, receipt, reason}."
+    )]
+    async fn observe_effect(
+        &self,
+        Parameters(params): Parameters<ObserveEffectParams>,
+    ) -> Result<CallToolResult, McpError> {
+        use phronesis_governance::effect::{self, EffectObserver as _, OperationRef};
+
+        for (value, field) in [
+            (&params.observer, "observer"),
+            (&params.operation, "operation"),
+            (&params.binding, "binding"),
+        ] {
+            validate_string(value, field).map_err(|e| Self::err(e.to_string()))?;
+            if value.is_empty() {
+                return Err(Self::err(format!("{field} must not be empty")));
+            }
+        }
+        let observer = crate::effect_observer::load(&security::project_root(), &params.observer)
+            .map_err(Self::err)?;
+        let operation = OperationRef {
+            operation: params.operation,
+            binding: params.binding,
+        };
+        let observation = {
+            let (observer, operation) = (observer.clone(), operation.clone());
+            tokio::task::spawn_blocking(move || observer.observe(&operation))
+                .await
+                .map_err(Self::err)?
+        };
+        let fact =
+            effect::observation_fact(observer.name(), &operation, &observation, Self::now_secs());
+        {
+            let network = self.network.lock().await;
+            let held = network.get_all_wmes().await.map_err(Self::err)?;
+            if held.iter().any(|wme| wme.fact.id == fact.id) {
+                network
+                    .retract_fact(fact.id.as_str())
+                    .await
+                    .map_err(Self::err)?;
+            } else if held.len() >= MAX_FACTS {
+                return Err(Self::err(format!(
+                    "fact limit reached: {} (max {})",
+                    held.len(),
+                    MAX_FACTS
+                )));
+            }
+            network.assert_fact(fact).await.map_err(Self::err)?;
+        }
+        let state = observation.state();
+        Self::log_event("observe_effect", |entry| {
+            entry
+                .with("observer", observer.name().to_string())
+                .with("operation", operation.operation.clone())
+                .with("state", state.to_string())
+        });
+        Self::ok_json(serde_json::json!({
+            "observer": observer.name(),
+            "operation": operation.operation,
+            "binding": operation.binding,
+            "state": state,
+            "receipt": observation.receipt(),
+            "reason": observation.reason(),
+        }))
     }
 
     #[tool(description = "Retract a fact from working memory")]

@@ -6,6 +6,21 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **Effect observations.** New MCP tool `observe_effect` runs an observer
+  configured in `.phronesis/observers.json` and records the host-owned fact
+  `effect_state(operation, binding, state)`, where state is `committed`,
+  `rejected`, `no_effect`, or `unavailable`. `phronesis-governance` gains the
+  `effect` module (`EffectObservation`, `EffectObserver`, `OperationRef`).
+  The server now exposes 42 tools.
+
+### Changed
+
+- **`effect_*` predicates are host-owned.** MCP `assert_fact` refuses them and
+  Rhai predicate providers may not emit them. A project that already asserts
+  or emits a predicate beginning `effect_` must rename it.
+
 ## [0.42.1]
 
 All five workspace crates advance from 0.42.0 to 0.42.1 together. This release

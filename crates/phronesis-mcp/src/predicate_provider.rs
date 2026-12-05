@@ -129,7 +129,7 @@ const RESERVED_EXACT: &[&str] = &[
 /// name only, so a provider's own `store_opened` or `context_switch` (and
 /// vocabularies such as this repository's `change_set_*`) stays available.
 #[cfg(feature = "rhai")]
-const RESERVED_PREFIXES: &[&str] = &["signal_", "journey_"];
+const RESERVED_PREFIXES: &[&str] = &["signal_", "journey_", "effect_"];
 
 /// The host-owned predicates a project provider may not emit (C17).
 ///
@@ -523,6 +523,8 @@ mod reserved_tests {
             "proof_run_outcome",
             "signal_anything_new",
             "journey_anything_new",
+            "effect_state",
+            "effect_anything_new",
         ] {
             let script = format!("emit_fact(\"{host_owned}\", []);");
             assert!(

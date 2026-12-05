@@ -275,7 +275,7 @@ Project-defined predicates can be emitted by sandboxed Rhai providers under
 `.phronesis/predicates/*.rhai`. Multi-file operations expose batch
 `event.files`; per-file evaluation exposes `event.file_path`. Built-in AST
 predicates still live under `src/syntax/` and are asserted by the hook.
-Providers may not emit host-owned predicates (`signal_*`, `journey_*`,
+Providers may not emit host-owned predicates (`signal_*`, `journey_*`, `effect_*`,
 `rule_overridden`, outcome/clock/coverage/graph/AST facts, …; see
 `reserved_predicates()` in `predicate_provider.rs`) — doing so fails the
 provider and drops all its facts. `eval` is disabled in provider and guard
@@ -787,8 +787,9 @@ The `phr-mcp serve` command exposes these tools:
 | `extract_rules` | Extract rules from markdown | `CallToolResult` |
 | `save_rules` | Persist in-memory rules to disk | `CallToolResult` |
 | `load_rules_file` | Load rules from disk | `CallToolResult` |
-| `assert_fact` | Assert fact into working memory | `CallToolResult` |
+| `assert_fact` | Assert fact into working memory; refuses host-owned `effect_*` predicates | `CallToolResult` |
 | `retract_fact` | Retract fact by ID | `CallToolResult` |
+| `observe_effect` | Run a configured observer (`.phronesis/observers.json`) and record the host-owned `effect_state(operation, binding, state)` fact | `{ "observer", "operation", "binding", "state", "receipt", "reason" }` |
 | `list_facts` | List all facts | `{ "facts": [...] }` |
 | `get_fact` | Get single fact by ID | `{ "fact": {...} }` |
 | `fire_rules` | Fire all pending rules | `{ "actions_fired": N, "consequences": [...] }` |
