@@ -24,6 +24,7 @@ Statuses are reconciled by code inspection (module + test paths) and, for releas
 | [SPEC-codex-hooks-integration](SPEC-codex-hooks-integration.md) | shipped | 0.22.0 |
 | [SPEC-confidence-scoring](SPEC-confidence-scoring.md) | shipped | get_confidence: 0.16.1 |
 | [SPEC-coverage-evidence](SPEC-coverage-evidence.md) | shipped | 0.36.0 |
+| [SPEC-diff-anchored-governance](SPEC-diff-anchored-governance.md) | needs evidence (proposed) | — |
 | [SPEC-downstream-config-lifecycle-rules](SPEC-downstream-config-lifecycle-rules.md) | needs evidence (proposed) | — |
 | [SPEC-drift-consolidation](SPEC-drift-consolidation.md) | shipped | consolidated registry: 0.25.1 |
 | [SPEC-dynamic-language-boundaries](SPEC-dynamic-language-boundaries.md) | partial (imports edges; wider design unverified) | — |
