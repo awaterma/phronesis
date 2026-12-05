@@ -10,6 +10,10 @@ models, credentials, or live actions are used.
     python3 run_reference.py /path/to/kedgespec /new/path/reference.json
     python3 run_reference.py /path/to/kedgespec /new/path/phronesis.json --phronesis /path/to/locked/phr-mcp --profile PROJECTION --profile REASONING
 
+To run the adapter's local controls, set the same pinned executable:
+
+    PHR_MCP=/path/to/locked/phr-mcp python3 -m unittest -q test_adapter test_profiles
+
 The default is CORE. To inventory the remaining portable vectors, repeat
 `--profile` with LIFECYCLE, EFFECT, AGGREGATE and OBLIGATION as well. The
 upstream scorer owns expected observations and checks profile dependencies.
