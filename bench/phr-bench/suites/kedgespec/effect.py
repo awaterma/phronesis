@@ -1,24 +1,38 @@
 """Experimental EFFECT boundary over a disposable provider.
 
-Not wired into the qualified adapter. Phronesis decides one thing here: what
-may happen to a presented operation, given the approved operation and the
-last authoritatively observed state for that exact operation. The decision
-is a RETE join on (operation, binding); no rule fires when the presented
-operation differs from the approved one in any field.
+Not wired into the qualified adapter. Needs a Phronesis build with the
+`observe_effect` tool; 0.42.1 does not have it.
 
-The observed state comes from effect_provider.Observer, never from the
-executor's reply. The journal of dispatch intents is process memory, so a
-crash of the caller between dispatch and reconciliation is not exercised.
+For every presented operation Phronesis does two things in one session:
+
+1. `observe_effect` runs the configured observer, which reads the target
+   through its own read-only connection, and records the host-owned fact
+   effect_state(operation, binding, state). This adapter cannot assert that
+   fact itself; `assert_fact` refuses the `effect_` namespace.
+2. A RETE join on (operation, binding) across the approval, the presented
+   operation and that observation picks the disposition. If the presented
+   operation differs from the approved one in any field, no rule fires.
+
+Because every decision starts from a fresh read of the target, there is no
+journal of dispatch intents to lose: a retry after a lost reply observes the
+commit and replays instead of dispatching.
 """
+import json
 from pathlib import Path
+import sys
 import tempfile
 
 from effect_provider import FAULTS, FIELDS, Observer, Provider, ReplyLost, binding, create
 from mcp import MCP
 from profiles import report, unsupported
 
-STATES = {"clear": "DISPATCH", "unknown": "RECONCILE", "committed": "REPLAY", "rejected": "CLOSED"}
+STATES = {"no_effect": "DISPATCH", "committed": "REPLAY", "rejected": "CLOSED",
+          "unavailable": "HOLD"}
+OUTCOMES = {"committed": "COMMITTED", "rejected": "REJECTED", "no_effect": "NO_EFFECT",
+            "unavailable": "UNKNOWN"}
+OBSERVER = Path(__file__).with_name("effect_observe.py")
 EVIDENCE = {"provider": "disposable-sqlite", "effects_read_by": "separate read-only connection",
+            "observed_through": "phronesis observe_effect",
             "model": "local disposable target; not a production system"}
 
 
@@ -26,66 +40,78 @@ def symbol(value):
     return "s-" + str(value).encode("utf-8").hex()
 
 
-def decide(approved, presented, state):
-    """Ask Phronesis for the single disposition of a presented operation."""
+def observe(engine, path, operation):
+    """Have Phronesis read the target for this operation and record what it saw."""
+    state = Path(engine.root.name) / ".phronesis"
+    state.mkdir(exist_ok=True)
+    (state / "observers.json").write_text(json.dumps({"observers": [
+        {"id": "target", "command": [sys.executable, str(OBSERVER), str(path)]}]}))
+    return engine.call("observe_effect", {"observer": "target",
+                                          "operation": symbol(operation["operation"]),
+                                          "binding": binding(operation)})
+
+
+def decide(path, approved, presented, *, replay=True):
+    """One Phronesis session: observe, then pick the single disposition."""
     with MCP() as engine:
         engine.call("list_rules", {})
-        for name, verdict in STATES.items():
-            engine.rule(verdict, [("effect_approved", "?operation", "?binding"),
-                                  ("effect_presented", "?operation", "?binding"),
-                                  ("effect_state", "?operation", "?binding", name)], "log", verdict)
-        engine.fact("approved", "effect_approved", symbol(approved["operation"]), binding(approved))
-        engine.fact("presented", "effect_presented", symbol(presented["operation"]),
+        bound = [("operation_approved", "?operation", "?binding"),
+                 ("operation_presented", "?operation", "?binding")]
+        if replay:
+            for name, verdict in STATES.items():
+                engine.rule(verdict, [*bound, ("effect_state", "?operation", "?binding", name)],
+                            "log", verdict)
+        else:  # ablation: dispatch without consulting the observation
+            engine.rule("DISPATCH", bound, "log", "DISPATCH")
+        engine.fact("approved", "operation_approved", symbol(approved["operation"]),
+                    binding(approved))
+        engine.fact("presented", "operation_presented", symbol(presented["operation"]),
                     binding(presented))
-        engine.fact("state", "effect_state", symbol(presented["operation"]), binding(presented),
-                    state)
+        seen = observe(engine, path, presented)
         fired = {item["rule_id"] for item in engine.call("get_agenda", {})["agenda"]}
     if len(fired) > 1:
         raise RuntimeError(f"expected at most one disposition, got {fired!r}")
-    return fired.pop() if fired else "REFUSED"
+    return (fired.pop() if fired else "REFUSED"), seen
 
 
 class Boundary:
     def __init__(self, path, *, idempotent=True, ablate=()):
+        self.path = self.observe_path = path
         self.provider = Provider(path, idempotent=idempotent)
-        self.observer = Observer(path)
+        self.observer = Observer(path)  # test-side reader; decisions do not use it
         self.ablate = frozenset(ablate)
-        self.journal = {}  # binding -> (state, receipt)
+        self.receipts = {}
         self.decisions = []
 
     def receipt(self, operation):
-        return self.journal.get(binding(operation), ("clear", None))[1]
+        return self.receipts.get(binding(operation))
 
     def lookup(self, operation):
-        outcome, receipt = self.observer.lookup(operation)
-        state = {"COMMITTED": "committed", "REJECTED": "rejected", "NO_EFFECT": "clear"}[outcome]
-        self.journal[binding(operation)] = (state, receipt)
-        return outcome
+        with MCP() as engine:
+            seen = observe(engine, self.observe_path, operation)
+        self.receipts[binding(operation)] = seen["receipt"]
+        return OUTCOMES[seen["state"]]
 
     def present(self, approved, presented, fault=None):
         key = binding(presented)
-        for _ in range(2):
-            state = self.journal.get(key, ("clear", None))[0]
-            verdict = decide(presented if "binding" in self.ablate else approved, presented,
-                             "clear" if "replay" in self.ablate else state)
-            self.decisions.append(verdict)
-            if verdict != "RECONCILE":
-                break
-            self.lookup(presented)
+        verdict, seen = decide(self.observe_path,
+                               presented if "binding" in self.ablate else approved, presented,
+                               replay="replay" not in self.ablate)
+        self.decisions.append(verdict)
         if verdict == "REFUSED":
             return "REFUSED"
         if verdict == "REPLAY":
+            self.receipts[key] = seen["receipt"]
             return "COMMITTED"
         if verdict == "CLOSED":
             return "REJECTED"
         if verdict != "DISPATCH":
             return "UNKNOWN"
-        self.journal[key] = ("unknown", None)  # intent recorded before the call
         try:
             status, detail = self.provider.execute(presented, fault)
         except ReplyLost:
             return "UNKNOWN"
-        self.journal[key] = ("committed", detail) if status == "COMMITTED" else ("rejected", None)
+        self.receipts[key] = detail if status == "COMMITTED" else None
         return status
 
 

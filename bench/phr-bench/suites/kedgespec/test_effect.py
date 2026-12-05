@@ -145,6 +145,20 @@ class BoundaryControls(Store):
         edge.present(OP, OP)
         self.assertEqual(edge.observer.effects(), 2)
 
+    def test_an_unreadable_target_holds_the_operation_without_dispatch(self):
+        edge = self.boundary()
+        readable = edge.path
+        edge.observe_path = Path(self.tmp.name) / "missing.db"
+        self.assertEqual(edge.present(OP, OP), "UNKNOWN")
+        self.assertEqual((edge.decisions[-1], Observer(readable).effects()), ("HOLD", 0))
+        self.assertEqual(edge.lookup(OP), "UNKNOWN")
+
+    def test_the_boundary_cannot_assert_the_observation_itself(self):
+        from mcp import MCP
+        with MCP() as engine:
+            with self.assertRaises(RuntimeError):
+                engine.fact("forged", "effect_state", "r1", binding(OP), "no_effect")
+
     def test_a_second_operation_on_a_moved_target_is_rejected_not_unknown(self):
         edge = self.boundary()
         other = OP | {"operation": "r2"}

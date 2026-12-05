@@ -113,12 +113,13 @@ class Observer:
 
     def lookup(self, operation):
         """Outcome recorded for this exact operation: COMMITTED, REJECTED or NO_EFFECT."""
-        digest = binding(operation)
+        return self.lookup_ref(operation["operation"], binding(operation))
+
+    def lookup_ref(self, operation, digest):
         rows = self._rows("SELECT receipt FROM effect WHERE operation=? AND binding=? ORDER BY seq",
-                          operation["operation"], digest)
+                          operation, digest)
         if rows:
             return "COMMITTED", rows[0][0]
-        if self._rows("SELECT 1 FROM rejection WHERE operation=? AND binding=?",
-                      operation["operation"], digest):
+        if self._rows("SELECT 1 FROM rejection WHERE operation=? AND binding=?", operation, digest):
             return "REJECTED", None
         return "NO_EFFECT", None
