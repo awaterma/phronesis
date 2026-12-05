@@ -18,8 +18,13 @@ lock locally from your own copy of the dataset:
     python live_ab.py score --lock LOCK.json --sympy REPO --inputs DIR \
         --python ISO_VENV/bin/python --out OUT --iso /tmp/swt-iso
 
-POOL.json is a list of {id, base, tests, sha256}; DIR/<id>/ holds issue.txt,
-patch.diff and test_patch.diff for each case.
+POOL.json is a list of {id, base, version, tests, sha256}; DIR/<id>/ holds
+issue.txt, patch.diff and test_patch.diff for each case.
+
+Old SymPy does not import on a current Python. `--python-for VERSION=PYTHON`
+(repeatable, absolute path, any step) runs cases of that dataset version
+with another interpreter; the rest use --python. For qualify and score the
+interpreter must be readable and runnable by uid 65534.
 """
 import argparse
 import ast
@@ -34,7 +39,10 @@ import shutil
 import subprocess
 import tempfile
 
+import live_probe
+
 DIR = Path(__file__).resolve().parent
+NEUTRAL = tuple(live_probe.NEUTRAL.values())  # probe outcomes that are neither fail nor pass
 ARMS = ("control", "phronesis")
 WIRING = (".phronesis", ".claude", ".codex", ".gemini", ".mcp.json", "CLAUDE.md", "AGENTS.md",
           "GEMINI.md")
@@ -124,6 +132,24 @@ def sh(cmd, cwd, **extra):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def parse_interpreters(entries):
+    """["VERSION=/abs/venv/bin/python", ...] -> {version: path}; paths are kept unresolved."""
+    table = {}
+    for entry in entries or ():
+        version, sep, path = entry.partition("=")
+        if not sep or not version or not os.path.isabs(path):
+            raise ValueError(f"--python-for wants VERSION=/absolute/python, got {entry!r}")
+        if version in table:
+            raise ValueError(f"--python-for names version {version!r} twice")
+        table[version] = Path(path)
+    return table
+
+
+def interpreter(table, default, case):
+    """The python for a case: the operator's choice for its dataset version, else the default."""
+    return table.get(case.get("version"), default)
 
 
 def snapshot(sympy, commit, dest):
@@ -302,7 +328,8 @@ def author_one(args, case, arm, rep):
     before = prepare(args.sympy, case, arm, work, args.phronesis)
     run.mkdir(parents=True, exist_ok=True)
     issue = (args.inputs / case["id"] / "issue.txt").read_text()
-    path = os.pathsep.join([str(args.python.parent), str(args.phronesis.parent), os.environ["PATH"]])
+    python = interpreter(args.python_for, args.python, case)
+    path = os.pathsep.join([str(python.parent), str(args.phronesis.parent), os.environ["PATH"]])
     timed_out = False
     with open(run / "transcript.jsonl", "w") as out, open(run / "stderr.log", "w") as err:
         try:
@@ -335,25 +362,73 @@ def author_one(args, case, arm, rep):
     return record
 
 
-def functions(source):
+def bindings(source):
+    """Top-level names of a module: {name: (kind, ast dump, names its code uses)}.
+
+    kind is "test" for a top-level test* function, "unpack" for a name bound by
+    a statement that binds several names (`a, b = ...`), else "single"
+    (function, class, one-name assignment). None if the source does not parse.
+    """
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return None
-    return {node.name: ast.dump(node) for node in tree.body
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and node.name.startswith("test")}
+    found = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names = [node.name]
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names = [n.id for t in targets for n in ast.walk(t)
+                     if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+        else:
+            continue
+        is_test = (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                   and node.name.startswith("test"))
+        kind = "test" if is_test else "single" if len(names) == 1 else "unpack"
+        uses = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+        for name in names:
+            before, dump, used = found.get(name, (None, "", set()))
+            found[name] = ("unpack" if before == "unpack" else kind,  # rebinding: keep all
+                           dump + ast.dump(node), used | uses)
+    return found
+
+
+def changed_test_names(old_source, new_source):
+    """Top-level test functions of new_source that changed against old_source.
+
+    A test changed if its own code did, or if it uses, directly or through
+    other top-level functions, a top-level name that was added, removed or
+    rebound to different code. Names bound by unpacking (`a, b = ...`) count
+    only when added or removed, so extending such a line does not pull in
+    every test that uses its old names. Old source None (a new file) or
+    unparseable: every test is new. None if new_source does not parse.
+    """
+    new = bindings(new_source)
+    if new is None:
+        return None
+    old = (bindings(old_source) if old_source is not None else None) or {}
+    changed = set(old) - set(new)
+    for name, (kind, dump, _) in new.items():
+        if name not in old:
+            changed.add(name)
+        elif "unpack" not in (kind, old[name][0]) and old[name][1] != dump:
+            changed.add(name)
+    reached, grew = set(changed), True
+    while grew:
+        grew = False
+        for name, (_, _, uses) in new.items():
+            if name not in reached and uses & reached:
+                reached.add(name)
+                grew = True
+    return sorted(name for name, (kind, _, _) in new.items() if kind == "test" and name in reached)
 
 
 def changed_tests(base_root, files):
     plan = {}
     for rel, candidate in files.items():
-        new = functions(candidate.read_text())
-        if new is None:
-            plan[rel] = None
-            continue
-        old = functions((base_root / rel).read_text()) if (base_root / rel).exists() else {}
-        plan[rel] = sorted(name for name, body in new.items() if (old or {}).get(name) != body)
+        old = (base_root / rel).read_text() if (base_root / rel).exists() else None
+        plan[rel] = changed_test_names(old, candidate.read_text())
     return plan
 
 
@@ -382,6 +457,7 @@ def score_files(args, case, files):
     shutil.copyfile(DIR / "live_probe.py", iso_probe)
     area = Path(tempfile.mkdtemp(prefix="score-", dir=args.iso))
     os.chmod(area, 0o755)
+    python = interpreter(args.python_for, args.python, case)
     try:
         outcomes = {}
         plan = None
@@ -395,15 +471,26 @@ def score_files(args, case, files):
             for rel, candidate in files.items():
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(candidate, root / rel)
-            outcomes[label] = probe(args.python, iso_probe, root, plan)
+            outcomes[label] = probe(python, iso_probe, root, plan)
     finally:
         shutil.rmtree(area, ignore_errors=True)
+    return dict(verdict(outcomes), changed_tests=plan, interpreter=str(python),
+                unparseable=[r for r, n in plan.items() if n is None])
+
+
+def verdict(outcomes):
+    """Success: some test fails before the fix and passes after it, and none fails after it.
+
+    "xfail" (SymPy's XFAIL saw the expected failure) and "skip" are neither a
+    failure nor a pass: such a test can neither make nor spoil a success.
+    """
     tests = sorted(outcomes["buggy"])
     fail_to_pass = [t for t in tests if outcomes["buggy"][t].startswith("fail")
                     and outcomes["fixed"][t] == "pass"]
-    bad_after = [t for t in tests if outcomes["fixed"][t] != "pass"]
-    return dict(changed_tests=plan, outcomes=outcomes, fail_to_pass=fail_to_pass,
-                not_passing_after_fix=bad_after, unparseable=[r for r, n in plan.items() if n is None],
+    neutral = [t for t in tests if outcomes["fixed"][t] in NEUTRAL]
+    bad_after = [t for t in tests if outcomes["fixed"][t] != "pass" and t not in neutral]
+    return dict(outcomes=outcomes, fail_to_pass=fail_to_pass, not_passing_after_fix=bad_after,
+                expected_failure_or_skipped_after_fix=neutral,
                 success=bool(fail_to_pass) and not bad_after)
 
 
@@ -448,6 +535,8 @@ def qualify(args):
     chosen = sorted(random.Random(args.seed).sample(usable, min(args.take, len(usable))),
                     key=lambda case: case["id"])
     return {"pool": len(pool), "scorable_locally": len(usable), "seed": args.seed,
+            "python": str(args.python),
+            "python_for": {version: str(path) for version, path in sorted(args.python_for.items())},
             "selection": "seeded sample of cases whose dataset test fails before and passes "
                          "after the dataset fix under the local scorer",
             "cases": chosen}
@@ -462,6 +551,9 @@ def main():
     parser.add_argument("--sympy", type=Path, required=True)
     parser.add_argument("--inputs", type=Path, required=True)
     parser.add_argument("--python", type=Path, required=True)
+    parser.add_argument("--python-for", action="append", default=[], metavar="VERSION=PYTHON",
+                        help="use this interpreter (absolute path) for cases of this dataset "
+                             "version; repeatable; other cases use --python")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--phronesis", type=Path)
     parser.add_argument("--iso", type=Path)
@@ -474,6 +566,10 @@ def main():
         if getattr(args, name):
             setattr(args, name, getattr(args, name).resolve())
     args.python = args.python.absolute()  # keep the venv path; do not resolve its symlink
+    try:
+        args.python_for = parse_interpreters(args.python_for)
+    except ValueError as error:
+        parser.error(str(error))
     if args.step == "qualify":
         print(json.dumps(qualify(args), indent=2, sort_keys=True))
         return

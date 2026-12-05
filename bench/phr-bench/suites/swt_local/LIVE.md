@@ -21,6 +21,15 @@ changed test fails before the fix and passes after it, and none fails
 after it. Before scoring, two controls run per case: the dataset's own
 test must succeed and an unchanged file must not.
 
+A changed test is a top-level `test*` function whose own code changed, or
+that uses (directly or through other top-level functions) a top-level name
+the candidate added, removed or rebound. Names bound by unpacking
+(`a, b = ...`) count only when added or removed. A test that SymPy's own
+`XFAIL` decorator reports as the expected failure, or that SymPy's skip
+helpers skip, is neutral: it can neither make nor spoil a success. An
+`XFAIL` test that passes raises SymPy's `XPass` and is a failure, as in
+SymPy's runner.
+
 ## Cases
 
 The run used a seeded sample (seed 20261205) of 12 from the 49 SymPy cases
@@ -29,6 +38,35 @@ before and pass after the dataset fix. The other 22 failed that control
 here. Nobody inspected the 12 gold patches. The lock that names the cases
 is produced by the `qualify` step and is not kept in this repository: no
 dataset content, case list or patch hash is committed for this run.
+
+## Scorable cases after the scorer fixes
+
+The 22 cases that failed the controls above had two causes:
+
+- **20: interpreter.** Their base snapshots (dataset versions 1.0 and 1.1)
+  do not import on Python 3.12: they import ABCs such as `Mapping` from
+  `collections`, which Python 3.10 removed. Every changed test therefore
+  reported an import error before and after the fix. `--python-for
+  VERSION=PYTHON` now runs cases of a given dataset version with another
+  interpreter. With a CPython 3.9.25 venv (from `uv python install 3.9`;
+  mpmath 1.3.0, numpy 1.26.4, scipy 1.13.1) for versions 1.0 and 1.1, all
+  20 pass both controls.
+- **2: scorer.** The dataset test adds a new test under SymPy's `XFAIL`
+  decorator beside tests that do go from failing to passing. The probe
+  counted the decorator's expected-failure exception as a failure after
+  the fix. Such a test is now neutral (see above).
+
+A third limitation showed in one case that already qualified: its dataset
+test also changes module-level expected-output constants in a second
+file, and the old detection, which compared test functions only, missed
+the test that reads them. That test is now found and also goes from
+failing to passing.
+
+With `--python-for 1.0=... --python-for 1.1=...`, `qualify` reports 71 of
+71 cases scorable locally (was 49). The 49 that qualified before still
+pass both controls, and for each of them the dataset test's set of
+fail-to-pass tests is unchanged. The run of 2026-12-05 below predates
+these changes and sampled from the 49.
 
 ## Run of 2026-12-05: 12 cases, 3 repetitions per arm
 
@@ -105,5 +143,15 @@ yet asked an agent to try.
   the changed non-test file. A comparison such as `a > b.c` inside
   `python -c` is refused as a redirect.
 - Changed tests are called directly, without SymPy's own runner, and the
-  rest of the suite is not rerun.
+  rest of the suite is not rerun. Test methods inside classes, pytest
+  fixtures and parametrisation, and doctests are not run; module-level
+  statements other than assignments, functions and classes (for example
+  `d[k] = v`) are not tracked as changes; and a name rebound by unpacking
+  is not detected.
+- Because an expected failure under SymPy's `XFAIL` is neutral, a
+  candidate can mark a test that fails after the fix as `XFAIL` and it
+  will not spoil a success; at least one other test must still go from
+  failing to passing.
+- Old cases run on an older Python and older numpy/scipy than new ones;
+  the interpreter used is recorded in each verdict.
 - Isolation is a uid change and a network namespace, not a container.
