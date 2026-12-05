@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use phr::{ReteError, ReteNetwork};
+use phr::{ReteError, ReteNetwork, Rule};
 use rmcp::ErrorData as McpError;
 
 use crate::rules_file::{self, DiskRule};
@@ -192,25 +192,39 @@ impl EpistemeMcp {
         }
         let network = self.network.lock().await;
         let old_ids = self.managed_rule_ids.lock().await.clone();
+        let incoming: Vec<(Rule, String)> = resolved
+            .rules
+            .iter()
+            .map(rules_file::rule_from_disk)
+            .collect();
+        // A rule whose definition is unchanged stays in the network: removing
+        // and re-adding it drops the matches of facts already asserted, and
+        // every autosave changes the file this is read from.
+        let current: HashMap<String, String> = network
+            .get_all_rules()?
+            .iter()
+            .map(|rule| (rule.id.clone(), format!("{rule:?}")))
+            .collect();
+        let unchanged = |rule: &Rule| current.get(&rule.id) == Some(&format!("{rule:?}"));
+        let mut phase_map = self.phase_map.lock().await;
         for id in &old_ids {
-            network.remove_rule(id)?;
+            if !incoming.iter().any(|(rule, _)| &rule.id == id) {
+                network.remove_rule(id)?;
+                phase_map.remove(id);
+            }
         }
         for fact in network.facts_matching_predicates(&[crate::rule_layers::OVERRIDE_PREDICATE])? {
             network.retract_fact(&fact.id).await?;
         }
-        let mut phase_map = self.phase_map.lock().await;
-        for id in &old_ids {
-            phase_map.remove(id);
-        }
-        for disk in &resolved.rules {
-            let (rule, phase) = rules_file::rule_from_disk(disk);
-            if !old_ids.contains(&rule.id)
-                && network.get_all_rules()?.iter().any(|r| r.id == rule.id)
-            {
-                network.remove_rule(&rule.id)?;
+        for (rule, phase) in incoming {
+            let id = rule.id.clone();
+            if !unchanged(&rule) {
+                if current.contains_key(&id) {
+                    network.remove_rule(&id)?;
+                }
+                network.add_rule(rule).await?;
             }
-            network.add_rule(rule).await?;
-            phase_map.insert(disk.id.clone(), phase);
+            phase_map.insert(id, phase);
         }
         for fact in crate::rule_layers::override_facts(&resolved.overrides) {
             network.assert_fact(fact).await?;

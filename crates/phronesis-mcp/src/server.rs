@@ -867,9 +867,27 @@ impl EpistemeMcp {
                 .collect()
         };
 
+        // A guard that cannot be evaluated fires its rule (fail closed). That
+        // suits a rule that blocks; a caller reading a firing as permission
+        // needs to see which firings were not judged.
+        let mut guard_errors: Vec<serde_json::Value> = Vec::new();
+        for consequence in &new_consequences {
+            let (Some(error), phr::Provenance::RuleFiring { rule_id, .. }) = (
+                consequence.payload.get("guard_error"),
+                &consequence.provenance,
+            ) else {
+                continue;
+            };
+            let entry = serde_json::json!({"rule_id": rule_id, "error": error});
+            if !guard_errors.contains(&entry) {
+                guard_errors.push(entry);
+            }
+        }
+
         let result = serde_json::json!({
             "actions_fired": actions_fired,
             "actions": actions,
+            "guard_errors": guard_errors,
             "consequences_generated": consequences_generated,
             "consequences": new_consequences,
             "capsule_diagnostics": capsule_diagnostics,

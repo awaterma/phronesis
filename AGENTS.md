@@ -792,7 +792,7 @@ The `phr-mcp serve` command exposes these tools:
 | `observe_effect` | Run a configured observer (`.phronesis/observers.json`) and record the host-owned `observed_effect(operation, binding, state)` fact | `{ "observer", "operation", "binding", "state", "receipt", "reason" }` |
 | `list_facts` | List all facts | `{ "facts": [...] }` |
 | `get_fact` | Get single fact by ID | `{ "fact": {...} }` |
-| `fire_rules` | Fire all pending rules | `{ "actions_fired": N, "consequences": [...] }` |
+| `fire_rules` | Fire all pending rules | `{ "actions_fired": N, "consequences": [...], "guard_errors": [...] }` |
 | `check_constraints` | Check active constraint consequences | `{ "constraint_violations": [...] }` |
 | `get_consequences` | Get accumulated consequences | `{ "consequences": [...] }` |
 | `get_agenda` | Get pending agenda items | `{ "agenda": [...] }` |

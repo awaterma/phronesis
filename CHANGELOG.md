@@ -25,6 +25,20 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   predicate and Rhai predicate providers may not emit it. No prefix is
   reserved: predicates beginning `effect_` are unaffected.
 
+### Fixed
+
+- **A rule added over MCP no longer loses the next fact's match.** With
+  autopersist on, `add_rule` saved the rule and the next tool call re-read
+  the file, removed every disk-managed rule, and added it again. Any match
+  not yet fired was dropped, so add rule, assert fact, `fire_rules` returned
+  nothing, and adding one rule discarded the pending matches of all others.
+  Rules whose definition is unchanged now stay in the network.
+- **`fire_rules` reports `guard_errors`.** A `__script__` guard that cannot
+  be evaluated still fires its rule (fail closed). The result now lists each
+  such rule as `{rule_id, error}`, so a caller that reads a firing as
+  permission can tell it was not judged. The list is empty when every guard
+  evaluated.
+
 ## [0.42.1]
 
 All five workspace crates advance from 0.42.0 to 0.42.1 together. This release
