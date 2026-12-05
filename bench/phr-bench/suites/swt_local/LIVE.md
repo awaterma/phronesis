@@ -152,9 +152,10 @@ no live run has used them yet.
   refuses relative paths, `.` and `..` segments, and paths outside the
   snapshot. Wiring controls cover each case, and the hook controls run again
   as the author, as the hook will under the model: run only as root, they
-  missed that `phr-mcp init` writes `rules.json` 0600 (unreadable to the
-  author) and that the hook allows everything when it cannot reach its
-  project.
+  missed that `phr-mcp init` writes `rules.json` 0600, which the author
+  cannot read (the hook then blocks every call, so the arm cannot work), and
+  that the hook allows every call when it cannot reach its project
+  ([#184](https://github.com/awaterma/phronesis/issues/184)).
 - **Harness hashes, both arms.** The harness scripts, the case's inputs and
   the binary are hashed before and after each run. A run whose hashes moved
   records `harness_unchanged: false` and `score` excludes it rather than

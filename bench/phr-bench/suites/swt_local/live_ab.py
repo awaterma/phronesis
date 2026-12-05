@@ -252,7 +252,7 @@ def hand_back_governance(work):
     """Root owns the governance files; everyone may read them, only root may change them.
 
     `phr-mcp init` writes some of them 0600. Left that way, the hook running as
-    the author cannot read its own rules."""
+    the author cannot read its own rules and blocks every call."""
     files, dirs = locked_paths(work)
     if files or dirs:
         sh(["chown", "root:root", *map(str, files + dirs)], work)
