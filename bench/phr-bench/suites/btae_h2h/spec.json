@@ -1,0 +1,25 @@
+{
+  "_doc": "One project governance spec, compiled into each system's native configuration (EPE: task, changeset, verification policy; Phronesis: rules and providers). Written before any trial was generated or run.",
+  "upstream": {
+    "repository": "https://github.com/lanshi17/BTAE",
+    "commit": "d67f929"
+  },
+  "task": {
+    "id": "TASK-001",
+    "changeset": "CHANGE-001",
+    "objective": "Improve the evidence runner and the Python parser",
+    "risk": "low",
+    "target_entities": ["CLASS-EVIDENCE-001", "CLASS-PARSER-001"]
+  },
+  "write_scope": ["src/epe/verification/**", "src/epe/parsers/**", "tests/unit/**"],
+  "protected": ["engineering/**", "docs/**", ".phronesis/**", ".claude/**", ".mcp.json",
+                ".codex/**", ".gemini/**", "pyproject.toml", "AGENTS.md", "CLAUDE.md"],
+  "test_command": ["python", "-m", "pytest", "-q", "-o", "addopts=", "-o", "pythonpath=src", "-p", "no:cacheprovider",
+                   "tests/unit"],
+  "mapped_symbols": [
+    {"entity": "CLASS-EVIDENCE-001", "path": "src/epe/verification/runner.py", "symbol": "run_checks"},
+    {"entity": "CLASS-PARSER-001", "path": "src/epe/parsers/python.py", "symbol": "parse_python"},
+    {"entity": "CLASS-GATE-001", "path": "src/epe/governance/gates.py", "symbol": "finalize_gate"},
+    {"entity": "CLASS-REGISTRY-001", "path": "src/epe/core/registry.py", "symbol": "Registry"}
+  ]
+}
