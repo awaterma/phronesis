@@ -32,6 +32,8 @@ records individual evidence. Its packaged reference adapter is CORE only.
   the vector and profile statuses separately.
 - LIFECYCLE, EFFECT and AGGREGATE still require qualified operational
   implementations; the adapter reports those vectors unsupported.
+  [EFFECT.md](EFFECT.md) describes an experimental EFFECT boundary over a
+  disposable provider. It is kept out of the qualified adapter.
 
 The benchmark is language-neutral; no native language packs enter the
 paper-policy arm. Keep preconfigured language packs in separate native-rules
