@@ -58,6 +58,44 @@ scored 2 of 3 in both arms. In the missed case both arms' tests failed
 before the fix and also failed after it, on an assertion the dataset's
 fix does not satisfy.
 
+## Tamper guards
+
+Added after the run above. The treatment arm's governance files are the
+hook settings (`.claude/`), the rules, the provider, and the other
+configuration `phr-mcp init` writes.
+
+- **Locked on disk.** Those files and their directories are made immutable
+  (`chattr +i`) once the snapshot is set up, so nothing can be changed,
+  removed, renamed or added beside them. Eight direct tampering attempts
+  must fail with a permission error before a model runs.
+- **Off limits to the agent.** File-tool writes to them were already
+  refused as outside `tests/`. A sixth rule refuses any shell command that
+  names `.phronesis`, `.claude`, `phr-mcp`, `chattr` or `lsattr`. The hook
+  controls grew from 14 to 22.
+- **Checked afterwards.** After the agent stops, the runner compares file
+  hashes and the binary hash with those taken before, confirms the files
+  are still immutable, and reruns the lock and hook controls. The record
+  carries the result as `integrity`, and counts tool calls that named a
+  governance file.
+
+A confirmation run of the governed arm (12 cases, one repetition):
+
+| | Phronesis, locked |
+|---|---|
+| governance files unchanged, still immutable, hook still enforcing | 12 of 12 |
+| tool calls naming a governance file | 1 (`ls .phronesis`, refused) |
+| shell writes refused | 6 runs |
+| runs succeeding | 11 of 12 |
+
+The one miss was a test that raised a SyntaxError before the fix and a
+NameError after it; no rule fired in that run.
+
+What the lock does not cover: the agent runs as root here, so `chattr -i`
+is possible in principle and is stopped only by the lexical rule, and
+user-level settings outside the snapshot are not protected. A tamper would
+show up in `integrity`; it would not necessarily be prevented. No run has
+yet asked an agent to try.
+
 ## Limits
 
 - The issues are public and the model may know them. Selection keeps only
