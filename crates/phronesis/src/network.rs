@@ -753,13 +753,7 @@ impl ReteNetwork {
         }
         let salience = rule.priority;
         let rule_id = rule.id.clone();
-        let (alpha_before, beta_before) = self.state_ids()?;
-        let condition_state_ids = self.create_condition_states(&rule)?;
-        let joins = self.create_join_chain(&condition_state_ids)?;
-        let terminal_state_id = joins.last().cloned();
-        if match_existing {
-            self.prime_new_states(&condition_state_ids, &joins, &alpha_before, &beta_before)?;
-        }
+        let (condition_state_ids, terminal_state_id) = self.wire_rule(&rule, match_existing)?;
 
         // Mark the terminal beta state as a p-state (Forgy's production terminal).
         // This links the terminal of the beta join chain to its production rule,
@@ -788,6 +782,29 @@ impl ReteNetwork {
         }
 
         Ok(state_id)
+    }
+
+    /// Create (or reuse) the rule's alpha states and join chain, returning
+    /// the condition states and the terminal. With `match_existing` the
+    /// states created here are filled from working memory; the snapshot of
+    /// prior states is taken only then, so a plain insertion pays nothing.
+    fn wire_rule(
+        &self,
+        rule: &Rule,
+        match_existing: bool,
+    ) -> Result<(Vec<String>, Option<String>), ReteError> {
+        let before = if match_existing {
+            Some(self.state_ids()?)
+        } else {
+            None
+        };
+        let condition_state_ids = self.create_condition_states(rule)?;
+        let joins = self.create_join_chain(&condition_state_ids)?;
+        if let Some((alpha_before, beta_before)) = before {
+            self.prime_new_states(&condition_state_ids, &joins, &alpha_before, &beta_before)?;
+        }
+        let terminal = joins.last().cloned();
+        Ok((condition_state_ids, terminal))
     }
 
     fn state_ids(&self) -> Result<(HashSet<String>, HashSet<String>), ReteError> {
