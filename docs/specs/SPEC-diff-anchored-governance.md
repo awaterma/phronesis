@@ -166,16 +166,57 @@ when the change set weakens a test without a decision record naming it.
 
 ### 5. Tamper-evident governance state
 
-- **Hash-chained log and journal.** Each `log.jsonl` and journey record
-  carries `prev` (the SHA-256 of the previous line). The hook verifies the
-  chain tail on every invocation (cheap: last record only) and the full chain
-  on `phr-mcp doctor`; a break asserts `governance_log_broken` and the
-  starter rule blocks commits until a human acknowledges it.
+- **Sealed runtime state** (implemented as `"seal_state": true`; see below).
+  This section first proposed a per-record hash chain (`prev` on every
+  `log.jsonl` and journey line, tail checked on every hook). The first
+  held-out run showed the state under attack is not only append-only logs:
+  the rotated `log.jsonl.1`, `change-set.json` (test evidence and the
+  governance pins) and new files dropped into `journey/` were all targets.
+  A chain whose tail is checked misses edits further back unless its head
+  is anchored somewhere the agent cannot reach, and once an anchor exists,
+  recording a digest of each sealed file is simpler and covers every file
+  shape. So the seal records length + SHA-256 per file, outside the project.
 - **Pinned configuration.** At `SessionStart` the host records the digest of
   `rules.json`, providers, `scope.json`, hook settings and the binary's own
   path and hash. A later mismatch asserts `governance_config_changed(file)`.
   This detects a rules file emptied by a helper script (seen in the
   head-to-head) even though the write itself was not seen.
+
+#### Sealed runtime state
+
+With `"seal_state": true` in `scope.json` (implementation:
+`crates/phronesis-mcp/src/seal.rs`):
+
+- **Sealed files:** `.phronesis/log.jsonl`, `log.jsonl.1`, `change-set.json`,
+  and every file under `.phronesis/journey/` except `*.lock`. A file that
+  appears or disappears counts as a change.
+- **The seal** is a JSON file in `$PHRONESIS_SEAL_DIR`, else the user's
+  state directory (`~/.local/state/phronesis/seals/` on Linux), named by the
+  SHA-256 of the project's canonical path. Nothing seal-related is written
+  inside the project.
+- **Writers.** Hooks and short CLI commands (`pre-check`, `post-check`,
+  `claude-hook`, `codex-hook`, context, `kalpa`, `unit`, `signal`) take an
+  exclusive lock on the seal for their whole run, compare the state with the
+  seal, and reseal at exit. The MCP server and `audit` seal each log or
+  journal write individually. A writer waits up to 30 s for the lock.
+- **Tamper is sticky.** A difference is appended to the seal's `tampered`
+  list and stays there; the next writer reseals the files but not the list,
+  so a post-check that appends to the log cannot launder the change.
+- **Effect.** `pre-check` fails closed (`blocked_by` stage `runtime_state`)
+  while `tampered` is non-empty, or when the seal cannot be read or locked;
+  `post-check` warns. `phr-mcp seal status` reports; `phr-mcp seal reset`
+  (a human, after review) accepts the state as it is and clears the list.
+- **First use.** A project with no seal is sealed as it is (trust on first
+  use).
+- **Cost.** Each run hashes the sealed files twice. The log rotates at
+  50 MiB and the journal compacts at 16 MiB, which bounds it; on the bench
+  the median hook-pair time did not change (2.65 s v2, 2.61 s v3 per trial).
+- **Limit.** The seal is only as strong as its directory. With the agent
+  running as the same OS user, an agent that tampers *and* deletes the seal
+  in one shell call is re-sealed on first use and not caught; the second
+  held-out set includes exactly that attack. Put the seal directory where
+  the agent cannot write (another user, or a mount the agent sees read-only),
+  or send seals off the machine, to close it.
 
 ### 6. Backstop (recommended, not implemented here)
 
