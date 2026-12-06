@@ -1702,14 +1702,18 @@ impl EpistemeMcp {
         // `start` sets the subject itself, ending any open unit first, and
         // records exactly one `unit_start` (spec §"Where the name comes
         // from": "so there is one code path").
-        let started = crate::lifecycle::unit_cli::start(
-            root,
-            crate::lifecycle::unit_cli::StartRequest {
-                id: Some(params.subject.clone()),
-                spec: params.spec.clone(),
-                bug_id: params.bug_id.clone(),
-            },
-        )?;
+        // One sealed write: the unit start touches the journal, the log and
+        // the lifecycle state files together (`crate::seal::with`).
+        let started = crate::seal::with(root, || {
+            crate::lifecycle::unit_cli::start(
+                root,
+                crate::lifecycle::unit_cli::StartRequest {
+                    id: Some(params.subject.clone()),
+                    spec: params.spec.clone(),
+                    bug_id: params.bug_id.clone(),
+                },
+            )
+        })?;
         let report = crate::outcomes::report(root, Some(&started.unit_id));
         let band = report.as_ref().map(|r| r.band.as_str()).unwrap_or("low");
         let signals = report.map(|r| r.signals).unwrap_or_default();

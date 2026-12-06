@@ -35,6 +35,7 @@ pub mod properties;
 pub mod rule_layers;
 pub mod rules_file;
 pub mod scrub_payload;
+pub mod seal;
 pub mod security;
 pub mod server;
 pub mod server_params;

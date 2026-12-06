@@ -47,6 +47,14 @@ pub async fn run_post_check() -> anyhow::Result<()> {
         }
         super::exit_ok();
     }
+    if let Ok(Some(tampered)) = crate::seal::enter(&root)
+        && !tampered.is_empty()
+    {
+        eprintln!(
+            "phronesis: WARNING — {}",
+            crate::seal::tamper_message(&tampered)
+        );
+    }
     let raw_tool = payload.tool_name.clone().unwrap_or_default();
     let popped_inflight = super::lifecycle_wiring::post_pop_and_detect(&root, &payload, &raw_tool);
     if raw_tool == "invoke_agent" {

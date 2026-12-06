@@ -50,6 +50,9 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         }
         super::exit_ok();
     }
+    // Take the runtime-state seal before the first write below; the verdict
+    // is acted on once the tool and scope are known.
+    let sealed = crate::seal::enter(&root);
     let inflight_key = super::lifecycle_wiring::pre_push_inflight(&root, &payload);
     if payload.tool_name.as_deref() == Some("invoke_agent") {
         super::lifecycle_wiring::gemini_subagent_start(&root, &payload);
@@ -82,10 +85,25 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         }
     };
     if let Some(scope) = &scope {
+        // Sealed runtime state is checked first: the pins below live in
+        // change-set.json, which the seal covers.
+        if scope.seal_state() {
+            let problem = match &sealed {
+                Ok(Some(tampered)) if !tampered.is_empty() => {
+                    Some(crate::seal::tamper_message(tampered))
+                }
+                Ok(_) => None,
+                Err(message) => Some(message.clone()),
+            };
+            if let Some(message) = problem {
+                eprintln!("phronesis: BLOCKED — {message}");
+                fail_closed_exit(&root, &inflight_key, &payload, "runtime_state", &message);
+            }
+        }
         let pinned = crate::change_set::pinned_changes(&root, scope);
         if !pinned.is_empty() {
             let message = format!(
-                "pinned governance files changed outside Phronesis: {}. A human must review them and re-pin (delete .phronesis/change-set.json) before any tool call is allowed",
+                "pinned governance files changed outside Phronesis: {}. A human must review them and re-pin (delete .phronesis/change-set.json, then run `phr-mcp seal reset` if runtime state is sealed) before any tool call is allowed",
                 pinned.join(", ")
             );
             eprintln!("phronesis: BLOCKED — {message}");

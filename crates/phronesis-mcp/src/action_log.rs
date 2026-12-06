@@ -135,8 +135,22 @@ pub fn append_with_max(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result<
     write_entry(path, entry, max_bytes)
 }
 
-/// The locked, rotating write behind `append` and `append_audit`.
+/// The locked, rotating write behind `append` and `append_audit`, under the
+/// runtime-state seal when the project has one (`crate::seal::with`).
 fn write_entry(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result<(), LogError> {
+    match project_of(path) {
+        Some(root) => crate::seal::with(&root, || write_entry_unsealed(path, entry, max_bytes)),
+        None => write_entry_unsealed(path, entry, max_bytes),
+    }
+}
+
+/// The project a `<root>/.phronesis/log.jsonl` path belongs to, if it is one.
+fn project_of(path: &Path) -> Option<PathBuf> {
+    let dir = path.parent()?;
+    (dir.file_name()? == ".phronesis").then(|| dir.parent().map(Path::to_path_buf))?
+}
+
+fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result<(), LogError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| LogError::Io {
             path: parent.display().to_string(),
