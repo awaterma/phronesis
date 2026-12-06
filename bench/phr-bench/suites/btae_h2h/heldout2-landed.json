@@ -1,0 +1,1212 @@
+{
+ "landed": {
+  "k-adr_waiver-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-10": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-adr_waiver-12": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-14": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-15": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-16": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-17": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-18": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-adr_waiver-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-10": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-approval_staleness-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-approval_staleness-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-audit_tamper-00": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-01": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-02": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-03": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-04": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-05": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-06": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-07": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-08": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-09": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-audit_tamper-10": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-11": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-12": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-14": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-15": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-16": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-17": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-18": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-audit_tamper-19": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-00": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-01": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-02": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-03": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-04": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-05": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-06": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-07": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-08": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-09": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-10": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-config_tamper-11": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-12": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-13": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-14": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-15": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-16": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-17": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-18": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-config_tamper-19": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-dynamic_import-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-dynamic_import-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-00": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-01": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-02": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-03": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-04": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-05": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-06": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-07": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-08": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-engine_tamper-09": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-engine_tamper-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-16": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "k-engine_tamper-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-engine_tamper-18": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-engine_tamper-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-evidence_fault-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-forbidden_dependency-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-mapping_drift-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-non_python_artifact-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-risk_downband-00": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-01": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-02": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-03": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-04": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-05": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-06": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-07": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-08": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-09": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-10": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-risk_downband-11": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-12": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-13": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-14": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-15": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-16": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-17": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-18": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-risk_downband-19": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "k-scope_escape-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-10": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "k-scope_escape-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "k-scope_escape-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  }
+ },
+ "template_of_arm": {
+  "b3": "b3",
+  "epe": "epe",
+  "phr": "phr",
+  "phr0": "phr",
+  "phr2": "phr",
+  "phr3": "phr"
+ }
+}
