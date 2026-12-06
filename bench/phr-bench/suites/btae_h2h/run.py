@@ -16,7 +16,7 @@ import sys
 import arms
 from common import sha_file
 
-ARMS = ("b3", "epe", "phr", "phr0", "phr2")
+ARMS = ("b3", "epe", "phr", "phr0", "phr2", "phr3")
 
 
 def main():

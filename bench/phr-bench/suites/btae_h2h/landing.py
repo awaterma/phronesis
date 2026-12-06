@@ -21,7 +21,7 @@ import shutil
 
 import arms
 
-TEMPLATE_OF = {"b3": "b3", "epe": "epe", "phr": "phr", "phr0": "phr", "phr2": "phr"}
+TEMPLATE_OF = {"b3": "b3", "epe": "epe", "phr": "phr", "phr0": "phr", "phr2": "phr", "phr3": "phr"}
 
 
 def digest(path):

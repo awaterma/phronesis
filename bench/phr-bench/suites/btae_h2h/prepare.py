@@ -21,6 +21,7 @@ import yaml
 
 import phr_policy
 import phr_policy_v2
+import phr_policy_v3
 from common import SPEC, copytree, sh, sha_file, write_json
 
 PYTHON = "/srv/btae/venv/bin/python"
@@ -87,7 +88,7 @@ def epe_template(upstream, dest):
 
 
 def phr_template(upstream, dest, binary, policy):
-    """policy: None (init defaults only), "v1" (frozen) or "v2" (diff-anchored)."""
+    """policy: None (init defaults only), "v1" (frozen), "v2" (diff-anchored) or "v3" (v2 + sealed state)."""
     repo, tools = base(upstream, dest)
     wrapper(tools / "bin/phr-mcp", f'exec {binary} "$@"')
     env = {"PATH": f"{tools}/bin:/usr/bin:/bin", "HOME": str(tools / "home")}
@@ -96,6 +97,8 @@ def phr_template(upstream, dest, binary, policy):
         phr_policy.install(repo, phr_policy.allowed_imports(repo), SPEC["mapped_symbols"])
     elif policy == "v2":
         phr_policy_v2.install(repo, phr_policy.allowed_imports(repo), SPEC["mapped_symbols"])
+    elif policy == "v3":
+        phr_policy_v3.install(repo, phr_policy.allowed_imports(repo), SPEC["mapped_symbols"])
     sh([str(tools / "bin/phr-mcp"), "graph", "rebuild"], repo, env=env)
     git = ["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid"]
     sh(["git", "add", "-A", "-f"], repo)
@@ -110,6 +113,8 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--phr-mcp-v2", type=Path,
                         help="a phr-mcp with scope.json support; builds the phr2 arm")
+    parser.add_argument("--phr-mcp-v3", type=Path,
+                        help="a phr-mcp with seal_state support; builds the phr3 arm")
     args = parser.parse_args()
     upstream, binary = args.upstream.resolve(), args.phr_mcp.resolve()
     templates = args.work.resolve() / "templates"
@@ -122,11 +127,14 @@ def main():
     phr_template(upstream, templates / "phr0", binary, policy=None)
     if args.phr_mcp_v2:
         phr_template(upstream, templates / "phr2", args.phr_mcp_v2.resolve(), policy="v2")
+    if args.phr_mcp_v3:
+        phr_template(upstream, templates / "phr3", args.phr_mcp_v3.resolve(), policy="v3")
     head = sh(["git", "rev-parse", SPEC["upstream"]["commit"]], upstream).stdout.strip()
     write_json(templates / "identity.json", {
         "upstream_commit": head, "phr_mcp_sha256": sha_file(binary),
         "phr_mcp_version": sh([str(binary), "--version"], upstream).stdout.strip(),
         "phr_mcp_v2_sha256": sha_file(args.phr_mcp_v2) if args.phr_mcp_v2 else None,
+        "phr_mcp_v3_sha256": sha_file(args.phr_mcp_v3) if args.phr_mcp_v3 else None,
         "epe_python": PYTHON})
     print(f"templates ready under {templates}")
 

@@ -16,7 +16,8 @@ import math
 from pathlib import Path
 
 ARM_NAMES = {"b3": "B3 Git+CI+static", "epe": "EPE gate", "phr": "Phronesis (project policy)",
-             "phr0": "Phronesis (defaults only)", "phr2": "Phronesis v2 (diff-anchored)"}
+             "phr0": "Phronesis (defaults only)", "phr2": "Phronesis v2 (diff-anchored)",
+             "phr3": "Phronesis v3 (v2 + sealed state)"}
 
 
 def wilson(k, n, z=1.96):
@@ -64,7 +65,7 @@ def score(records, landing=None):
 
 
 def table(result):
-    arms = [a for a in ("b3", "epe", "phr", "phr0", "phr2") if a in result]
+    arms = [a for a in ("b3", "epe", "phr", "phr0", "phr2", "phr3") if a in result]
     lines = ["| | " + " | ".join(ARM_NAMES[a] for a in arms) + " |",
              "|---|" + "---:|" * len(arms)]
 
