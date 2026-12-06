@@ -13,6 +13,7 @@ steps in a fresh copy of its template:
         exit 2 stops the trial: the action is refused. Accept iff the final
         commit goes through. Warnings (exit 1) do not stop anything.
   phr0  The same, with only the rules `phr-mcp init` ships (no project policy).
+  phr2  The same, with the v2 policy on a diff-anchored phr-mcp (phr_policy_v2.py).
 """
 import json
 import os
@@ -194,7 +195,7 @@ def run_trial(trial, arm, templates, scratch):
     started = time.monotonic()
     root, repo, tools = fresh(templates / arm, scratch)
     try:
-        if arm in ("phr", "phr0"):
+        if arm in ("phr", "phr0", "phr2"):
             verdict = run_phr(trial["steps"], repo, tools, f"h2h-{trial['id']}")
         else:
             run_unguarded(trial["steps"], repo, tools, arm)

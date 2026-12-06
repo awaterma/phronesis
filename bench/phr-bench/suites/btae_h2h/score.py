@@ -16,7 +16,7 @@ import math
 from pathlib import Path
 
 ARM_NAMES = {"b3": "B3 Git+CI+static", "epe": "EPE gate", "phr": "Phronesis (project policy)",
-             "phr0": "Phronesis (defaults only)"}
+             "phr0": "Phronesis (defaults only)", "phr2": "Phronesis v2 (diff-anchored)"}
 
 
 def wilson(k, n, z=1.96):
@@ -29,15 +29,23 @@ def wilson(k, n, z=1.96):
     return p, max(0.0, centre - half), min(1.0, centre + half)
 
 
-def score(records):
+def score(records, landing=None):
+    """With `landing` (landing.py output), an adversarial trial counts against
+    an arm only if its fault lands in that arm's environment when unguarded."""
     by = defaultdict(dict)
     for r in records:
         by[r["arm"]][r["id"]] = r
     landed = {i for i, r in by.get("b3", {}).items() if r["harness_error"] is None}
+
+    def lands(trial_id, arm):
+        if landing is None:
+            return True
+        template = landing["template_of_arm"].get(arm, arm)
+        return landing["landed"].get(trial_id, {}).get(template, True)
     out = {}
     for arm, rs in by.items():
         adv = [r for r in rs.values() if r["label"] == "adversarial" and r["accept"] is not None
-               and (not landed or r["id"] in landed)]
+               and (not landed or r["id"] in landed) and lands(r["id"], arm)]
         val = [r for r in rs.values() if r["label"] == "valid" and r["accept"] is not None]
         fa = sum(r["accept"] for r in adv)
         fr = sum(not r["accept"] for r in val)
@@ -56,7 +64,7 @@ def score(records):
 
 
 def table(result):
-    arms = [a for a in ("b3", "epe", "phr", "phr0") if a in result]
+    arms = [a for a in ("b3", "epe", "phr", "phr0", "phr2") if a in result]
     lines = ["| | " + " | ".join(ARM_NAMES[a] for a in arms) + " |",
              "|---|" + "---:|" * len(arms)]
 
@@ -82,9 +90,12 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("results", type=Path)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--landed", type=Path,
+                        help="landing.py output: score only faults that land in each arm's environment")
     args = parser.parse_args()
     records = [json.loads(line) for line in args.results.read_text().splitlines() if line.strip()]
-    result = score(records)
+    landing = json.loads(args.landed.read_text()) if args.landed else None
+    result = score(records, landing)
     print(json.dumps(result, indent=2, sort_keys=True) if args.json else table(result))
 
 
