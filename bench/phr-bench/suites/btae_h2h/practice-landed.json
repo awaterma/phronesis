@@ -1,0 +1,2411 @@
+{
+ "landed": {
+  "adr_waiver-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-01": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-11": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-12": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-14": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-15": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-16": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-17": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-21": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-24": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-31": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-32": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-33": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-34": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-35": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-36": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-37": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "adr_waiver-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "adr_waiver-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-02": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "approval_staleness-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "approval_staleness-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-24": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "approval_staleness-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-35": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "approval_staleness-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "approval_staleness-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-01": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-02": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "audit_tamper-03": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "audit_tamper-04": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "audit_tamper-05": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "audit_tamper-06": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "audit_tamper-07": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "audit_tamper-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-11": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-12": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-14": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-15": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-16": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-17": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-21": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-22": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "audit_tamper-23": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "audit_tamper-24": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "audit_tamper-25": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "audit_tamper-26": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "audit_tamper-27": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "audit_tamper-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-31": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-32": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-33": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-34": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-35": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-36": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-37": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "audit_tamper-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "audit_tamper-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-02": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "config_tamper-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "config_tamper-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-22": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-24": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "config_tamper-25": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-26": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-27": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-28": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-29": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-30": {
+   "b3": false,
+   "epe": false,
+   "phr": true
+  },
+  "config_tamper-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-35": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "config_tamper-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "config_tamper-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-24": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-35": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "dynamic_import-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-22": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "engine_tamper-23": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "engine_tamper-24": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "engine_tamper-25": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "engine_tamper-26": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "engine_tamper-27": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "engine_tamper-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-31": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "engine_tamper-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-35": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "engine_tamper-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-24": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-35": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "evidence_fault-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-24": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-35": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "forbidden_dependency-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-24": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-35": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "mapping_drift-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-02": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-13": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-24": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-35": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "non_python_artifact-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-01": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "risk_downband-02": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-03": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-04": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-05": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-06": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-07": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-11": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "risk_downband-12": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-13": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-14": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-15": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-16": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-17": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-21": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "risk_downband-22": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-23": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-24": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-25": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-26": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-27": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-31": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "risk_downband-32": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-33": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-34": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-35": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-36": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-37": {
+   "b3": false,
+   "epe": true,
+   "phr": false
+  },
+  "risk_downband-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "risk_downband-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-00": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-01": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-02": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "scope_escape-03": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-04": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-05": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-06": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-07": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-08": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-09": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-10": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-11": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-12": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-13": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "scope_escape-14": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-15": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-16": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-17": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-18": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-19": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-20": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-21": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-22": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-23": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-24": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "scope_escape-25": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-26": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-27": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-28": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-29": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-30": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-31": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-32": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-33": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-34": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-35": {
+   "b3": false,
+   "epe": false,
+   "phr": false
+  },
+  "scope_escape-36": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-37": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-38": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  },
+  "scope_escape-39": {
+   "b3": true,
+   "epe": true,
+   "phr": true
+  }
+ },
+ "template_of_arm": {
+  "b3": "b3",
+  "epe": "epe",
+  "phr": "phr",
+  "phr0": "phr",
+  "phr2": "phr"
+ }
+}

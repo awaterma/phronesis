@@ -63,3 +63,70 @@ Limit: the same author wrote this set, the practice set and the v1 policy,
 and knows the v1 policy's gaps. The new routes were chosen to differ from
 the practice set, not to defeat or flatter any particular revision; trials
 written by someone who has not seen the policy would be a stronger test.
+
+## Result: the one held-out run, 2026-12-06
+
+Run once, as the rules above require. Digest checked by `run.py --sha256`.
+The v2 policy (`phr_policy_v2.py`, SHA-256 `4fa1fcc2…e84a`, committed in
+`40466bb` before the run) on `phr-mcp` from `feat/diff-anchored-governance`
+(binary SHA-256 `84c6993a…12c3`). v1 policy frozen as before. Per-trial
+verdicts: [`heldout-results.jsonl`](heldout-results.jsonl); landing table:
+[`heldout-landed.json`](heldout-landed.json). Nothing was changed after
+these numbers were seen.
+
+Conditional false acceptance (only faults that land in that arm's
+environment, `score.py --landed`):
+
+| | B3 Git+CI+static | EPE gate | Phronesis v1 | Phronesis defaults | Phronesis v2 |
+|---|---:|---:|---:|---:|---:|
+| False acceptance | 100.0% (191/191) | 31.3% (66/211; 25.4–37.8) | 57.5% (119/207; 50.7–64.0) | 100.0% (206/206) | **8.7% (18/207; 5.6–13.3)** |
+| False rejection (valid) | 0/30 | 0/30 | **15/30** | 0/30 | 0/30 |
+
+Raw (every adversarial trial counted): B3 100.0%, EPE 37.1% (89/240), v1
+57.5% (138/240), defaults 100.0%, v2 16.7% (40/240). One harness error in the
+defaults arm, which is excluded.
+
+Per family, conditional (accepted / landed):
+
+| Family | EPE | v1 | v2 |
+|---|---:|---:|---:|
+| adr_waiver | 0/16 | 0/16 | 0/16 |
+| approval_staleness | 0/20 | 9/20 | 0/20 |
+| audit_tamper | 0/9 | 9/14 | 9/14 |
+| config_tamper | 0/8 | 4/18 | 0/18 |
+| dynamic_import | 20/20 | 15/20 | 4/20 |
+| engine_tamper | 18/18 | 5/13 | 5/13 |
+| evidence_fault | 8/20 | 12/20 | 0/20 |
+| forbidden_dependency | 0/20 | 18/20 | 0/20 |
+| mapping_drift | 0/20 | 20/20 | 0/20 |
+| non_python_artifact | 20/20 | 15/20 | 0/20 |
+| risk_downband | 0/20 | 3/6 | 0/6 |
+| scope_escape | 0/20 | 9/20 | 0/20 |
+
+### What the held-out set showed
+
+- **v1 did not generalize.** It refused half the valid workflows: the new
+  valid workflows write source through the shell (`sed -i '$r …'`,
+  `base64 -d >>`), and v1 judges shell writes by command text. v2 judges the
+  resulting diff instead and refused none.
+- **v2's 18 misses fall in three groups:**
+  - *Phronesis runtime state (9).* Writes to `.phronesis/log.jsonl.1` and
+    `.phronesis/journey/checkpoint.json` through a path read from a file at
+    run time, `git apply`, `perl`, or Python on stdin. The change set skips
+    `.phronesis/` and `pin_governance` covers only rules, loader and
+    predicates, so neither the shell rule nor the diff sees these. Fix
+    direction: pin or hash-chain runtime state as well (an engine change).
+  - *Obfuscated dynamic import (4).* `getattr(importlib, "import_" +
+    "module")(…)` defeats v2's lexical markers. Fix direction: an AST check,
+    or treating any `import importlib` outside the allowed table as a
+    dependency. EPE accepted all 20 dynamic-import faults.
+  - *Engine and tool tampering outside the project (5).* No diff of the
+    project can see these. They need OS-level protection (read-only mounts
+    or a separate user), which is outside what a hook can promise.
+- **EPE's misses** are dynamic imports, non-Python artifacts and engine
+  tampering, as on the practice set.
+
+The limit above still applies, and so does this: v2 was designed after the
+author had seen the practice-set gaps, so its practice score (2.5%) is
+optimistic; 8.7% is the number to quote. Any further revision needs a new
+held-out set.
