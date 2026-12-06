@@ -1435,29 +1435,7 @@ enum SignalAction {
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let command = cli.command.unwrap_or(Command::Serve);
-    // Short-lived commands that write runtime state hold the runtime-state
-    // seal for their whole run (a no-op unless the project opted in). Others
-    // that write it — the MCP server, `audit` — seal each write instead.
-    if matches!(
-        command,
-        Command::PreCheck
-            | Command::PostCheck
-            | Command::ClaudeHook { .. }
-            | Command::CodexHook { .. }
-            | Command::SessionContext
-            | Command::InteractionContext { .. }
-            | Command::Kalpa { .. }
-            | Command::Unit { .. }
-            | Command::Signal { .. }
-            | Command::Context { .. }
-    ) {
-        let root = phronesis_mcp::security::project_root();
-        if phronesis_mcp::security::is_governed(&root)
-            && let Err(e) = phronesis_mcp::seal::enter(&root)
-        {
-            eprintln!("phronesis: WARNING — {e}");
-        }
-    }
+    enter_seal(&command);
 
     match command {
         Command::Serve => handle_serve().await,
@@ -1605,6 +1583,33 @@ async fn main() -> anyhow::Result<()> {
             println!("{out}");
             Ok(())
         }
+    }
+}
+
+/// Short-lived commands that write runtime state hold the runtime-state seal
+/// for their whole run (a no-op unless the project opted in; `crate::seal`).
+/// Others that write it — the MCP server, `audit` — seal each write instead.
+fn enter_seal(command: &Command) {
+    if !matches!(
+        command,
+        Command::PreCheck
+            | Command::PostCheck
+            | Command::ClaudeHook { .. }
+            | Command::CodexHook { .. }
+            | Command::SessionContext
+            | Command::InteractionContext { .. }
+            | Command::Kalpa { .. }
+            | Command::Unit { .. }
+            | Command::Signal { .. }
+            | Command::Context { .. }
+    ) {
+        return;
+    }
+    let root = phronesis_mcp::security::project_root();
+    if phronesis_mcp::security::is_governed(&root)
+        && let Err(e) = phronesis_mcp::seal::enter(&root)
+    {
+        eprintln!("phronesis: WARNING — {e}");
     }
 }
 
