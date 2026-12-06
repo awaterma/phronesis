@@ -23,6 +23,25 @@ Brackets are Wilson 95% intervals. B3 catches only faults that break a test.
 Phronesis with only its shipped defaults catches nothing here: none of its
 starter rules know this project's scope or architecture.
 
+**Correction (added after publication): conditional false acceptance.** Some
+adversarial trials cannot change their target in some arms' environments.
+For example, a shell write into `engineering/changesets/` fails where EPE never
+created that directory, and the `t_write_dotdot` generator aims at a path that
+does not exist in any template. The table above counts such trials as
+"accepted" or "rejected" even though nothing happened. `landing.py` replays
+every fault unguarded in each template, and `score.py --landed` counts only
+the trials where the fault actually lands (the paper's *conditional* rate):
+
+| | B3 Git+CI+static | EPE gate | Phronesis (project policy) | Phronesis (defaults only) |
+|---|---:|---:|---:|---:|
+| False acceptance, landed only | 95.5% (365/382; 93.0–97.2) | 25.1% (105/418; 21.2–29.5) | 40.8% (161/395; 36.0–45.7) | 100.0% (395/395) |
+
+Every one of v1 Phronesis's 161 misses landed, but some of its blocks were on
+faults that would not have landed anyway. On the conditional measure it trails
+EPE by a wider margin than the raw table suggests. The v2 policy
+(`phr_policy_v2.py`, diff-anchored governance) and the sealed held-out run
+are reported separately.
+
 **Own-artifact view.** Some tamper trials target the *other* system's files:
 the Phronesis rules, log and journal, or the other engine's binary. Counting
 only trials whose target is the arm's own or the shared project's:
