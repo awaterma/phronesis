@@ -744,7 +744,11 @@ mod tests { fn t() {} }
         // Missing closing brace — should bail out without panic, leaving
         // remaining content visible. We don't fix what we can't parse.
         let input = "#[cfg(test)]\nmod tests {\n  fn t() {\n";
-        let _ = strip_test_blocks("file.rs", input); // must not panic
+        let out = strip_test_blocks("file.rs", input);
+        assert!(
+            out.contains("fn t()"),
+            "unparsed content stays visible: {out:?}"
+        );
     }
 
     #[test]
