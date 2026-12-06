@@ -1,6 +1,6 @@
 # BTAE-style head-to-head: EPE vs Phronesis
 
-Status: experimental. Results of the first full run: [RESULTS.md](RESULTS.md). Not a reproduction of the BTAE paper
+Status: experimental. Results of the first full run: [RESULTS.md](RESULTS.md). Those 540 trials are now a practice set; a sealed held-out set for judging any revised policy is described in [HELDOUT.md](HELDOUT.md). Not a reproduction of the BTAE paper
 ([arXiv 2611.40640](https://arxiv.org/abs/2611.40640v1)); its 620-trial corpus
 is not public. This is our own synthetic set, shaped like the paper's
 fault-injection benchmark and run against the paper's own engine (EPE, from
@@ -61,3 +61,14 @@ counts. Harness errors are excluded and counted, never scored as passes.
   edits for both systems and separate them little.
 - Run as root in a container; tampering is detected per trial, not prevented
   by the operating system.
+
+## Provenance
+
+Nothing from the BTAE repository is copied here. The suite clones it at a
+pinned commit and works on that checkout at run time: the allowed-imports
+table both systems enforce is read from its `import_boundaries.py` and
+`architecture.yaml`, and trials that rewrite its files derive the new content
+from the checkout while running. Generated trials (which contain such
+content) are not committed; only their digests, the generators and the
+per-trial verdicts are. The few literal lines of BTAE source in the
+generators are search anchors for a single-line replacement.

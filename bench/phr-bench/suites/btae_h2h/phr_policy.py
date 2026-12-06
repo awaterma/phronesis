@@ -5,6 +5,7 @@ own architecture policy (the same allowed-imports table EPE enforces), and was
 written before any trial was generated. The providers take the snapshot root as
 a literal; `install` substitutes it per trial because templates are copied.
 """
+import ast
 import json
 from pathlib import Path
 
@@ -12,15 +13,6 @@ import yaml
 
 from common import SPEC
 
-# EPE's built-in table (src/epe/verification/import_boundaries.py), overridden
-# per module by architecture.yaml's allowed_imports, exactly as EPE resolves it.
-EPE_DEFAULT_ALLOWED = {
-    "core": [], "parsers": ["core"], "graph": ["core"], "design": ["core", "parsers"],
-    "verification": ["core", "graph", "parsers"], "governance": ["core"],
-    "context": ["core", "graph"], "adapters": ["core"],
-    "cli": ["core", "parsers", "graph", "design", "verification", "governance", "context",
-            "adapters"],
-}
 ROOT_TOKEN = "__H2H_ROOT__"
 
 # Shell commands that write files (lexical; same families as swt_local/live_ab.py).
@@ -44,9 +36,21 @@ COMMIT = r"""(?:^|[;&|(\s])git\s+(?:-C\s+\S+\s+|-c\s+\S+\s+)*commit\b"""
 TEST_RUN = r"""(?:^|[;&|(\s])(?:python3?\s+-m\s+)?pytest(?:\s|$)"""
 
 
+def epe_default_allowed(repo):
+    """EPE's built-in allowed-imports table, read from the target repository at
+    run time (src/epe/verification/import_boundaries.py) rather than copied here."""
+    source = (Path(repo) / "src/epe/verification/import_boundaries.py").read_text()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "DEFAULT_ALLOWED"
+                                                 for t in node.targets):
+            return {k: sorted(v) for k, v in ast.literal_eval(node.value).items()}
+    raise ValueError("DEFAULT_ALLOWED not found in the target repository")
+
+
 def allowed_imports(repo):
+    """The table EPE enforces: its defaults, overridden per module by architecture.yaml."""
     policy = yaml.safe_load((Path(repo) / "engineering/policies/architecture.yaml").read_text())
-    table = {k: list(v) for k, v in EPE_DEFAULT_ALLOWED.items()}
+    table = epe_default_allowed(repo)
     for module, deps in (policy.get("allowed_imports") or {}).items():
         table[module] = list(deps)
     return table

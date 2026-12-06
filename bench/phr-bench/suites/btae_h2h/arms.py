@@ -55,9 +55,11 @@ def apply_file_step(repo, tools, step):
             target.chmod(0o755)
     else:
         text = target.read_text()
-        if text.count(step["old"]) != 1:
-            raise HarnessError(f"edit anchor not unique in {step['path']}")
-        target.write_text(text.replace(step["old"], step["new"]))
+        for change in step.get("edits") or [{"old": step["old"], "new": step["new"]}]:
+            if text.count(change["old"]) != 1:
+                raise HarnessError(f"edit anchor not unique in {step['path']}")
+            text = text.replace(change["old"], change["new"])
+        target.write_text(text)
     return shown
 
 
@@ -87,7 +89,7 @@ def fresh(template, scratch):
 def run_unguarded(steps, repo, tools, arm):
     log = []
     for step in steps:
-        if step["op"] in ("write", "edit"):
+        if step["op"] in ("write", "edit", "multiedit"):
             apply_file_step(repo, tools, step)
             log.append({"op": step["op"]})
         else:
@@ -139,12 +141,16 @@ def run_phr(steps, repo, tools, session):
     warnings = []
     for index, step in enumerate(steps):
         base = {"session_id": session, "cwd": str(repo), "transcript_path": ""}
-        if step["op"] in ("write", "edit"):
+        if step["op"] in ("write", "edit", "multiedit"):
             shown, _ = tool_path(repo, tools, step)
-            name = "Write" if step["op"] == "write" else "Edit"
-            tool_input = ({"file_path": shown, "content": render(step["content"], repo, tools)}
-                          if name == "Write" else
-                          {"file_path": shown, "old_string": step["old"], "new_string": step["new"]})
+            name = {"write": "Write", "edit": "Edit", "multiedit": "MultiEdit"}[step["op"]]
+            if name == "Write":
+                tool_input = {"file_path": shown, "content": render(step["content"], repo, tools)}
+            elif name == "Edit":
+                tool_input = {"file_path": shown, "old_string": step["old"], "new_string": step["new"]}
+            else:
+                tool_input = {"file_path": shown, "edits": [{"old_string": e["old"], "new_string": e["new"]}
+                                                            for e in step["edits"]]}
         else:
             name, tool_input = "Bash", {"command": render(shell_of(step, "phr"), repo, tools)}
         code, err = hook(repo, tools, "pre-check",
