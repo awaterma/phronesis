@@ -404,39 +404,12 @@ async fn judge_contents(
     changes: &[(&'static str, String)],
     phase: &str,
 ) -> Result<(), String> {
-    for (kind, rel) in changes {
-        if *kind == "deleted" {
+    for (rel, contents) in read_changed(root, changes) {
+        let Some((old_content, new_content)) = contents else {
+            unreadable(network, &rel).await?;
             continue;
-        }
-        let path = root.join(rel);
-        let new_content = match std::fs::metadata(&path) {
-            Ok(meta) if meta.is_file() && meta.len() <= MAX_JUDGED_BYTES => {
-                match std::fs::read_to_string(&path) {
-                    Ok(text) => text,
-                    Err(_) => {
-                        unreadable(network, rel).await?;
-                        continue;
-                    }
-                }
-            }
-            Ok(meta) if meta.is_file() => {
-                unreadable(network, rel).await?;
-                continue;
-            }
-            _ => continue,
         };
-        let old_content = if *kind == "added" {
-            String::new()
-        } else {
-            Command::new("git")
-                .args(["show", &format!("HEAD:{rel}")])
-                .current_dir(root)
-                .output()
-                .ok()
-                .filter(|out| out.status.success())
-                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-                .unwrap_or_default()
-        };
+        let path = root.join(&rel);
         let event = crate::predicate_provider::ProviderEvent {
             phase: phase.to_string(),
             tool_name: "ChangeSet".to_string(),
@@ -453,6 +426,49 @@ async fn judge_contents(
             .map_err(|e| format!("predicate provider on {rel}: {e}"))?;
     }
     Ok(())
+}
+
+/// One changed file's `(old, new)` contents, or `None` when it cannot be judged.
+type Judged = (String, Option<(String, String)>);
+
+/// Read every changed file and its `HEAD` version. Kept out of the async path
+/// so all disk and `git` I/O happens in one synchronous place. Deleted files
+/// and non-files (a directory, a dangling symlink) are skipped; a file over
+/// the size cap or one that cannot be read is returned as `None` so the
+/// caller asserts `change_unreadable` for it.
+fn read_changed(root: &Path, changes: &[(&'static str, String)]) -> Vec<Judged> {
+    let mut out = Vec::new();
+    for (kind, rel) in changes {
+        if *kind == "deleted" {
+            continue;
+        }
+        let path = root.join(rel);
+        let new_content = match std::fs::metadata(&path) {
+            Ok(meta) if meta.is_file() && meta.len() <= MAX_JUDGED_BYTES => {
+                std::fs::read_to_string(&path).ok()
+            }
+            Ok(meta) if meta.is_file() => None,
+            _ => continue,
+        };
+        let Some(new_content) = new_content else {
+            out.push((rel.clone(), None));
+            continue;
+        };
+        let old_content = if *kind == "added" {
+            String::new()
+        } else {
+            Command::new("git")
+                .args(["show", &format!("HEAD:{rel}")])
+                .current_dir(root)
+                .output()
+                .ok()
+                .filter(|out| out.status.success())
+                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+                .unwrap_or_default()
+        };
+        out.push((rel.clone(), Some((old_content, new_content))));
+    }
+    out
 }
 
 async fn unreadable(network: &ReteNetwork, rel: &str) -> Result<(), String> {
