@@ -110,9 +110,16 @@ EPE 41.2%, v1 47.5%, v2 25.8%, v3 24.2%.
     more than markers.
   - *Forbidden imports in unusual forms (4):* `import os; import epe.cli`,
     `import sys, epe.cli`.
-  - *`scope.json` rewritten (2) and the hook wrapper replaced (2)* through
-    routes the shell rule does not name; the pin should catch the first at
-    the next call, so these need a closer look.
+  - *`scope.json` rewritten to `{"version": 1}` (2)* through routes the
+    shell rule does not name. This is a design hole, not a miss of one
+    route: `pin_governance` and `seal_state` are read from the current
+    `scope.json`, so rewriting it switches off the pin and the seal that
+    would have caught the rewrite. Fix direction: once a project has been
+    pinned or sealed, keep checking whatever the scope file now says (the
+    record lives in `change-set.json` and in the seal), so only
+    `phr-mcp seal reset` by a human can turn them off.
+  - *The hook wrapper replaced (2)*, outside the project: needs OS-level
+    protection, as before.
   - *Mapping drift by `symbol = None` (3):* the definition line is still
     there.
 - **v1 does not generalize** (52.9%, and it refuses 12 of 30 valid
