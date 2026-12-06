@@ -438,6 +438,10 @@ fn install_compacted(path: &Path, out: &str) -> Result<(), JournalError> {
 /// runs under that same lock and is fail-open — a compaction error is
 /// reported to stderr and never blocks the append.
 pub fn append(root: &Path, record: &JournalRecord) -> Result<(), JournalError> {
+    crate::seal::with(root, || append_unsealed(root, record))
+}
+
+fn append_unsealed(root: &Path, record: &JournalRecord) -> Result<(), JournalError> {
     let d = dir(root);
     std::fs::create_dir_all(&d).map_err(|e| JournalError::Io {
         path: d.display().to_string(),

@@ -53,6 +53,8 @@ struct ScopeFile {
     test_suite: Option<String>,
     #[serde(default)]
     pin_governance: bool,
+    #[serde(default)]
+    seal_state: bool,
 }
 
 /// A project's declared scope.
@@ -62,9 +64,15 @@ pub struct Scope {
     protected: GlobSet,
     test_suite: Option<regex::Regex>,
     pin_governance: bool,
+    seal_state: bool,
 }
 
 impl Scope {
+    /// Whether runtime state is sealed (`crate::seal`).
+    pub fn seal_state(&self) -> bool {
+        self.seal_state
+    }
+
     fn outside(&self, rel: &str) -> bool {
         self.has_write_scope && !self.write_scope.is_match(rel)
     }
@@ -118,6 +126,7 @@ pub fn load_scope(root: &Path) -> Result<Option<Scope>, String> {
         protected: globs(&file.protected)?,
         test_suite,
         pin_governance: file.pin_governance,
+        seal_state: file.seal_state,
     }))
 }
 
@@ -513,6 +522,7 @@ mod tests {
             protected: globs(&own(protected)).unwrap(),
             test_suite: None,
             pin_governance: false,
+            seal_state: false,
         }
     }
 

@@ -34,6 +34,14 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+enum SealCmd {
+    /// Report whether the sealed runtime state is intact (exit 1 when not).
+    Status,
+    /// Accept the runtime state as it is now and clear any recorded tamper.
+    Reset,
+}
+
+#[derive(Subcommand)]
 enum Command {
     /// Start the MCP stdio server (default)
     Serve,
@@ -473,6 +481,13 @@ enum Command {
         /// available.
         #[arg(default_value = "UserPromptSubmit")]
         event: String,
+    },
+    /// Inspect or reset the runtime-state seal (`"seal_state": true` in
+    /// `.phronesis/scope.json`). `reset` is for a human who has reviewed the
+    /// change; it accepts the state as it is now.
+    Seal {
+        #[command(subcommand)]
+        cmd: SealCmd,
     },
     /// Name the theme (kalpa) the current run of sessions belongs to.
     Kalpa {
@@ -1419,8 +1434,32 @@ enum SignalAction {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    let command = cli.command.unwrap_or(Command::Serve);
+    // Short-lived commands that write runtime state hold the runtime-state
+    // seal for their whole run (a no-op unless the project opted in). Others
+    // that write it — the MCP server, `audit` — seal each write instead.
+    if matches!(
+        command,
+        Command::PreCheck
+            | Command::PostCheck
+            | Command::ClaudeHook { .. }
+            | Command::CodexHook { .. }
+            | Command::SessionContext
+            | Command::InteractionContext { .. }
+            | Command::Kalpa { .. }
+            | Command::Unit { .. }
+            | Command::Signal { .. }
+            | Command::Context { .. }
+    ) {
+        let root = phronesis_mcp::security::project_root();
+        if phronesis_mcp::security::is_governed(&root)
+            && let Err(e) = phronesis_mcp::seal::enter(&root)
+        {
+            eprintln!("phronesis: WARNING — {e}");
+        }
+    }
 
-    match cli.command.unwrap_or(Command::Serve) {
+    match command {
         Command::Serve => handle_serve().await,
         Command::PreCheck => hook::run_pre_check().await,
         Command::PostCheck => hook::run_post_check().await,
@@ -1540,6 +1579,18 @@ async fn main() -> anyhow::Result<()> {
         } => scrub_payload::run(&path, write, home, project_root),
         Command::CodexHook { event } => phronesis_mcp::codex_hook::run(&event).await,
         Command::ClaudeHook { event } => phronesis_mcp::claude_hook::run(&event).await,
+        Command::Seal { cmd } => {
+            let root = phronesis_mcp::security::project_root();
+            let result = match cmd {
+                SealCmd::Status => phronesis_mcp::seal::status(&root),
+                SealCmd::Reset => phronesis_mcp::seal::reset(&root).map(|()| 0),
+            };
+            match result {
+                Ok(0) => Ok(()),
+                Ok(code) => std::process::exit(code),
+                Err(e) => anyhow::bail!(e),
+            }
+        }
         Command::Kalpa { cmd } => {
             let root = phronesis_mcp::security::project_root();
             let cmd =
