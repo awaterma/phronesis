@@ -169,6 +169,10 @@ pub(super) async fn journey_record_post(
     let module = journey::tagger::resolve_module(&cfg, file_path);
     let (outcome_tags, subject, command_exit) =
         outcomes_for_journal(payload, tool_name, inflight_ts);
+    if matches!(tool_name, "Bash" | "run_shell_command") {
+        let command = super::extract_new_content(payload, tool_name).unwrap_or_default();
+        crate::change_set::record_test_run(&project_root, &command, &outcome_tags);
+    }
     let record = build_journal_record(JournalRecordInput {
         tool_name,
         file_path,

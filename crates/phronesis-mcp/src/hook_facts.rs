@@ -463,7 +463,7 @@ pub(crate) fn project_path_facts(root: &Path, file_path: &str) -> Vec<Fact> {
 }
 
 /// Resolve `.` and `..` without touching the filesystem.
-fn lexical_normalize(path: &Path) -> std::path::PathBuf {
+pub(crate) fn lexical_normalize(path: &Path) -> std::path::PathBuf {
     use std::path::Component;
     let mut out = std::path::PathBuf::new();
     for c in path.components() {
@@ -482,7 +482,7 @@ fn lexical_normalize(path: &Path) -> std::path::PathBuf {
 
 /// Canonicalize the deepest ancestor of `path` that exists and re-attach
 /// the not-yet-created tail (the file a Write is about to create).
-fn canonicalize_existing_prefix(path: &Path) -> std::path::PathBuf {
+pub(crate) fn canonicalize_existing_prefix(path: &Path) -> std::path::PathBuf {
     let mut tail: Vec<std::ffi::OsString> = Vec::new();
     let mut cur = path;
     loop {

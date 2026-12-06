@@ -71,6 +71,34 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         _ => super::exit_ok(),
     };
 
+    // Diff-anchored governance (opt-in via .phronesis/scope.json). The pin is
+    // checked before rules load: an emptied rules file must not switch the
+    // check off along with every rule.
+    let scope = match crate::change_set::load_scope(&root) {
+        Ok(scope) => scope,
+        Err(message) => {
+            eprintln!("phronesis: BLOCKED — {message}");
+            fail_closed_exit(&root, &inflight_key, &payload, "scope", &message);
+        }
+    };
+    if let Some(scope) = &scope {
+        let pinned = crate::change_set::pinned_changes(&root, scope);
+        if !pinned.is_empty() {
+            let message = format!(
+                "pinned governance files changed outside Phronesis: {}. A human must review them and re-pin (delete .phronesis/change-set.json) before any tool call is allowed",
+                pinned.join(", ")
+            );
+            eprintln!("phronesis: BLOCKED — {message}");
+            fail_closed_exit(
+                &root,
+                &inflight_key,
+                &payload,
+                "governance_pinned",
+                &message,
+            );
+        }
+    }
+
     let (rules, override_facts, registry, content_patterns, bash_command_patterns, rule_predicates) = {
         let loaded = match super::load_rules("pre", &super::extract_file_path(&payload)) {
             Ok(Some(r)) => r,
@@ -231,6 +259,26 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
             "content_facts",
             &e.to_string(),
         );
+    }
+
+    if let Some(scope) = &scope {
+        let command = if is_shell(&tool_name) {
+            new_content.clone().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let call = crate::change_set::PreCall {
+            tool_name: &tool_name,
+            file_path: &file_path,
+            command: &command,
+            phase: "pre",
+        };
+        if let Err(message) =
+            crate::change_set::assert_pre_facts(&network, &root, scope, &call).await
+        {
+            eprintln!("phronesis: BLOCKED — {message}");
+            fail_closed_exit(&root, &inflight_key, &payload, "change_set", &message);
+        }
     }
 
     let provider_event = super::provider_event(&payload, &tool_name, &file_path, "pre");

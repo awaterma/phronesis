@@ -340,7 +340,16 @@ pub fn write_atomic(path: &Path, file: &RulesFile) -> Result<(), RulesFileError>
             source
         })
         .collect();
-    write_source(path, &sources)
+    write_source(path, &sources)?;
+    // Phronesis's own rewrite of its rules is not tampering: re-pin.
+    if let Some(root) = path
+        .parent()
+        .filter(|dir| dir.ends_with(".phronesis"))
+        .and_then(Path::parent)
+    {
+        crate::change_set::repin(root);
+    }
+    Ok(())
 }
 
 /// Write OR-bearing SourceRules to disk in v2 shape. Used by migration.

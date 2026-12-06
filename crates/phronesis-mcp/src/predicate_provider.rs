@@ -297,6 +297,8 @@ pub fn add(root: &Path, name: &str, script: &str, replace: bool) -> Result<PathB
         path: path.display().to_string(),
         message: error.to_string(),
     })?;
+    // Phronesis's own provider write is not tampering: re-pin.
+    crate::change_set::repin(root);
     Ok(path)
 }
 
