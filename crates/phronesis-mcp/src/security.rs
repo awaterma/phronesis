@@ -162,6 +162,66 @@ pub fn is_governed(root: &Path) -> bool {
             .is_ok_and(|mut entries| entries.next().is_some())
 }
 
+/// Why governance could not be established, when the walk found no governed
+/// root but could not rule one out (#184). `None` means either a governed root
+/// exists or the tree is genuinely ungoverned.
+///
+/// [`is_governed`] answers "is there a rules config here" with `is_file`, which
+/// is `false` for a file the process cannot stat. A `.phronesis/` hidden by a
+/// permission error — the directory itself, or an ancestor the hook's user
+/// cannot traverse — therefore read as "ungoverned", and pre-check allowed
+/// every call. Callers that would otherwise fail open use this to block
+/// instead. A `PHRONESIS_PROJECT_ROOT` override is trusted as given.
+pub fn governance_probe_error() -> Option<String> {
+    if std::env::var("PHRONESIS_PROJECT_ROOT").is_ok_and(|v| !v.is_empty()) {
+        return None;
+    }
+    match std::env::current_dir() {
+        Ok(start) => governance_probe_error_from(&start),
+        Err(error) => Some(format!("cannot read the working directory: {error}")),
+    }
+}
+
+/// [`governance_probe_error`] from an explicit start directory.
+pub fn governance_probe_error_from(start: &Path) -> Option<String> {
+    governance_probe_error_with(start, &|path| {
+        std::fs::metadata(path).map(|meta| meta.is_file() || meta.is_dir())
+    })
+}
+
+/// The walk behind [`governance_probe_error`], with the filesystem probe
+/// injected: `exists(path)` is `Ok(true)` when the path is present, `Ok(false)`
+/// or a not-found / not-a-directory error when it is absent, and any other
+/// error when presence cannot be determined.
+fn governance_probe_error_with(
+    start: &Path,
+    exists: &dyn Fn(&Path) -> std::io::Result<bool>,
+) -> Option<String> {
+    use std::io::ErrorKind;
+    for dir in start.ancestors() {
+        for candidate in [
+            crate::rules_file::default_path(dir),
+            crate::rule_layers::config_path(dir),
+            dir.join(crate::language_packs::registry::PACKS_DIR),
+        ] {
+            match exists(&candidate) {
+                Ok(true) => return None,
+                Ok(false) => {}
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
+                Err(error) => {
+                    return Some(format!(
+                        "cannot tell whether {} is governed: {} ({error})",
+                        dir.display(),
+                        candidate.display()
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
 /// If `root` is a git worktree (its `.git` is a file pointer), return the main
 /// checkout's root derived from the `gitdir:` line. Returns `None` when `.git`
 /// is a directory (a normal repo) or the pointer is absent/malformed — the
@@ -395,6 +455,76 @@ pub fn validate_args(args: &[String], field: &'static str) -> Result<(), Securit
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    fn denied(path: &Path) -> std::io::Error {
+        std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("denied: {}", path.display()),
+        )
+    }
+
+    #[test]
+    fn probe_reports_a_permission_error_that_hides_governance() {
+        // #184: a `.phronesis/` the hook cannot read looked exactly like an
+        // ungoverned directory, so pre-check allowed everything.
+        let start = Path::new("/srv/project");
+        let error = governance_probe_error_with(start, &|path| {
+            if path.starts_with("/srv/project") {
+                Err(denied(path))
+            } else {
+                Ok(false)
+            }
+        });
+        assert!(
+            error.as_deref().is_some_and(|e| e.contains("/srv/project")),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn probe_is_silent_when_nothing_is_there() {
+        let error = governance_probe_error_with(Path::new("/srv/project/src"), &|_| Ok(false));
+        assert_eq!(error, None);
+    }
+
+    #[test]
+    fn probe_stops_at_a_governed_root_before_an_unreadable_ancestor() {
+        // A readable governed project under an unreadable ancestor is fine:
+        // discovery finds it before the ancestor is ever probed.
+        let start = Path::new("/srv/project");
+        let error = governance_probe_error_with(start, &|path| {
+            if path == Path::new("/srv/project/.phronesis/rules.json") {
+                Ok(true)
+            } else if path.starts_with("/srv/project") {
+                Ok(false)
+            } else {
+                Err(denied(path))
+            }
+        });
+        assert_eq!(error, None);
+    }
+
+    #[test]
+    fn probe_ignores_missing_and_not_a_directory() {
+        let error = governance_probe_error_with(Path::new("/a/b"), &|path| {
+            Err(std::io::Error::new(
+                if path.ends_with("rules.json") {
+                    std::io::ErrorKind::NotFound
+                } else {
+                    std::io::ErrorKind::NotADirectory
+                },
+                "absent",
+            ))
+        });
+        assert_eq!(error, None);
+    }
+
+    #[test]
+    fn probe_of_a_real_tree_finds_no_error() {
+        let root = tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("a/b")).unwrap();
+        assert_eq!(governance_probe_error_from(&root.path().join("a/b")), None);
+    }
 
     #[test]
     fn resolve_rejects_empty_path() {

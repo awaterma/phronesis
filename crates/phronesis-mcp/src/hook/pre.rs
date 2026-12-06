@@ -40,6 +40,14 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
     // (lifecycle state, journal) would create a stray `<cwd>/.phronesis/`
     // that later stops the project-root walk. Allow without touching disk.
     if !security::is_governed(&root) {
+        // "Ungoverned" must mean the walk found nothing, not that it could
+        // not look (#184): a `.phronesis/` hidden by a permission error would
+        // otherwise turn every rule off. Nothing is logged — the project's
+        // `.phronesis/` is exactly what cannot be reached.
+        if let Some(reason) = security::governance_probe_error() {
+            eprintln!("phronesis: BLOCKED — {reason}");
+            process::exit(2);
+        }
         super::exit_ok();
     }
     let inflight_key = super::lifecycle_wiring::pre_push_inflight(&root, &payload);

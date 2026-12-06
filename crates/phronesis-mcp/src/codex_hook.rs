@@ -124,6 +124,10 @@ pub async fn run(event: &str) -> ! {
             // that later stops the project-root walk.
             if security::is_governed(&root) {
                 (event, dispatch(payload, event, &root).await)
+            } else if let Some(reason) = security::governance_probe_error() {
+                // Governance could not be established, not found absent
+                // (#184): deny a tool call, warn after one.
+                (event, unprobed_decision(event, &reason))
             } else {
                 (event, empty_decision())
             }
@@ -331,6 +335,23 @@ async fn dispatch(payload: &CodexPayload, event: &str, root: &Path) -> CodexDeci
             }
             empty_decision()
         }
+        _ => empty_decision(),
+    }
+}
+
+/// A tool-phase decision when governance could not be probed (#184); other
+/// events stay empty, like an ungoverned root.
+fn unprobed_decision(event: &str, reason: &str) -> CodexDecision {
+    let message = format!("phronesis: {reason}");
+    match event {
+        "PreToolUse" | "pre-tool-use" => CodexDecision {
+            block_messages: vec![message],
+            ..empty_decision()
+        },
+        "PostToolUse" | "post-tool-use" => CodexDecision {
+            warn_messages: vec![message],
+            ..empty_decision()
+        },
         _ => empty_decision(),
     }
 }
@@ -1659,6 +1680,16 @@ mod tests {
         CodexPayload, LoadedRules, PatchFile, ToolCall, Verdict, assert_new_content,
         check_bash_patterns, check_post_bash_command, evaluate_patch_file,
     };
+
+    #[test]
+    fn unprobed_governance_denies_tools_and_leaves_other_events_alone() {
+        let pre = super::unprobed_decision("PreToolUse", "cannot tell");
+        assert_eq!(pre.block_messages.len(), 1);
+        let post = super::unprobed_decision("PostToolUse", "cannot tell");
+        assert!(post.block_messages.is_empty() && post.warn_messages.len() == 1);
+        let other = super::unprobed_decision("SessionStart", "cannot tell");
+        assert!(other.block_messages.is_empty() && other.warn_messages.is_empty());
+    }
 
     #[tokio::test]
     async fn new_content_assertion_surfaces_engine_errors() {

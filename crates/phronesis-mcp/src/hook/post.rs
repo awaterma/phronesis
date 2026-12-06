@@ -39,6 +39,12 @@ pub async fn run_post_check() -> anyhow::Result<()> {
     // Ungoverned: nothing to check, and no lifecycle or graph write may
     // create a stray `<cwd>/.phronesis/` (see `security::is_governed`).
     if !security::is_governed(&root) {
+        // The action already ran; say that its governance could not be
+        // checked instead of reporting a clean pass (#184).
+        if let Some(reason) = security::governance_probe_error() {
+            eprintln!("phronesis: WARNING — {reason}");
+            process::exit(1);
+        }
         super::exit_ok();
     }
     let raw_tool = payload.tool_name.clone().unwrap_or_default();
