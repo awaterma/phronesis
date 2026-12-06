@@ -6,6 +6,16 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **`ReteNetwork::add_rule_matching_existing` (core crate).** Adds a rule and
+  matches it against the facts already in working memory, putting those
+  matches on the agenda as if the rule had come first. `add_rule` is
+  unchanged: a rule added that way still matches only facts asserted
+  afterwards, which embedding hosts rely on. Only the network states the call
+  creates are filled, so a condition pattern shared with a rule added earlier
+  through `add_rule` keeps that rule's view of the facts.
+
 ## [0.42.1]
 
 All five workspace crates advance from 0.42.0 to 0.42.1 together. This release
