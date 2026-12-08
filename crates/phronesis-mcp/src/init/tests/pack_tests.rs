@@ -375,6 +375,7 @@ fn default_platform_blocks_trust_anchor_writes() {
             ("block-agent-write-to-verification-allowlist", "block"),
             ("block-agent-write-to-verification-optin", "block"),
             ("block-agent-write-to-verification-templates", "block"),
+            ("block-agent-write-to-effect-observers", "block"),
             ("warn-agent-shell-write-to-trust-anchors", "warn"),
         ] {
             let rule = v["rules"]

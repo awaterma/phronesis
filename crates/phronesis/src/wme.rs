@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::engine_types::{Condition, Fact};
 use crate::error::ReteError;
-use crate::variable_binding::Bindings;
 
 /// Working Memory Element (WME) represents a fact in the RETE network
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -170,15 +169,6 @@ impl Condition {
         }
 
         true
-    }
-
-    /// Check if a condition matches a fact with existing bindings, returning new bindings
-    pub fn matches_with_bindings(
-        &self,
-        fact: &Fact,
-        existing_bindings: &Bindings,
-    ) -> Result<Bindings, ReteError> {
-        existing_bindings.can_bind(self, fact)
     }
 }
 

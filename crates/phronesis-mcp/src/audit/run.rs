@@ -11,7 +11,7 @@ use super::engine::{
     ScanFileInput, build_per_rule, filter_audit_rules, rule_has_ast_predicate,
     scan_file_into_accum, scan_pack_rules,
 };
-use super::types::{AuditOpts, AuditReport, Level, PerFileHits};
+use super::types::{AuditOpts, AuditReport, AuditSectionTimes, Level, PerFileHits};
 
 /// Shared scan core used by both [`run`] and [`run_profiled`].
 /// When `times` is `Some`, timing points are recorded; when `None`
@@ -248,30 +248,6 @@ pub(super) fn run_core(
         lexical_excluded,
         incomplete,
     }
-}
-
-/// Per-section timing breakdown for `run_profiled`. All fields are
-/// cumulative across the scan unless noted.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct AuditSectionTimes {
-    /// Time inside `discover_files` (walking the tree).
-    pub discover: std::time::Duration,
-    /// Sum of `fs::read_to_string` over every file (I/O + decode + alloc).
-    pub read_files: std::time::Duration,
-    /// Sum of `rust_test_block_keep_mask_for` over every Rust file.
-    pub keep_mask: std::time::Duration,
-    /// Sum of the rule × condition × line inner loop (substring matching,
-    /// the suspected hot spot).
-    pub match_loop: std::time::Duration,
-    /// Final aggregation/sort/render setup.
-    pub report_build: std::time::Duration,
-    /// Total wall time of `run_profiled`.
-    pub total: std::time::Duration,
-
-    pub files_scanned: u32,
-    pub audit_rules: u32,
-    /// Total `line.matches(needle)` invocations performed.
-    pub line_matches_evaluated: u64,
 }
 
 /// Run the audit over `opts.scan_root` using `rules`. Reads files, runs each

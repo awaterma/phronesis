@@ -120,6 +120,16 @@ pub struct AssertFactParams {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct ObserveEffectParams {
+    /// Id of an observer in `.phronesis/observers.json`.
+    pub observer: String,
+    /// Operation identifier, stable across retries.
+    pub operation: String,
+    /// Digest of the exact operation.
+    pub binding: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct FactIdParam {
     pub fact_id: phr::FactId,
 }

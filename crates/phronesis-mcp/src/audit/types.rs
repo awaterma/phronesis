@@ -163,3 +163,27 @@ impl PerFileHits {
             .extend(std::iter::repeat_with(String::new).take(lines.len()));
     }
 }
+
+/// Per-section timing breakdown for `run_profiled`. All fields are
+/// cumulative across the scan unless noted.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct AuditSectionTimes {
+    /// Time inside `discover_files` (walking the tree).
+    pub discover: std::time::Duration,
+    /// Sum of `fs::read_to_string` over every file (I/O + decode + alloc).
+    pub read_files: std::time::Duration,
+    /// Sum of `rust_test_block_keep_mask_for` over every Rust file.
+    pub keep_mask: std::time::Duration,
+    /// Sum of the rule × condition × line inner loop (substring matching,
+    /// the suspected hot spot).
+    pub match_loop: std::time::Duration,
+    /// Final aggregation/sort/render setup.
+    pub report_build: std::time::Duration,
+    /// Total wall time of `run_profiled`.
+    pub total: std::time::Duration,
+
+    pub files_scanned: u32,
+    pub audit_rules: u32,
+    /// Total `line.matches(needle)` invocations performed.
+    pub line_matches_evaluated: u64,
+}

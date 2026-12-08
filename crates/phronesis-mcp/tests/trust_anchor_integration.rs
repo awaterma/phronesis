@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 const ANCHOR_PATHS: &[&str] = &[
     ".phronesis/verification-allowlist.json",
     ".phronesis/verification.json",
+    ".phronesis/observers.json",
     "verification/templates/harness.rhai",
     "verification/templates/devcontainer.json",
 ];
@@ -136,6 +137,9 @@ fn shell_writes_to_every_trust_anchor_warn() {
         "cd .phronesis && echo '{\"raw_execution\":true}' > verification.json",
         "git mv x.rhai verification/templates/x.rhai",
         "echo x > \"$PWD/verification/templates/x.rhai\"",
+        "echo '{\"observers\": []}' > .phronesis/observers.json",
+        "cp /tmp/evil.json .phronesis/observers.json",
+        "cd .phronesis && echo x > observers.json",
     ];
     for tool in ["Bash", "run_shell_command"] {
         for cmd in commands {
@@ -154,6 +158,9 @@ fn reads_and_unrelated_writes_are_not_blocked() {
     for cmd in [
         "cat .phronesis/verification.json",
         "jq . .phronesis/verification-allowlist.json",
+        "cat .phronesis/observers.json",
+        "cp .phronesis/observers.json /tmp/observers-copy.json",
+        "echo x > config/observers.json",
         "ls verification/templates",
         "git diff -- verification/templates",
         "echo x > verification/unreviewed/h.rs",
@@ -306,6 +313,9 @@ fn file_tool_writes_outside_the_root_anchors_are_not_blocked() {
         "src/verification/templates/x.html",
         "src/.phronesis/verification.json",
         ".phronesis/verification.json.bak",
+        "src/.phronesis/observers.json",
+        "config/observers.json",
+        ".phronesis/observers.json.bak",
         "verification/templates.rs",
     ] {
         let (code, stderr) = pre_check(

@@ -13,6 +13,7 @@ pub mod diff_extract;
 pub mod doctor;
 pub mod drift;
 pub mod durable_migrate;
+pub mod effect_observer;
 pub(crate) mod fact_id;
 pub mod graph;
 pub mod hook;

@@ -354,7 +354,7 @@ const RETAINED_LIFECYCLE_TAGS: [&str; 7] = [
 /// newer record of another family). The key vocabulary is
 /// `outcomes::derive::signal_key`, the same parser derivation uses.
 fn retained_prefix_indices(all: &[JournalRecord], split: usize, subject_cap: usize) -> Vec<usize> {
-    use crate::outcomes::derive::{SignalKey, signal_key};
+    use crate::outcomes::tags::{SignalKey, signal_key};
     use std::collections::{HashMap, HashSet};
 
     let mut visible: HashMap<&str, usize> = HashMap::new();
