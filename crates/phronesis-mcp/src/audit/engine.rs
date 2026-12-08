@@ -13,7 +13,7 @@ use crate::rules_file::{DiskRule, RulesFile};
 use crate::syntax;
 use phr::Fact;
 
-use super::run::AuditSectionTimes;
+use super::types::AuditSectionTimes;
 use super::types::{FileAudit, Level, PerFileHits, RuleAudit};
 
 // ── Core engine ─────────────────────────────────────────────────────────────

@@ -21,6 +21,7 @@ pub mod derive;
 pub mod facts;
 pub mod segment;
 pub mod subject;
+pub mod tags;
 pub mod toolchain;
 
 pub use adapter::{extract, handles};

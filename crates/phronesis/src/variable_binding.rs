@@ -329,3 +329,13 @@ pub mod kani_harness {
         }
     }
 }
+impl Condition {
+    /// Check if a condition matches a fact with existing bindings, returning new bindings
+    pub fn matches_with_bindings(
+        &self,
+        fact: &Fact,
+        existing_bindings: &Bindings,
+    ) -> Result<Bindings, ReteError> {
+        existing_bindings.can_bind(self, fact)
+    }
+}

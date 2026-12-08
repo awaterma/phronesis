@@ -1657,8 +1657,8 @@ async fn handle_metrics(
             Some(path) => {
                 let path = std::path::PathBuf::from(path);
                 let tmp = path.with_extension("prom.tmp");
-                std::fs::write(&tmp, &text)?;
-                std::fs::rename(&tmp, &path)?;
+                tokio::fs::write(&tmp, &text).await?;
+                tokio::fs::rename(&tmp, &path).await?;
             }
             None => print!("{text}"),
         }
