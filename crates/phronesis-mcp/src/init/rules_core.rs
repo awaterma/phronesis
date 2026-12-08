@@ -92,8 +92,9 @@ pub(super) fn confidence_rules() -> Value {
 /// file-tool rules are the enforced seam — but tuned so everyday commands
 /// stay silent:
 ///
-/// - Anchor tokens are root-level: `.phronesis/verification(-allowlist).json`
-///   and `verification/templates`, bare, `./`, or `$PWD/`, matched
+/// - Anchor tokens are root-level: `.phronesis/verification(-allowlist).json`,
+///   `.phronesis/observers.json` (the effect-observer commands), and
+///   `verification/templates`, bare, `./`, or `$PWD/`, matched
 ///   case-insensitively (the default macOS filesystem folds case), each
 ///   starting and ending at a token boundary. `/tmp/.phronesis/…`,
 ///   `fixtures/email-verification.json`, `src/verification/templates.rs`,
@@ -119,7 +120,7 @@ pub(super) fn trust_anchor_shell_pattern() -> String {
     const CMD: &str = r#"(?:\A|[;&|({`\n])\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|sudo|env|command|exec|xargs|nohup|time|git|then|do|else)\s+(?:-\S*\s+)*)*"#;
     // The project root, spelled bare, `./`, or `$PWD/`.
     const ROOT: &str = r#"(?:\./|\$\{?PWD\}?/|\$\(pwd\)/)?"#;
-    const JSON_NAME: &str = r#"(?i:verification(?:-allowlist)?\.json)"#;
+    const JSON_NAME: &str = r#"(?i:(?:verification(?:-allowlist)?|observers)\.json)"#;
     // Token end, and destination end (last argument of the segment).
     const END: &str = r#"["']?(?:[\s;&|<>)`]|\z)"#;
     const DEST_END: &str = r#"["']?\s*(?:\d?>[^;&|\n]*)?(?:[;&|)`\n]|\z)"#;
@@ -300,6 +301,18 @@ pub(super) fn deflection_rules() -> Value {
                 ],
                 "then": {"block": "`verification/templates/` is a trust anchor (SPEC-C S1/S3): templates and the devcontainer declaration are human-principal content. Propose the change to the human instead of writing it."}
             },
+            // `observe_effect` runs the command this file names, so a write
+            // to it decides what the host executes and what counts as an
+            // observation.
+            {
+                "id": "block-agent-write-to-effect-observers",
+                "phase": "pre",
+                "priority": 100,
+                "when": [
+                    {"project_path_is": ".phronesis/observers.json"}
+                ],
+                "then": {"block": "`.phronesis/observers.json` is a trust anchor: it names the commands `observe_effect` runs and trusts as evidence of what a target did. Only the human changes it — propose the observer instead of writing it."}
+            },
             {
                 "id": "warn-agent-shell-write-to-trust-anchors",
                 "phase": "pre",
@@ -307,7 +320,7 @@ pub(super) fn deflection_rules() -> Value {
                 "when": [
                     {"bash_command_code_matches": shell_anchor_pattern}
                 ],
-                "then": {"warn": "This command appears to write a verification trust anchor (`.phronesis/verification-allowlist.json`, `.phronesis/verification.json`, or `verification/templates/`). Those are human-principal acts (SPEC-C S1/S3) — reading them is fine; changing them is the human's call. Stop and ask unless the human asked for this change."}
+                "then": {"warn": "This command appears to write a trust anchor (`.phronesis/verification-allowlist.json`, `.phronesis/verification.json`, `.phronesis/observers.json`, or `verification/templates/`). Those are human-principal acts (SPEC-C S1/S3) — reading them is fine; changing them is the human's call. Stop and ask unless the human asked for this change."}
             }
         ]
     })

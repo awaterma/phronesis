@@ -113,7 +113,7 @@ phr-mcp decision new <s>  # Scaffold an ADR page
 `phr-mcp serve` negotiates `initialize` by echoing the client's requested
 `protocolVersion` verbatim for any version rmcp 2.1 knows about, including
 `2024-11-05` and the current `2025-11-25`; an unrecognized request falls
-back to the server default instead. `tools/list` reports 41 tools. Schemas
+back to the server default instead. `tools/list` reports 42 tools. Schemas
 generated from Rust parameter types declare JSON Schema draft 2020-12;
 parameterless tools use an empty object schema without a `$schema` key.
 Relative to the pre-2.1 SDK, the
