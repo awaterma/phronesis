@@ -8,6 +8,13 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Added
 
+- **`ReteNetwork::add_rule_matching_existing` (core crate).** Adds a rule and
+  matches it against the facts already in working memory, putting those
+  matches on the agenda as if the rule had come first. `add_rule` is
+  unchanged: a rule added that way still matches only facts asserted
+  afterwards, which embedding hosts rely on. Only the network states the call
+  creates are filled, so a condition pattern shared with a rule added earlier
+  through `add_rule` keeps that rule's view of the facts.
 - **Effect observations.** New MCP tool `observe_effect` runs an observer
   configured in `.phronesis/observers.json` and records the host-owned fact
   `observed_effect(operation, binding, state)`, where state is `committed`,

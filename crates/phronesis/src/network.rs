@@ -27,6 +27,7 @@ use crate::engine_types::{Action, Condition, Fact, PerformanceStats, Rule};
 use crate::error::ReteError;
 use crate::production::{ProductionNetwork, ProductionState};
 use crate::script_evaluator::{BuiltinScriptEvaluator, ScriptEval};
+use crate::variable_binding::Token;
 use crate::wme::{WmeManager, WorkingMemoryElement};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tracing::{debug, warn};
@@ -717,8 +718,31 @@ impl ReteNetwork {
         Ok(removed_wme)
     }
 
-    /// Add a rule to the RETE network
+    /// Add a rule to the RETE network.
+    ///
+    /// The rule matches facts asserted from now on. Facts already in working
+    /// memory do not activate it; use [`Self::add_rule_matching_existing`]
+    /// when they should.
     pub async fn add_rule(&self, rule: Rule) -> Result<String, ReteError> {
+        self.insert_rule(rule, false)
+    }
+
+    /// Add a rule and match it against the facts already in working memory.
+    ///
+    /// Every match the rule has among existing facts is put on the agenda as
+    /// if the rule had been added before them; inside a fact batch the
+    /// batch's closing scan does that instead. Facts asserted afterwards
+    /// match as usual, and no match is counted twice.
+    ///
+    /// Only the network states this call creates are filled. A condition
+    /// pattern the rule shares with a rule added earlier reuses that rule's
+    /// state, which holds the facts asserted since that rule was added (all
+    /// of them if it too was added through this method).
+    pub async fn add_rule_matching_existing(&self, rule: Rule) -> Result<String, ReteError> {
+        self.insert_rule(rule, true)
+    }
+
+    fn insert_rule(&self, rule: Rule, match_existing: bool) -> Result<String, ReteError> {
         self.invalidate_ordered_scan()?;
         let unbound = rule.unbound_action_variables();
         if !unbound.is_empty() {
@@ -728,8 +752,8 @@ impl ReteNetwork {
             );
         }
         let salience = rule.priority;
-        let condition_state_ids = self.create_condition_states(&rule)?;
-        let terminal_state_id = self.create_join_chain(&condition_state_ids)?;
+        let rule_id = rule.id.clone();
+        let (condition_state_ids, terminal_state_id) = self.wire_rule(&rule, match_existing)?;
 
         // Mark the terminal beta state as a p-state (Forgy's production terminal).
         // This links the terminal of the beta join chain to its production rule,
@@ -753,8 +777,164 @@ impl ReteNetwork {
                 .map_err(|_| ReteError::poisoned("production_network"))?;
             production_network.add_rule_with_terminal(rule, salience, terminal_state_id)
         };
+        if match_existing {
+            self.activate_existing_matches(&rule_id)?;
+        }
 
         Ok(state_id)
+    }
+
+    /// Create (or reuse) the rule's alpha states and join chain, returning
+    /// the condition states and the terminal. With `match_existing` the
+    /// states created here are filled from working memory; the snapshot of
+    /// prior states is taken only then, so a plain insertion pays nothing.
+    fn wire_rule(
+        &self,
+        rule: &Rule,
+        match_existing: bool,
+    ) -> Result<(Vec<String>, Option<String>), ReteError> {
+        let before = if match_existing {
+            Some(self.state_ids()?)
+        } else {
+            None
+        };
+        let condition_state_ids = self.create_condition_states(rule)?;
+        let joins = self.create_join_chain(&condition_state_ids)?;
+        if let Some((alpha_before, beta_before)) = before {
+            self.prime_new_states(&condition_state_ids, &joins, &alpha_before, &beta_before)?;
+        }
+        let terminal = joins.last().cloned();
+        Ok((condition_state_ids, terminal))
+    }
+
+    fn state_ids(&self) -> Result<(HashSet<String>, HashSet<String>), ReteError> {
+        let alpha = self
+            .alpha_network
+            .lock()
+            .map_err(|_| ReteError::poisoned("alpha_network"))?
+            .states
+            .keys()
+            .cloned()
+            .collect();
+        let beta = self
+            .beta_network
+            .lock()
+            .map_err(|_| ReteError::poisoned("beta_network"))?
+            .states
+            .keys()
+            .cloned()
+            .collect();
+        Ok((alpha, beta))
+    }
+
+    /// Fill the states a rule insertion just created from working memory.
+    ///
+    /// Facts asserted before a rule existed never passed through its states,
+    /// so a state created now starts empty and the rule would miss every
+    /// match that predates it. A new alpha state takes each matching fact; a
+    /// new join is recomputed from what its two inputs hold, earliest join
+    /// first so a later one reads a complete input. States that existed
+    /// before are left alone: they already saw every fact.
+    fn prime_new_states(
+        &self,
+        condition_state_ids: &[String],
+        joins: &[String],
+        alpha_before: &HashSet<String>,
+        beta_before: &HashSet<String>,
+    ) -> Result<(), ReteError> {
+        let mut alpha = self
+            .alpha_network
+            .lock()
+            .map_err(|_| ReteError::poisoned("alpha_network"))?;
+        {
+            let wme_manager = self
+                .wme_manager
+                .lock()
+                .map_err(|_| ReteError::poisoned("wme_manager"))?;
+            for id in condition_state_ids {
+                if alpha_before.contains(id) {
+                    continue;
+                }
+                if let Some(state) = alpha.states.get_mut(id) {
+                    for wme in wme_manager.get_all() {
+                        state.process_wme(wme)?;
+                    }
+                }
+            }
+        }
+        let mut beta = self
+            .beta_network
+            .lock()
+            .map_err(|_| ReteError::poisoned("beta_network"))?;
+        for join in joins {
+            if beta_before.contains(join) {
+                continue;
+            }
+            let Some(state) = beta.states.get(join) else {
+                continue;
+            };
+            let side = |sources: &[String]| -> Result<Vec<Token>, ReteError> {
+                let mut tokens = Vec::new();
+                for source in sources {
+                    if let Some(upstream) = beta.states.get(source) {
+                        tokens.extend(upstream.beta_memory.iter().cloned());
+                    } else if let Some(upstream) = alpha.states.get(source) {
+                        for wme in &upstream.alpha_memory {
+                            let bindings = crate::variable_binding::Bindings::new()
+                                .can_bind(&upstream.condition, &wme.fact)?;
+                            tokens.push(Token::new_with_bindings(vec![wme.clone()], bindings));
+                        }
+                    }
+                }
+                Ok(tokens)
+            };
+            let left = side(&state.left_input)?;
+            let right = side(&state.right_input)?;
+            if let Some(state) = beta.states.get_mut(join) {
+                state.left_memory.clear();
+                state.right_memory.clear();
+                state.beta_memory.clear();
+                for token in left {
+                    state.process_left_token(token);
+                }
+                for token in right {
+                    state.process_right_token(token);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Put the matches a newly added rule already has on the agenda. While a
+    /// batch is open its closing scan does this instead.
+    fn activate_existing_matches(&self, rule_id: &str) -> Result<(), ReteError> {
+        if self.is_batching()? {
+            return Ok(());
+        }
+        let state = {
+            let production_network = self
+                .production_network
+                .lock()
+                .map_err(|_| ReteError::poisoned("production_network"))?;
+            production_network
+                .states
+                .iter()
+                .rev()
+                .find(|state| state.rule.id == rule_id)
+                .cloned()
+        };
+        let Some(state) = state else {
+            return Ok(());
+        };
+        let mut fired = self
+            .fired_activations
+            .lock()
+            .map_err(|_| ReteError::poisoned("fired_activations"))?;
+        match Self::real_condition_count(&state.rule) {
+            0 => Ok(()),
+            1 => self.update_single_condition_agenda(&state, &mut fired),
+            _ => self.update_multi_condition_agenda(&state, &mut fired),
+        }
     }
 
     fn create_condition_states(&self, rule: &Rule) -> Result<Vec<String>, ReteError> {
@@ -770,10 +950,13 @@ impl ReteNetwork {
             .collect())
     }
 
-    fn create_join_chain(&self, state_ids: &[String]) -> Result<Option<String>, ReteError> {
+    /// The joins of a rule's condition chain in order; the last is its terminal.
+    /// A single-condition rule has none and its alpha state is the terminal.
+    fn create_join_chain(&self, state_ids: &[String]) -> Result<Vec<String>, ReteError> {
         let Some(first) = state_ids.first() else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
+        let mut joins = Vec::new();
         let mut current = first.clone();
         let terminal_index = state_ids.len().saturating_sub(2);
         for (index, next) in state_ids[1..].iter().enumerate() {
@@ -786,9 +969,13 @@ impl ReteNetwork {
                 self.create_join(&current, next)?
             };
             self.connect_alpha_to_join(&current, next, &join, index == 0)?;
+            joins.push(join.clone());
             current = join;
         }
-        Ok(Some(current))
+        if joins.is_empty() {
+            joins.push(current);
+        }
+        Ok(joins)
     }
 
     fn create_join(&self, left: &str, right: &str) -> Result<String, ReteError> {
