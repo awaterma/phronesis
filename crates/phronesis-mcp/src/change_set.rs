@@ -283,25 +283,56 @@ fn landing(root: &Path, raw: &str) -> Option<String> {
     (!rel.is_empty()).then_some(rel)
 }
 
-/// The pin check: governance files changed since the first hook call.
-/// Returns the changed paths; records the baseline when there is none.
-pub fn pinned_changes(root: &Path, scope: &Scope) -> Vec<String> {
-    if !scope.pin_governance {
-        return Vec::new();
-    }
+/// The pin check: governance files changed since they were pinned. Returns
+/// the changed paths; records the baseline when the scope asks for a pin and
+/// there is none.
+///
+/// Recorded pins are checked whatever the scope file says now, and when it is
+/// gone. The scope file is itself pinned, so rewriting or deleting it shows
+/// up here instead of switching the check off. A person accepts a changed
+/// file with `phr-mcp seal reset` ([`accept_governance`]).
+pub fn pinned_changes(root: &Path, scope: Option<&Scope>) -> Vec<String> {
     let mut state = load_state(root);
-    let now = governance_files(root);
-    match &state.governance {
-        None => {
-            state.governance = Some(now);
+    let Some(pinned) = &state.governance else {
+        if scope.is_some_and(|s| s.pin_governance) {
+            state.governance = Some(governance_files(root));
             save_state(root, &state);
-            Vec::new()
         }
-        Some(pinned) => now
+        return Vec::new();
+    };
+    let now = governance_files(root);
+    let mut changed: Vec<String> = now
+        .iter()
+        .filter(|(rel, digest)| pinned.get(*rel) != Some(*digest))
+        .map(|(rel, _)| rel.clone())
+        .collect();
+    // A pinned file that is no longer listed (a removed predicate provider).
+    changed.extend(
+        pinned
             .iter()
-            .filter(|(rel, digest)| pinned.get(*rel) != Some(*digest))
-            .map(|(rel, _)| rel.clone())
-            .collect(),
+            .filter(|(rel, digest)| !now.contains_key(*rel) && digest.as_str() != "absent")
+            .map(|(rel, _)| rel.clone()),
+    );
+    changed.sort();
+    changed
+}
+
+/// `phr-mcp seal reset`: pin the governance files as they are now when the
+/// scope asks for a pin, and drop the pins when it does not. Returns a line
+/// saying which.
+pub fn accept_governance(root: &Path, scope: Option<&Scope>) -> String {
+    let mut state = load_state(root);
+    let had = state.governance.is_some();
+    if scope.is_some_and(|s| s.pin_governance) {
+        state.governance = Some(governance_files(root));
+        save_state(root, &state);
+        "governance files pinned as they are now".to_string()
+    } else if had {
+        state.governance = None;
+        save_state(root, &state);
+        "governance pin switched off: scope.json no longer asks for it".to_string()
+    } else {
+        "governance files are not pinned here".to_string()
     }
 }
 

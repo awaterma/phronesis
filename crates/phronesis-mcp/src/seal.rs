@@ -73,11 +73,22 @@ impl Drop for DepthGuard {
     }
 }
 
-/// Whether this project opted in. An unreadable or invalid scope file is not
-/// sealed here; pre-check fails closed on it separately.
-pub fn enabled(root: &Path) -> bool {
+/// Whether the scope file asks for a seal now. An unreadable or invalid
+/// scope file does not; pre-check fails closed on it separately.
+fn requested(root: &Path) -> bool {
     matches!(crate::change_set::load_scope(root), Ok(Some(scope)) if scope.seal_state())
 }
+
+/// Whether this project is sealed: the scope file asks for it, or a seal
+/// already exists for this root. The second half makes opt-in sticky, so
+/// rewriting or deleting `scope.json` cannot switch the seal off. Only
+/// `phr-mcp seal reset` removes a seal the scope no longer asks for.
+pub fn enabled(root: &Path) -> bool {
+    requested(root) || store_path(root).is_ok_and(|store| store.exists())
+}
+
+/// Recorded when runtime state exists and its seal does not.
+const NO_SEAL: &str = "runtime state with no seal (the seal was removed, or sealing was switched on for a project that already has state)";
 
 /// Where seals are kept: `$PHRONESIS_SEAL_DIR`, else `<state dir>/phronesis/seals`.
 pub fn seal_dir() -> Option<PathBuf> {
@@ -205,20 +216,28 @@ fn write_store(path: &Path, store: &Store) -> Result<(), String> {
 }
 
 /// Compare the state with the seal (the lock must be held) and record any
-/// difference as tampered. A project with no seal yet is sealed as it is.
+/// difference as tampered. A project with no seal and no runtime state yet
+/// is sealed as it is. Runtime state with no seal is not a first use: an
+/// agent running as the same user can delete the seal, so that is recorded
+/// as tampered too and a person has to accept the state.
 fn check(root: &Path, store_path: &Path) -> Result<Vec<String>, String> {
     let now = snapshot(root);
     let mut store = match read_store(store_path)? {
         Some(store) => store,
         None => {
+            let tampered = if now.is_empty() {
+                Vec::new()
+            } else {
+                vec![NO_SEAL.to_string()]
+            };
             let store = Store {
                 version: 1,
                 root: root.display().to_string(),
                 files: now,
-                tampered: Vec::new(),
+                tampered: tampered.clone(),
             };
             write_store(store_path, &store)?;
-            return Ok(Vec::new());
+            return Ok(tampered);
         }
     };
     let found = differences(&store.files, &now);
@@ -335,6 +354,11 @@ pub fn status(root: &Path) -> Result<i32, String> {
         );
         return Ok(0);
     }
+    if !requested(root) {
+        println!(
+            "scope.json no longer asks for a seal; it stays in force until a person runs `phr-mcp seal reset`"
+        );
+    }
     let store = store_path(root)?;
     let _lock = lock(&store)?;
     let tampered = check(root, &store)?;
@@ -350,24 +374,47 @@ pub fn status(root: &Path) -> Result<i32, String> {
     }
 }
 
-/// `phr-mcp seal reset`: accept the state as it is now and clear the tamper.
+/// `phr-mcp seal reset`: a person accepts the project as it is now. The
+/// governance pins are re-recorded (or dropped) to match the scope file, any
+/// recorded tamper is cleared, and the seal is re-recorded, or removed when
+/// the scope file no longer asks for one. This is the only way to change a
+/// pinned scope file or to switch a seal off.
 pub fn reset(root: &Path) -> Result<(), String> {
-    if !enabled(root) {
-        return Err("runtime state is not sealed here".to_string());
+    let scope = crate::change_set::load_scope(root)?;
+    let wanted = scope.as_ref().is_some_and(|s| s.seal_state());
+    let existing = store_path(root).ok().filter(|store| store.exists());
+    if !wanted && existing.is_none() {
+        // No seal involved: only the pins.
+        println!(
+            "{}",
+            crate::change_set::accept_governance(root, scope.as_ref())
+        );
+        return Ok(());
     }
     let store = store_path(root)?;
     let _lock = lock(&store)?;
     let previous = read_store(&store)?.map(|s| s.tampered).unwrap_or_default();
-    write_store(
-        &store,
-        &Store {
-            version: 1,
-            root: root.display().to_string(),
-            files: snapshot(root),
-            tampered: Vec::new(),
-        },
-    )?;
-    println!("seal reset ({} tampered entries cleared)", previous.len());
+    // change-set.json is sealed state, so the pins are settled before the seal.
+    println!(
+        "{}",
+        crate::change_set::accept_governance(root, scope.as_ref())
+    );
+    if wanted {
+        write_store(
+            &store,
+            &Store {
+                version: 1,
+                root: root.display().to_string(),
+                files: snapshot(root),
+                tampered: Vec::new(),
+            },
+        )?;
+        println!("seal reset ({} tampered entries cleared)", previous.len());
+    } else {
+        std::fs::remove_file(&store)
+            .map_err(|e| format!("cannot remove seal {}: {e}", store.display()))?;
+        println!("runtime-state seal switched off: scope.json no longer asks for it");
+    }
     Ok(())
 }
 
