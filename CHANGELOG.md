@@ -34,6 +34,13 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
+- **Hooks fail closed when governance cannot be probed ([#184](https://github.com/awaterma/phronesis/issues/184)).**
+  When a permission error hides `.phronesis/`, its `packs/` directory, or a
+  non-traversable ancestor, `pre-check` now blocks (exit 2), `post-check`
+  warns (exit 1), and `codex-hook` denies `PreToolUse` and warns on
+  `PostToolUse` instead of treating the tree as ungoverned. Genuinely
+  ungoverned directories still pass; an explicit `PHRONESIS_PROJECT_ROOT`
+  override probes only that directory without walking ancestors.
 - **A rule added over MCP no longer loses the next fact's match.** With
   autopersist on, `add_rule` saved the rule and the next tool call re-read
   the file, removed every disk-managed rule, and added it again. Any match

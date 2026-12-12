@@ -166,15 +166,21 @@ pub fn is_governed(root: &Path) -> bool {
 /// root but could not rule one out (#184). `None` means either a governed root
 /// exists or the tree is genuinely ungoverned.
 ///
-/// [`is_governed`] answers "is there a rules config here" with `is_file`, which
-/// is `false` for a file the process cannot stat. A `.phronesis/` hidden by a
-/// permission error — the directory itself, or an ancestor the hook's user
-/// cannot traverse — therefore read as "ungoverned", and pre-check allowed
-/// every call. Callers that would otherwise fail open use this to block
-/// instead. A `PHRONESIS_PROJECT_ROOT` override is trusted as given.
+/// [`is_governed`] answers "is there a rules config here" with `is_file` /
+/// `read_dir().is_ok_and(..)`, which return `false` for a path the process
+/// cannot stat or list. A `.phronesis/` hidden by a permission error — the
+/// directory itself, its `packs/` dir, or an ancestor the hook's user cannot
+/// traverse — therefore read as "ungoverned", and pre-check allowed every
+/// call. Callers that would otherwise fail open use this to block instead.
+/// A `PHRONESIS_PROJECT_ROOT` override is probed as a single directory without
+/// walking ancestors.
 pub fn governance_probe_error() -> Option<String> {
-    if std::env::var("PHRONESIS_PROJECT_ROOT").is_ok_and(|v| !v.is_empty()) {
-        return None;
+    if let Some(override_root) = std::env::var("PHRONESIS_PROJECT_ROOT")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+    {
+        return governance_probe_error_in_dir_with(&override_root, &probe_governance_candidate);
     }
     match std::env::current_dir() {
         Ok(start) => governance_probe_error_from(&start),
@@ -184,39 +190,70 @@ pub fn governance_probe_error() -> Option<String> {
 
 /// [`governance_probe_error`] from an explicit start directory.
 pub fn governance_probe_error_from(start: &Path) -> Option<String> {
-    governance_probe_error_with(start, &|path| {
-        std::fs::metadata(path).map(|meta| meta.is_file() || meta.is_dir())
-    })
+    governance_probe_error_with(start, &probe_governance_candidate)
+}
+
+fn probe_governance_candidate(path: &Path, is_packs_dir: bool) -> std::io::Result<bool> {
+    if is_packs_dir {
+        std::fs::read_dir(path).map(|mut entries| entries.next().is_some())
+    } else {
+        std::fs::metadata(path).map(|meta| meta.is_file())
+    }
+}
+
+enum DirProbe {
+    Governed,
+    Absent,
+    Error(String),
+}
+
+fn probe_single_dir(dir: &Path, exists: &dyn Fn(&Path, bool) -> std::io::Result<bool>) -> DirProbe {
+    use std::io::ErrorKind;
+    for (candidate, is_packs_dir) in [
+        (crate::rules_file::default_path(dir), false),
+        (crate::rule_layers::config_path(dir), false),
+        (dir.join(crate::language_packs::registry::PACKS_DIR), true),
+    ] {
+        match exists(&candidate, is_packs_dir) {
+            Ok(true) => return DirProbe::Governed,
+            Ok(false) => {}
+            Err(error)
+                if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
+            Err(error) => {
+                return DirProbe::Error(format!(
+                    "cannot tell whether {} is governed: {} ({error})",
+                    dir.display(),
+                    candidate.display()
+                ));
+            }
+        }
+    }
+    DirProbe::Absent
+}
+
+fn governance_probe_error_in_dir_with(
+    dir: &Path,
+    exists: &dyn Fn(&Path, bool) -> std::io::Result<bool>,
+) -> Option<String> {
+    match probe_single_dir(dir, exists) {
+        DirProbe::Governed | DirProbe::Absent => None,
+        DirProbe::Error(reason) => Some(reason),
+    }
 }
 
 /// The walk behind [`governance_probe_error`], with the filesystem probe
-/// injected: `exists(path)` is `Ok(true)` when the path is present, `Ok(false)`
-/// or a not-found / not-a-directory error when it is absent, and any other
-/// error when presence cannot be determined.
+/// injected: `exists(path, is_packs_dir)` is `Ok(true)` when the path is
+/// present, `Ok(false)` or a not-found / not-a-directory error when it is
+/// absent, and any other error when presence cannot be determined.
 fn governance_probe_error_with(
     start: &Path,
-    exists: &dyn Fn(&Path) -> std::io::Result<bool>,
+    exists: &dyn Fn(&Path, bool) -> std::io::Result<bool>,
 ) -> Option<String> {
-    use std::io::ErrorKind;
     for dir in start.ancestors() {
-        for candidate in [
-            crate::rules_file::default_path(dir),
-            crate::rule_layers::config_path(dir),
-            dir.join(crate::language_packs::registry::PACKS_DIR),
-        ] {
-            match exists(&candidate) {
-                Ok(true) => return None,
-                Ok(false) => {}
-                Err(error)
-                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
-                Err(error) => {
-                    return Some(format!(
-                        "cannot tell whether {} is governed: {} ({error})",
-                        dir.display(),
-                        candidate.display()
-                    ));
-                }
-            }
+        match probe_single_dir(dir, exists) {
+            DirProbe::Governed => return None,
+            DirProbe::Absent => {}
+            DirProbe::Error(reason) => return Some(reason),
         }
     }
     None
@@ -468,7 +505,7 @@ mod tests {
         // #184: a `.phronesis/` the hook cannot read looked exactly like an
         // ungoverned directory, so pre-check allowed everything.
         let start = Path::new("/srv/project");
-        let error = governance_probe_error_with(start, &|path| {
+        let error = governance_probe_error_with(start, &|path, _| {
             if path.starts_with("/srv/project") {
                 Err(denied(path))
             } else {
@@ -483,7 +520,7 @@ mod tests {
 
     #[test]
     fn probe_is_silent_when_nothing_is_there() {
-        let error = governance_probe_error_with(Path::new("/srv/project/src"), &|_| Ok(false));
+        let error = governance_probe_error_with(Path::new("/srv/project/src"), &|_, _| Ok(false));
         assert_eq!(error, None);
     }
 
@@ -492,7 +529,7 @@ mod tests {
         // A readable governed project under an unreadable ancestor is fine:
         // discovery finds it before the ancestor is ever probed.
         let start = Path::new("/srv/project");
-        let error = governance_probe_error_with(start, &|path| {
+        let error = governance_probe_error_with(start, &|path, _| {
             if path == Path::new("/srv/project/.phronesis/rules.json") {
                 Ok(true)
             } else if path.starts_with("/srv/project") {
@@ -506,7 +543,7 @@ mod tests {
 
     #[test]
     fn probe_ignores_missing_and_not_a_directory() {
-        let error = governance_probe_error_with(Path::new("/a/b"), &|path| {
+        let error = governance_probe_error_with(Path::new("/a/b"), &|path, _| {
             Err(std::io::Error::new(
                 if path.ends_with("rules.json") {
                     std::io::ErrorKind::NotFound
@@ -524,6 +561,62 @@ mod tests {
         let root = tempdir().unwrap();
         std::fs::create_dir_all(root.path().join("a/b")).unwrap();
         assert_eq!(governance_probe_error_from(&root.path().join("a/b")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn probe_reports_unreadable_packs_dir() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = tempdir().unwrap();
+        let packs = root.path().join(crate::language_packs::registry::PACKS_DIR);
+        std::fs::create_dir_all(&packs).unwrap();
+        std::fs::set_permissions(&packs, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        // When running as root (e.g. some CI containers), chmod 000 does not
+        // deny read_dir; only assert the real-fs permission error when the OS
+        // actually enforces it.
+        let enforced = std::fs::read_dir(&packs)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+        let result = governance_probe_error_from(root.path());
+
+        // Restore permissions before tempdir drops.
+        let _ = std::fs::set_permissions(&packs, std::fs::Permissions::from_mode(0o755));
+
+        if enforced {
+            assert!(
+                result.as_deref().is_some_and(|e| e.contains("packs")),
+                "expected unreadable packs dir error, got {result:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn probe_single_dir_reports_error_without_walking_ancestors() {
+        let root = Path::new("/srv/restricted/project");
+        // An unreadable ancestor must NOT fail a single-dir override probe.
+        let ok = governance_probe_error_in_dir_with(root, &|path, _| {
+            if path.starts_with(root) {
+                Ok(false)
+            } else {
+                Err(denied(path))
+            }
+        });
+        assert_eq!(ok, None);
+
+        // An unreadable `.phronesis/` inside the overridden root itself MUST fail closed.
+        let err = governance_probe_error_in_dir_with(root, &|path, _| {
+            if path.starts_with(root) {
+                Err(denied(path))
+            } else {
+                Ok(false)
+            }
+        });
+        assert!(
+            err.as_deref()
+                .is_some_and(|e| e.contains("/srv/restricted/project")),
+            "{err:?}"
+        );
     }
 
     #[test]
