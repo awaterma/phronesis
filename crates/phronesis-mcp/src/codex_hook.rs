@@ -113,23 +113,25 @@ struct CodexDecision {
 // ---------------------------------------------------------------------------
 
 pub async fn run(event: &str) -> ! {
-    let root = security::project_root();
+    let discovery = security::discover_project_root();
     let parsed = parse_payload(event);
     let fallback;
     let (event, result) = match parsed.as_ref() {
         Ok(payload) => {
             let event = payload.hook_event_name.as_deref().unwrap_or(event);
-            // An ungoverned root has no rules and records nothing: every
-            // lifecycle write would create a stray `<cwd>/.phronesis/journey/`
-            // that later stops the project-root walk.
-            if security::is_governed(&root) {
-                (event, dispatch(payload, event, &root).await)
-            } else if let Some(reason) = security::governance_probe_error() {
-                // Governance could not be established, not found absent
-                // (#184): deny a tool call, warn after one.
-                (event, unprobed_decision(event, &reason))
-            } else {
-                (event, empty_decision())
+            // Discover governance in one pass (#184): an ungoverned root
+            // records nothing (lifecycle writes would leave a stray
+            // `<cwd>/.phronesis/journey/`), while a probe error denies
+            // PreToolUse and warns on PostToolUse without writing to a
+            // `.phronesis/` that cannot be reached.
+            match &discovery {
+                security::GovernanceDiscovery::Governed(root) => {
+                    (event, dispatch(payload, event, root).await)
+                }
+                security::GovernanceDiscovery::ProbeError(reason) => {
+                    (event, unprobed_decision(event, reason))
+                }
+                security::GovernanceDiscovery::Ungoverned(_) => (event, empty_decision()),
             }
         }
         Err(error) => {
@@ -137,7 +139,9 @@ pub async fn run(event: &str) -> ! {
             // A denied PreToolUse is a block like any other and must be
             // explained in the log — but only under a governed root, which
             // already has a `.phronesis/` to write into.
-            if !fallback.block_messages.is_empty() && security::is_governed(&root) {
+            if !fallback.block_messages.is_empty()
+                && matches!(discovery, security::GovernanceDiscovery::Governed(_))
+            {
                 let payload = CodexPayload::default();
                 log_unverdicted_block(&ToolCall::from_payload(&payload, ""), &fallback);
             }
