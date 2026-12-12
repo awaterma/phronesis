@@ -255,3 +255,145 @@ fn parallel_hook_calls_do_not_trip_the_seal() {
     let (code, out) = p.pre("echo after");
     assert_eq!(code, 0, "{out}");
 }
+
+// Sticky opt-in: once a project is pinned or sealed, what `.phronesis/scope.json`
+// says later cannot switch the protection off. Only `phr-mcp seal reset`, run
+// by a person, accepts a new state.
+
+const PLAIN: &str = "{ \"version\": 1 }\n";
+
+#[test]
+fn rewriting_scope_json_does_not_switch_off_the_pin() {
+    let p = Project::new(SEALED_AND_PINNED);
+    p.call("echo one");
+    std::fs::write(p.file("scope.json"), PLAIN).unwrap();
+    p.post("echo tamper"); // the tampering call's own post-check
+    let (code, out) = p.pre("echo next");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("scope.json"), "{out}");
+    assert!(out.contains("seal reset"), "names the way out: {out}");
+}
+
+#[test]
+fn rewriting_scope_json_does_not_switch_off_a_pin_without_a_seal() {
+    let p = Project::new(r#"{ "version": 1, "pin_governance": true }"#);
+    p.call("echo one");
+    std::fs::write(p.file("scope.json"), PLAIN).unwrap();
+    let (code, out) = p.pre("echo next");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("scope.json"), "{out}");
+}
+
+#[test]
+fn deleting_scope_json_does_not_switch_off_the_pin() {
+    let p = Project::new(SEALED_AND_PINNED);
+    p.call("echo one");
+    std::fs::remove_file(p.file("scope.json")).unwrap();
+    let (code, out) = p.pre("echo next");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("scope.json"), "{out}");
+}
+
+#[test]
+fn the_seal_keeps_checking_after_scope_json_drops_seal_state() {
+    let p = Project::new(SEALED);
+    p.call("echo one");
+    std::fs::write(p.file("scope.json"), PLAIN).unwrap();
+    std::fs::write(p.file("log.jsonl"), "").unwrap();
+    let (code, out) = p.pre("echo next");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains(".phronesis/log.jsonl"), "{out}");
+}
+
+#[test]
+fn deleting_the_seal_blocks() {
+    // The seal's own store is in reach of an agent running as the same user.
+    // Runtime state with no seal is not a first use; it is a removed seal.
+    let p = Project::new(SEALED);
+    p.call("echo one");
+    for entry in std::fs::read_dir(p.seals.path()).unwrap().flatten() {
+        std::fs::remove_file(entry.path()).unwrap();
+    }
+    let (code, out) = p.pre("echo next");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("no seal"), "{out}");
+    assert!(out.contains("seal reset"), "names the way out: {out}");
+    // It sticks: the next call is still blocked.
+    assert_eq!(p.pre("echo again").0, 2);
+}
+
+#[test]
+fn deleting_the_seal_and_rewriting_the_log_blocks() {
+    let p = Project::new(SEALED);
+    p.call("echo one");
+    std::fs::remove_dir_all(p.seals.path()).unwrap();
+    std::fs::write(p.file("log.jsonl"), "").unwrap();
+    let (code, out) = p.pre("echo next");
+    assert_eq!(code, 2, "{out}");
+}
+
+#[test]
+fn sealing_a_project_with_history_needs_a_reset() {
+    let p = Project::new(UNSEALED);
+    p.call("echo one");
+    std::fs::write(p.file("scope.json"), SEALED).unwrap();
+    let (code, out) = p.pre("echo two");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("seal reset"), "{out}");
+    let (code, out) = p.phr(&["seal", "reset"], "");
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = p.pre("echo three");
+    assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn a_human_reset_accepts_a_changed_scope() {
+    let p = Project::new(SEALED_AND_PINNED);
+    p.call("echo one");
+    std::fs::write(
+        p.file("scope.json"),
+        r#"{ "version": 1, "seal_state": true, "pin_governance": true, "protected": ["docs/**"] }"#,
+    )
+    .unwrap();
+    assert_eq!(p.pre("echo two").0, 2, "a changed scope blocks");
+    let (code, out) = p.phr(&["seal", "reset"], "");
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = p.pre("echo three");
+    assert_eq!(code, 0, "{out}");
+    // The new scope is pinned in turn.
+    std::fs::write(p.file("scope.json"), PLAIN).unwrap();
+    assert_eq!(p.pre("echo four").0, 2);
+}
+
+#[test]
+fn a_human_reset_can_switch_the_seal_and_pin_off() {
+    let p = Project::new(SEALED_AND_PINNED);
+    p.call("echo one");
+    std::fs::write(p.file("scope.json"), PLAIN).unwrap();
+    assert_eq!(p.pre("echo two").0, 2);
+    let (code, out) = p.phr(&["seal", "reset"], "");
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("off"), "says what was switched off: {out}");
+    p.call("echo three");
+    std::fs::write(p.file("log.jsonl"), "").unwrap();
+    let (code, out) = p.pre("echo four");
+    assert_eq!(code, 0, "no longer sealed: {out}");
+    let seals = std::fs::read_dir(p.seals.path())
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+        .count();
+    assert_eq!(seals, 0, "the seal store is gone");
+}
+
+#[test]
+fn a_removed_predicate_provider_is_a_pinned_change() {
+    let p = Project::new(r#"{ "version": 1, "pin_governance": true }"#);
+    std::fs::create_dir_all(p.file("predicates")).unwrap();
+    std::fs::write(p.file("predicates/check.rhai"), "// nothing\n").unwrap();
+    p.call("echo one");
+    std::fs::remove_file(p.file("predicates/check.rhai")).unwrap();
+    let (code, out) = p.pre("echo two");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("predicates/check.rhai"), "{out}");
+}

@@ -3,7 +3,7 @@
 **For:** whoever picks this up next (written for a Claude Fable session)
 **From:** Claude (Opus) with Andrew Waterman, 2026-12-06
 **Branch:** `feat/diff-anchored-governance` (pushed; based on `main` at v0.42.1, `ebab7e1`)
-**Status:** open, not started. This is a working note; delete it when the fix lands.
+**Status:** fixed on `feat/diff-anchored-v4` (2026-12-12): recorded pins and an existing seal stay in force whatever `scope.json` says, runtime state with no seal blocks, and `phr-mcp seal reset` is the one human off-ramp. Not yet measured on a sealed set. The residual limit below still holds. Delete this note when the branch merges.
 
 ## The problem in one paragraph
 

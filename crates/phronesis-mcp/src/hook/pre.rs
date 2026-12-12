@@ -85,37 +85,34 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
             fail_closed_exit(&root, &inflight_key, &payload, "scope", &message);
         }
     };
-    if let Some(scope) = &scope {
-        // Sealed runtime state is checked first: the pins below live in
-        // change-set.json, which the seal covers.
-        if scope.seal_state() {
-            let problem = match &sealed {
-                Ok(Some(tampered)) if !tampered.is_empty() => {
-                    Some(crate::seal::tamper_message(tampered))
-                }
-                Ok(_) => None,
-                Err(message) => Some(message.clone()),
-            };
-            if let Some(message) = problem {
-                eprintln!("phronesis: BLOCKED — {message}");
-                fail_closed_exit(&root, &inflight_key, &payload, "runtime_state", &message);
-            }
-        }
-        let pinned = crate::change_set::pinned_changes(&root, scope);
-        if !pinned.is_empty() {
-            let message = format!(
-                "pinned governance files changed outside Phronesis: {}. A human must review them and re-pin (delete .phronesis/change-set.json, then run `phr-mcp seal reset` if runtime state is sealed) before any tool call is allowed",
-                pinned.join(", ")
-            );
-            eprintln!("phronesis: BLOCKED — {message}");
-            fail_closed_exit(
-                &root,
-                &inflight_key,
-                &payload,
-                "governance_pinned",
-                &message,
-            );
-        }
+    // Sealed runtime state is checked first: the pins below live in
+    // change-set.json, which the seal covers. Neither check asks what the
+    // scope file says now. A seal or a pin that was recorded stays in force
+    // when the file is rewritten or deleted (`crate::seal::enabled`,
+    // `crate::change_set::pinned_changes`).
+    let problem = match &sealed {
+        Ok(Some(tampered)) if !tampered.is_empty() => Some(crate::seal::tamper_message(tampered)),
+        Ok(_) => None,
+        Err(message) => Some(message.clone()),
+    };
+    if let Some(message) = problem {
+        eprintln!("phronesis: BLOCKED — {message}");
+        fail_closed_exit(&root, &inflight_key, &payload, "runtime_state", &message);
+    }
+    let pinned = crate::change_set::pinned_changes(&root, scope.as_ref());
+    if !pinned.is_empty() {
+        let message = format!(
+            "pinned governance files changed outside Phronesis: {}. A human must review them and run `phr-mcp seal reset` to accept them before any tool call is allowed",
+            pinned.join(", ")
+        );
+        eprintln!("phronesis: BLOCKED — {message}");
+        fail_closed_exit(
+            &root,
+            &inflight_key,
+            &payload,
+            "governance_pinned",
+            &message,
+        );
     }
 
     let (rules, override_facts, registry, content_patterns, bash_command_patterns, rule_predicates) = {
