@@ -16,6 +16,7 @@ pub mod drift;
 pub mod durable_migrate;
 pub mod effect_observer;
 pub mod git_log;
+pub mod git_log_remote;
 pub(crate) mod fact_id;
 pub mod graph;
 pub mod hook;
