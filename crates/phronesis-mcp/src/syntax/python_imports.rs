@@ -181,9 +181,38 @@ pub fn added(old: &str, new: &str) -> (Vec<String>, Vec<String>) {
     )
 }
 
+/// As [`added`], for a tool call that has not run yet: what the file
+/// already holds on disk is not reported either. A tool call carries only
+/// the text it replaces, so without this a whole-file write of a file that
+/// already uses the import machinery would be reported as adding it.
+pub fn added_to(on_disk: &str, old: &str, new: &str) -> (Vec<String>, Vec<String>) {
+    let existing = analyze(on_disk);
+    let (imports, dynamic) = added(old, new);
+    (
+        imports
+            .into_iter()
+            .filter(|module| !existing.imports.contains(module))
+            .collect(),
+        dynamic
+            .into_iter()
+            .filter(|what| !existing.dynamic.contains(what))
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rewrite_reports_only_what_the_file_on_disk_lacks() {
+        let disk = "import importlib\nimport os\n";
+        let new = "import importlib\nimport os\nimport runpy\n";
+        let (imports, dynamic) = added_to(disk, "", new);
+        assert_eq!(imports, ["runpy"]);
+        assert_eq!(dynamic, ["module:runpy"]);
+        assert_eq!(added_to(disk, "", disk), (vec![], vec![]));
+    }
 
     fn imports(source: &str) -> Vec<String> {
         analyze(source).imports.into_iter().collect()
