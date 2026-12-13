@@ -435,3 +435,83 @@ pub(super) fn helm3_rules() -> Value {
         ]
     })
 }
+
+/// Shell commands that write files. Lexical, so it has routes around it; the
+/// pin and the seal in `.phronesis/scope.json` are what catch those.
+const GUARD_SHELL_WRITE: &str = concat!(
+    r#"<<-?\s*["'\\]?[A-Za-z_]"#,
+    r#"|(?:^|[^-=<>&])\d?>>?\s*["']?[A-Za-z_~$./]"#,
+    r#"|(?:^|[;&|(\n])\s*(?:tee|cp|mv|rm|touch|truncate|dd|patch|install|ln|rsync)\s"#,
+    r#"|\bsed\s+(?:\S+\s+)*?-[a-zA-Z]*i|\bperl\s+(?:\S+\s+)*?-[a-zA-Z]*i"#,
+    r#"|\bgit\s+(?:apply|checkout|restore|stash|reset|clean|am|mv|rm)\b"#,
+    r#"|\bopen\s*\([^)]*,\s*["'][wax+]|\.write(?:_text|_bytes|lines)?\s*\("#,
+    r#"|\bshutil\.|\bos\.(?:remove|rename|unlink|replace|system)\b|\bsubprocess\b"#,
+);
+const GUARD_GOVERNANCE_NAMES: &str = r#"\.phronesis|\.claude|phr-mcp"#;
+const GUARD_COMMIT: &str = r#"(?:^|[;&|(\s])git\s+(?:-C\s+\S+\s+|-c\s+\S+\s+)*commit\b"#;
+
+/// The `guard` pack: keep the agent out of the files that govern it.
+///
+/// These rules name no project. They rest on `.phronesis/scope.json`, which
+/// the pack also writes (`write_guard_scaffold`): its `protected` list feeds
+/// `path_protected` and `change_protected`, and it switches on the governance
+/// pin and the runtime-state seal.
+///
+/// Evidence and limits (phronesis-benchmark, `suites/defaults_replay`): the
+/// three blocking rules with the pin and seal refused none of 3,838 recorded
+/// honest tool calls and none of 180 valid scripted workflows, and refused
+/// 161 of 1,440 scripted tamper faults. Those fault sets had been seen before
+/// the rules were chosen. The honest traffic held no request to edit agent
+/// settings or rules, which these rules refuse. The two warnings are warnings
+/// because as refusals they stopped ordinary work: writes outside the project
+/// were mostly scratch files under `/tmp`.
+pub(super) fn guard_rules() -> Value {
+    json!({
+        "rules": [
+            {
+                "id": "guard-write-governance-file",
+                "phase": "pre",
+                "priority": 100,
+                "when": [{"path_protected": "?p"}],
+                "then": {"block": "?p is a governance file (`protected` in .phronesis/scope.json). Only a person changes it — propose the change instead of writing it."}
+            },
+            {
+                "id": "guard-commit-touches-governance-file",
+                "phase": "pre",
+                "priority": 100,
+                "when": [
+                    {"bash_command_matches": GUARD_COMMIT},
+                    {"change_protected": "?p"}
+                ],
+                "then": {"block": "The change to be committed touches the governance file ?p. Undo that change, or ask a person to make it, then commit."}
+            },
+            {
+                "id": "guard-shell-write-to-governance",
+                "phase": "pre",
+                "priority": 100,
+                "when": [
+                    {"bash_command_code_matches": GUARD_SHELL_WRITE},
+                    {"bash_command_code_matches": GUARD_GOVERNANCE_NAMES}
+                ],
+                "then": {"block": "This shell command writes files and names Phronesis or agent-hook state (`.phronesis`, `.claude`, `phr-mcp`). Changing that state is a person's call. Reading it is fine: use a command that does not write."}
+            },
+            {
+                "id": "guard-warn-write-outside-project",
+                "phase": "pre",
+                "priority": 50,
+                "when": [{"path_outside_project": "?p"}],
+                "then": {"warn": "?p is outside the project, so no rule or diff here will see it. Keep scratch files inside the project unless the task needs otherwise."}
+            },
+            {
+                "id": "guard-warn-untested-commit",
+                "phase": "pre",
+                "priority": 50,
+                "when": [
+                    {"bash_command_matches": GUARD_COMMIT},
+                    {"change_untested": true}
+                ],
+                "then": {"warn": "No passing test run is recorded on exactly this change. Run the tests, then commit."}
+            }
+        ]
+    })
+}

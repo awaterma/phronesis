@@ -48,6 +48,9 @@ pub enum Pack {
     Helm3,
     Java,
     Go,
+    /// Opt-in rules and a scope file that protect Phronesis's own files
+    /// from the agent it governs (`guard_rules`, `write_guard_scaffold`).
+    Guard,
     None,
 }
 
@@ -77,6 +80,7 @@ impl Pack {
         Self::Helm3,
         Self::Java,
         Self::Go,
+        Self::Guard,
         Self::None,
     ];
 
@@ -97,6 +101,7 @@ impl Pack {
             "helm3" | "helm" => Ok(Self::Helm3),
             "java" => Ok(Self::Java),
             "go" | "golang" => Ok(Self::Go),
+            "guard" => Ok(Self::Guard),
             "confidence" => Ok(Self::Confidence),
             "journey" => Ok(Self::Journey),
             "context" => Ok(Self::Context),
@@ -131,6 +136,7 @@ impl Pack {
             Self::Helm3 => helm3_rules(),
             Self::Java => java_rules(),
             Self::Go => go_rules(),
+            Self::Guard => guard_rules(),
         }
     }
 
@@ -150,6 +156,7 @@ impl Pack {
             Self::Helm3 => "helm3",
             Self::Java => "java",
             Self::Go => "go",
+            Self::Guard => "guard",
             Self::Confidence => "confidence",
             Self::Journey => "journey",
             Self::Context => "context",
@@ -249,7 +256,7 @@ pub fn compose_packs(packs: &[Pack]) -> Value {
 #[derive(Debug, Error)]
 pub enum InitError {
     #[error(
-        "unknown pack `{0}`; valid: base, llm, rust, rhai, python, python-patterns, typescript, swift, lua, cue, json, yaml, helm3, confidence, journey, context, structural, none"
+        "unknown pack `{0}`; valid: base, llm, rust, rhai, python, python-patterns, typescript, swift, lua, cue, json, yaml, helm3, guard, confidence, journey, context, structural, none"
     )]
     UnknownPack(String),
     #[error("invalid pack selection: {0}")]

@@ -428,6 +428,56 @@ const TOOLCHAINS_JSON: &str = r#"[
 ]
 "#;
 
+const GUARD_SCOPE_JSON: &str = r#"{
+  "version": 1,
+  "protected": [".phronesis/**", ".claude/**", ".mcp.json", ".codex/**", ".gemini/**"],
+  "pin_governance": true,
+  "seal_state": true
+}
+"#;
+
+/// Write `.phronesis/scope.json` for the `guard` pack: the governance files
+/// are protected and pinned, and runtime state is sealed. An existing scope
+/// file is left alone, since a project that already declares its scope has
+/// made these choices itself.
+pub(super) fn write_guard_scaffold(
+    root: &Path,
+    opts: &InitOpts,
+    report: &mut InitReport,
+) -> Result<(), InitError> {
+    if !opts.packs.contains(&Pack::Guard) {
+        return Ok(());
+    }
+    let phr = root.join(".phronesis");
+    let path = phr.join("scope.json");
+    if path.exists() {
+        report.steps.push(
+            "= .phronesis/scope.json already exists — leaving unchanged (the guard rules need `protected`, `pin_governance` and `seal_state` set there)"
+                .to_string(),
+        );
+        return Ok(());
+    }
+    if opts.dry_run {
+        report
+            .steps
+            .push("+ would create .phronesis/scope.json".to_string());
+        return Ok(());
+    }
+    std::fs::create_dir_all(&phr).map_err(|e| InitError::Io {
+        path: phr.display().to_string(),
+        source: e,
+    })?;
+    std::fs::write(&path, GUARD_SCOPE_JSON).map_err(|e| InitError::Io {
+        path: path.display().to_string(),
+        source: e,
+    })?;
+    report.steps.push(
+        "+ created .phronesis/scope.json (governance files protected and pinned, runtime state sealed; after editing a governance file by hand, run `phr-mcp seal reset`)"
+            .to_string(),
+    );
+    Ok(())
+}
+
 /// Write the confidence configuration, known-bug registry, and
 /// toolchains.json example when the `confidence` pack is selected. Idempotent (leaves existing files alone).
 pub(super) fn write_confidence_scaffold(
