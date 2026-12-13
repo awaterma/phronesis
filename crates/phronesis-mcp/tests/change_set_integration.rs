@@ -28,6 +28,15 @@ const RULES: &str = r#"{
     { "id": "block-deleted-test", "phase": "pre", "priority": 40,
       "when": [ { "bash_command_matches": "git commit" }, { "change_under": ["tests", "deleted"] } ],
       "then": { "block": "a test file was deleted" } },
+    { "id": "block-forbidden-import", "phase": "pre", "priority": 40,
+      "when": [ { "bash_command_matches": "git commit" }, { "change_imports": ["?f", "app.secret"] } ],
+      "then": { "block": "?f imports app.secret" } },
+    { "id": "block-dynamic-load", "phase": "pre", "priority": 40,
+      "when": [ { "bash_command_matches": "git commit" }, { "change_dynamic_load": ["?f", "?how"] } ],
+      "then": { "block": "?f loads code at run time (?how)" } },
+    { "id": "block-provider-import", "phase": "pre", "priority": 40,
+      "when": [ { "bash_command_matches": "git commit" }, { "provider_saw_import": ["?m"] } ],
+      "then": { "block": "provider saw ?m" } },
     { "id": "block-provider-fact-at-commit", "phase": "pre", "priority": 40,
       "when": [ { "bash_command_matches": "git commit" }, { "marker_seen": ["?f"] } ],
       "then": { "block": "marker in ?f" } }
@@ -51,6 +60,9 @@ const TOOLCHAINS: &str = r#"[
 const PROVIDER: &str = r#"
 let content = event.new_content;
 if content.contains("H2H_MARKER") { emit_fact("marker_seen", [event.file_path]); }
+for name in event.imports {
+    if name == "app.other" { emit_fact("provider_saw_import", [name]); }
+}
 "#;
 
 fn git(root: &Path, args: &[&str]) {
@@ -374,4 +386,74 @@ fn a_deleted_test_file_is_visible_by_directory() {
     let (code, err) = commit(root);
     assert_eq!(code, 2, "{err}");
     assert!(err.contains("a test file was deleted"), "{err}");
+}
+
+#[test]
+fn an_import_is_read_from_the_syntax_tree_however_it_is_spelled() {
+    for source in [
+        "import app.secret\n",
+        "x = 1; import app.secret\n",
+        "if 1: import app.secret\n",
+        "from app import (\n    secret,\n)\n",
+        "from app \\\n    import secret\n",
+    ] {
+        let dir = project(SCOPE);
+        let root = dir.path();
+        shell(root, "python gen.py", "", || {
+            edit(root, "src/app/feature/thing.py", source)
+        });
+        run_suite(root);
+        let (code, err) = commit(root);
+        assert_eq!(code, 2, "{source:?}: {err}");
+        assert!(err.contains("imports app.secret"), "{source:?}: {err}");
+    }
+}
+
+#[test]
+fn an_import_already_in_the_file_or_only_in_a_comment_is_not_reported() {
+    let dir = project(SCOPE);
+    let root = dir.path();
+    shell(root, "python gen.py", "", || {
+        edit(
+            root,
+            "src/app/feature/thing.py",
+            "# import app.secret\nNOTE = 'import app.secret'\n",
+        )
+    });
+    run_suite(root);
+    let (code, err) = commit(root);
+    assert_ne!(code, 2, "{err}");
+}
+
+#[test]
+fn a_use_of_the_import_machinery_is_reported_at_commit() {
+    for source in [
+        "from importlib import import_module as im\nm = im('app.' + 'secret')\n",
+        "import pydoc\nm = pydoc.locate('app.secret')\n",
+        "m = __import__('app.secret')\n",
+        "import builtins\nm = getattr(builtins, '__im' + 'port__')('app.secret')\n",
+    ] {
+        let dir = project(SCOPE);
+        let root = dir.path();
+        shell(root, "python gen.py", "", || {
+            edit(root, "src/app/feature/thing.py", source)
+        });
+        run_suite(root);
+        let (code, err) = commit(root);
+        assert_eq!(code, 2, "{source:?}: {err}");
+        assert!(err.contains("loads code at run time"), "{source:?}: {err}");
+    }
+}
+
+#[test]
+fn a_provider_sees_the_imports_a_change_adds() {
+    let dir = project(SCOPE);
+    let root = dir.path();
+    shell(root, "python gen.py", "", || {
+        edit(root, "src/app/feature/thing.py", "if 1: import app.other\n")
+    });
+    run_suite(root);
+    let (code, err) = commit(root);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("provider saw app.other"), "{err}");
 }

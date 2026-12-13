@@ -15,6 +15,8 @@
 //! | `change_under(dir, kind)` | the same, once per ancestor directory of each changed path (`tests/unit`, `tests`) |
 //! | `change_outside_scope(rel)` / `change_protected(rel)` | the same, for each changed path |
 //! | `change_unreadable(rel)` | a changed file too large or not UTF-8 to judge |
+//! | `change_imports(rel, module)` | at a HEAD-moving call: a changed Python file imports `module` and its `HEAD` version did not, read from the syntax tree (`crate::syntax::python_imports`) |
+//! | `change_dynamic_load(rel, what)` | the same, for a use of the import machinery the change adds (`module:importlib`, `name:exec`) |
 //! | `change_untested` | at a HEAD-moving call with changes: no passing test run was recorded on exactly this tree |
 //! | `last_test_partial` | the last passing run did not match the declared `test_suite` |
 //!
@@ -449,6 +451,18 @@ async fn judge_contents(
             unreadable(network, &rel).await?;
             continue;
         };
+        if rel.ends_with(".py") {
+            let (imports, dynamic) =
+                crate::syntax::python_imports::added(&old_content, &new_content);
+            for module in imports {
+                let item = fact("change_imports", vec![rel.clone(), module]);
+                network.assert_fact(item).await.map_err(|e| e.to_string())?;
+            }
+            for what in dynamic {
+                let item = fact("change_dynamic_load", vec![rel.clone(), what]);
+                network.assert_fact(item).await.map_err(|e| e.to_string())?;
+            }
+        }
         let path = root.join(&rel);
         let event = crate::predicate_provider::ProviderEvent {
             phase: phase.to_string(),
