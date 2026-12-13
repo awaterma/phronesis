@@ -524,6 +524,342 @@ fn log_status_reports_not_opted_in_when_no_chain_exists() {
     assert!(stdout.contains("not opted in"));
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// Rotation false-accept (review blocking finding #1)
+// ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn rotation_with_lines_missing_from_disk_is_detected_not_silently_skipped() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+
+    for i in 0..3 {
+        assert_eq!(run_pre_check(root, &format!("src/f{i}.rs")), 0);
+    }
+    let lines = read_log_lines(root);
+    assert_eq!(lines.len(), 3);
+    let rotated = {
+        let mut p = log_path(root).into_os_string();
+        p.push(".1");
+        std::path::PathBuf::from(p)
+    };
+    // `.1` holds only the oldest entry; `log.jsonl` is emptied — entries 2
+    // and 3 are gone from disk entirely, not just rotated off. A naive
+    // `chain.len() - disk_lines.len()` shortfall calculation would blindly
+    // skip both as "not on disk" instead of reporting the deletion.
+    std::fs::write(&rotated, format!("{}\n", lines[0])).unwrap();
+    std::fs::write(log_path(root), "").unwrap();
+
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert_eq!(
+        report.not_on_disk, 0,
+        "the oldest line still on disk is entry 1 itself — nothing precedes it"
+    );
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.kind == git_log::MismatchKind::LineMissing && m.seq == Some(2)),
+        "{:?}",
+        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.kind == git_log::MismatchKind::LineMissing && m.seq == Some(3)),
+        "{:?}",
+        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn duplicate_identical_lines_then_one_removed_is_line_missing() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+
+    let line = r#"{"ts":1,"kind":"hook","dup":true}"#;
+    git_log::try_append(root, line, 1).unwrap();
+    git_log::try_append(root, line, 1).unwrap();
+    std::fs::create_dir_all(log_path(root).parent().unwrap()).unwrap();
+    std::fs::write(log_path(root), format!("{line}\n{line}\n")).unwrap();
+
+    let ok = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(
+        ok.mismatches.is_empty(),
+        "two duplicate chain entries matching two duplicate disk lines verify clean: {:?}",
+        ok.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+
+    // One of the two duplicate lines is removed from disk; the chain still
+    // has two entries with that content, so this must be caught.
+    std::fs::write(log_path(root), format!("{line}\n")).unwrap();
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.kind == git_log::MismatchKind::LineMissing),
+        "{:?}",
+        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Chain structure validation (review blocking finding #2)
+// ─────────────────────────────────────────────────────────────────────
+
+fn craft_chain_commit(root: &Path, tree: &str, parents: &[&str], message: &str, unix_secs: u64) -> String {
+    let date = format!("@{unix_secs} +0000");
+    let mut cmd = Command::new("git");
+    cmd.arg("commit-tree").arg(tree);
+    for p in parents {
+        cmd.arg("-p").arg(p);
+    }
+    cmd.current_dir(root)
+        .env("GIT_AUTHOR_NAME", "phronesis")
+        .env("GIT_AUTHOR_EMAIL", "phronesis@localhost")
+        .env("GIT_AUTHOR_DATE", &date)
+        .env("GIT_COMMITTER_NAME", "phronesis")
+        .env("GIT_COMMITTER_EMAIL", "phronesis@localhost")
+        .env("GIT_COMMITTER_DATE", &date)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(message.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn well_formed_message(seq: u64, entry: &str) -> String {
+    use sha2::{Digest, Sha256};
+    format!(
+        "phronesis-log {seq}\n\n{entry}\n\nPhronesis-Seq: {seq}\nPhronesis-Entry-Sha256: {:x}\nPhronesis-Head: none\n",
+        Sha256::digest(entry.as_bytes())
+    )
+}
+
+fn make_empty_tree(root: &Path) -> String {
+    let child = Command::new("git")
+        .args(["mktree"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn make_tree_with_a_blob(root: &Path) -> String {
+    std::fs::write(root.join("x.txt"), "x").unwrap();
+    let hash_out = git(root, &["hash-object", "-w", "x.txt"]);
+    assert!(hash_out.status.success());
+    let blob = String::from_utf8_lossy(&hash_out.stdout).trim().to_string();
+    let mut child = Command::new("git")
+        .args(["mktree"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(format!("100644 blob {blob}\tx.txt\n").as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[test]
+fn mismatch_chain_broken_when_a_commit_has_more_than_one_parent() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    assert_eq!(run_pre_check(root, "src/a.rs"), 0);
+    let reference = git_log::ref_name(root).unwrap();
+    let head = git_log::chain_head(root, &reference).unwrap().unwrap();
+
+    let tree = make_empty_tree(root);
+    let extra_parent = craft_chain_commit(root, &tree, &[], &well_formed_message(1, r#"{"ts":0}"#), 0);
+    let entry = r#"{"ts":2,"kind":"hook"}"#;
+    let merge = craft_chain_commit(
+        root,
+        &tree,
+        &[&head, &extra_parent],
+        &well_formed_message(2, entry),
+        2,
+    );
+    assert!(
+        git(root, &["update-ref", &reference, &merge, &head])
+            .status
+            .success()
+    );
+
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
+        "{:?}",
+        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn mismatch_chain_broken_when_a_commit_tree_is_not_empty() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    assert_eq!(run_pre_check(root, "src/a.rs"), 0);
+    let reference = git_log::ref_name(root).unwrap();
+    let head = git_log::chain_head(root, &reference).unwrap().unwrap();
+
+    let tree = make_tree_with_a_blob(root);
+    let entry = r#"{"ts":2,"kind":"hook"}"#;
+    let bad = craft_chain_commit(root, &tree, &[&head], &well_formed_message(2, entry), 2);
+    assert!(
+        git(root, &["update-ref", &reference, &bad, &head])
+            .status
+            .success()
+    );
+
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
+        "{:?}",
+        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn mismatch_chain_broken_when_root_commit_seq_is_not_one() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    let reference = git_log::ref_name(root).unwrap();
+    let tree = make_empty_tree(root);
+    let sha = craft_chain_commit(
+        root,
+        &tree,
+        &[],
+        &well_formed_message(2, r#"{"ts":1,"kind":"hook"}"#),
+        1,
+    );
+    assert!(git(root, &["update-ref", &reference, &sha]).status.success());
+
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
+        "{:?}",
+        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Sticky opt-in (review blocking finding #4) and status on a broken head
+// (review major finding)
+// ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ref_existence_alone_keeps_the_chain_sticky_after_scope_json_opts_out() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    assert_eq!(run_pre_check(root, "src/a.rs"), 0);
+
+    // Opt out in scope.json; the ref itself is untouched.
+    std::fs::write(
+        root.join(".phronesis").join("scope.json"),
+        r#"{"version":1,"git_log":false}"#,
+    )
+    .unwrap();
+
+    assert!(
+        git_log::enabled(root),
+        "the chain ref still exists, so the chain stays sticky-enabled"
+    );
+    assert_eq!(run_pre_check(root, "src/b.rs"), 0);
+    let reference = git_log::ref_name(root).unwrap();
+    assert_eq!(commit_count(root, &reference), 2, "the append still happened");
+}
+
+#[test]
+fn deleting_ref_and_opting_out_together_is_an_undetected_local_limit() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    assert_eq!(run_pre_check(root, "src/a.rs"), 0);
+
+    let reference = git_log::ref_name(root).unwrap();
+    assert!(
+        git(root, &["update-ref", "-d", &reference])
+            .status
+            .success()
+    );
+    std::fs::write(
+        root.join(".phronesis").join("scope.json"),
+        r#"{"version":1,"git_log":false}"#,
+    )
+    .unwrap();
+
+    // Stated limit: deleting the ref and opting out at the same time is
+    // locally undetectable — `enabled` goes false and plain `verify` has
+    // nothing to compare, even though a chain entry was silently dropped.
+    assert!(!git_log::enabled(root));
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(report.not_applicable);
+    assert!(report.mismatches.is_empty());
+}
+
+#[test]
+fn log_status_reports_chain_broken_and_exits_1_on_a_malformed_head() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    assert_eq!(run_pre_check(root, "src/a.rs"), 0);
+    let reference = git_log::ref_name(root).unwrap();
+    let head = git_log::chain_head(root, &reference).unwrap().unwrap();
+
+    let tree = make_empty_tree(root);
+    let bad_message = "phronesis-log 2\n\n{\"ts\":2}\n\nPhronesis-Seq: 2\nPhronesis-Entry-Sha256: deadbeef\nPhronesis-Head: none\n";
+    let sha = craft_chain_commit(root, &tree, &[&head], bad_message, 2);
+    assert!(
+        git(root, &["update-ref", &reference, &sha, &head])
+            .status
+            .success()
+    );
+
+    let (code, stdout, _) = phr(root, &["log", "status"]);
+    assert_eq!(code, 1, "stdout={stdout}");
+    assert!(
+        stdout.to_lowercase().contains("broken") || stdout.to_lowercase().contains("malformed"),
+        "stdout={stdout}"
+    );
+}
+
 #[test]
 fn log_status_reports_ref_head_and_seq_when_opted_in() {
     let dir = init_git_repo();

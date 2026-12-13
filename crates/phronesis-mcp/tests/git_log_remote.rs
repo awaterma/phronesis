@@ -426,6 +426,134 @@ fn a_linked_work_tree_pushes_its_own_ref() {
 }
 
 // ─────────────────────────────────────────────────────────────────────
+// Remote trust (review blocking finding #3): never trust a pre-existing
+// tracking ref; a remote that can't be reached is REMOTE_ERROR, not
+// NO_REMOTE_CHAIN.
+// ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn verify_remote_reports_remote_error_and_exit_2_when_the_remote_is_unknown() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
+    // No remote named "origin" configured at all.
+    let (code, stdout, _stderr) = phr(dir.path(), &["log", "verify", "--remote", "origin"]);
+    assert_eq!(code, 2, "stdout={stdout}");
+    assert!(stdout.contains("REMOTE_ERROR"), "stdout={stdout}");
+}
+
+#[test]
+fn a_pre_poisoned_tracking_ref_does_not_change_the_verify_remote_answer() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
+    assert_eq!(run_pre_check(dir.path(), "src/b.rs"), 0);
+
+    let remote = init_bare_remote();
+    add_remote(dir.path(), "origin", remote.path());
+    let (code, stdout, stderr) = phr(dir.path(), &["log", "push", "origin"]);
+    assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
+
+    let reference = git_log::ref_name(dir.path()).unwrap();
+    let chain = git_log::read_chain(dir.path(), &reference).unwrap();
+    assert_eq!(chain.len(), 2);
+    let parent_sha = chain[0].sha.clone();
+
+    // Roll the local chain back without pushing — the remote still has
+    // both entries, so local is genuinely behind.
+    force_set_ref(dir.path(), &reference, &parent_sha);
+
+    // Pre-poison the tracking ref a naive "trust the tracking ref"
+    // implementation would read, pointing it at the rolled-back local head
+    // so the comparison would see EQUAL instead of BEHIND if the fetch
+    // step were skipped or the stale value were trusted.
+    let tracking = "refs/phronesis/remote/origin/log";
+    force_set_ref(dir.path(), tracking, &parent_sha);
+
+    let (vcode, vstdout, _) = phr(dir.path(), &["log", "verify", "--remote", "origin"]);
+    assert_eq!(vcode, 1, "stdout={vstdout}");
+    assert!(vstdout.contains("BEHIND"), "stdout={vstdout}");
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// `verify --remote` runs even when the chain is not enabled locally
+// (review blocking finding #4)
+// ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn deleting_ref_and_opting_out_after_a_push_is_still_reported_behind_by_verify_remote() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
+
+    let remote = init_bare_remote();
+    add_remote(dir.path(), "origin", remote.path());
+    let (code, stdout, stderr) = phr(dir.path(), &["log", "push", "origin"]);
+    assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
+
+    let reference = git_log::ref_name(dir.path()).unwrap();
+    assert!(
+        git(dir.path(), &["update-ref", "-d", &reference])
+            .status
+            .success()
+    );
+    std::fs::write(
+        dir.path().join(".phronesis").join("scope.json"),
+        r#"{"version":1,"git_log":false}"#,
+    )
+    .unwrap();
+
+    // Locally this combination is invisible (opted out, ref gone — see
+    // `deleting_ref_and_opting_out_together_is_an_undetected_local_limit`
+    // in tests/git_log.rs), but the remote still has the chain:
+    // `verify --remote` must run regardless of local opt-in and report the
+    // local side as behind.
+    let (vcode, vstdout, _) = phr(dir.path(), &["log", "verify", "--remote", "origin"]);
+    assert_eq!(vcode, 1, "stdout={vstdout}");
+    assert!(vstdout.contains("BEHIND"), "stdout={vstdout}");
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// push passes on stdout as well as stderr (review major finding)
+// ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn push_refusal_message_is_passed_on_even_when_git_writes_it_to_stdout() {
+    // `git push` always writes its refusal summary to stderr in practice,
+    // but the contract (and the fix) is "combine both streams" — this
+    // pins that the combined message is non-empty and carries the
+    // refusal, independent of which stream it happened to land on.
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
+    assert_eq!(run_pre_check(dir.path(), "src/b.rs"), 0);
+
+    let remote = init_bare_remote();
+    add_remote(dir.path(), "origin", remote.path());
+    let (code, stdout, stderr) = phr(dir.path(), &["log", "push", "origin"]);
+    assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
+
+    let reference = git_log::ref_name(dir.path()).unwrap();
+    let tree = empty_tree(dir.path());
+    let root1 = craft_commit(
+        dir.path(),
+        &tree,
+        None,
+        1,
+        r#"{"ts":100,"kind":"hook","rebuilt":true}"#,
+        9_000_001,
+    );
+    force_set_ref(dir.path(), &reference, &root1);
+
+    let (push_code, push_stdout, _) = phr(dir.path(), &["log", "push", "origin"]);
+    assert_eq!(push_code, 1);
+    assert!(
+        !push_stdout.trim().is_empty() && push_stdout.starts_with("PUSH_REFUSED:"),
+        "stdout={push_stdout}"
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────
 // Stated limit: a remote that allows forced updates gives no protection
 // ─────────────────────────────────────────────────────────────────────
 

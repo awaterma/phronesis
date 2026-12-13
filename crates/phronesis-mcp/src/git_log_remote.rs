@@ -60,6 +60,11 @@ pub enum PushResult {
 pub enum GitLogRemoteError {
     Chain(GitLogError),
     Io(String),
+    /// The remote itself could not be consulted: unreachable, unknown, or
+    /// access denied. Distinct from [`RemoteVerifyOutcome::NoRemoteChain`],
+    /// which means the remote answered and simply has no chain for this
+    /// ref. Carries git's own message.
+    RemoteError(String),
 }
 
 impl std::fmt::Display for GitLogRemoteError {
@@ -67,6 +72,7 @@ impl std::fmt::Display for GitLogRemoteError {
         match self {
             GitLogRemoteError::Chain(e) => write!(f, "{e}"),
             GitLogRemoteError::Io(e) => write!(f, "io error: {e}"),
+            GitLogRemoteError::RemoteError(e) => write!(f, "remote error: {e}"),
         }
     }
 }
@@ -90,11 +96,25 @@ pub fn push(root: &Path, remote: &str) -> Result<PushResult, GitLogRemoteError> 
         .current_dir(root)
         .output()
         .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
-    let message = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    let message = combined_output_message(&out.stdout, &out.stderr);
     if out.status.success() {
         Ok(PushResult::Accepted(message))
     } else {
         Ok(PushResult::Refused(message))
+    }
+}
+
+/// Git prints useful status and refusal messages on either stream
+/// (typically stderr, but not always) — combine both rather than reading
+/// only one.
+fn combined_output_message(stdout: &[u8], stderr: &[u8]) -> String {
+    let so = String::from_utf8_lossy(stdout).trim().to_string();
+    let se = String::from_utf8_lossy(stderr).trim().to_string();
+    match (so.is_empty(), se.is_empty()) {
+        (true, true) => String::new(),
+        (true, false) => se,
+        (false, true) => so,
+        (false, false) => format!("{so}\n{se}"),
     }
 }
 
@@ -117,15 +137,49 @@ fn is_ancestor(root: &Path, maybe_ancestor: &str, descendant: &str) -> bool {
 }
 
 /// Compare the local chain against `remote`'s copy of the same ref.
-/// Fetches the remote ref into a local tracking ref first (this never
-/// touches the chain ref itself, so it cannot be mistaken for the chain
-/// moving).
+///
+/// Never trusts whatever the local tracking ref (`refs/phronesis/remote/…`)
+/// already held before this call — including one a local actor pre-poisoned
+/// to make a rollback look safe. `git ls-remote` is asked what the remote
+/// has *right now*; that reported sha is then fetched (filling the local
+/// object store) and the tracking ref is force-set to exactly that sha
+/// before it is ever read, so a stale or forged prior value cannot survive
+/// this call either way it could have been wrong.
+///
+/// A remote that cannot be reached or does not exist is reported as
+/// [`GitLogRemoteError::RemoteError`], distinct from
+/// [`RemoteVerifyOutcome::NoRemoteChain`] (the remote answered; it simply
+/// has no chain for this ref).
 pub fn verify_remote(root: &Path, remote: &str) -> Result<RemoteVerifyOutcome, GitLogRemoteError> {
     let reference = git_log::ref_name(root)?;
     let tracking = remote_tracking_ref(&reference, remote);
-    // `+` because this is our own read-only cache of the remote's state,
-    // not the protected chain ref — always reflect what is on the remote
-    // right now, never refuse a non-fast-forward update to it locally.
+
+    let ls = Command::new("git")
+        .args(["ls-remote", remote, &reference])
+        .current_dir(root)
+        .output()
+        .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
+    if !ls.status.success() {
+        return Err(GitLogRemoteError::RemoteError(combined_output_message(
+            &ls.stdout, &ls.stderr,
+        )));
+    }
+    let ls_stdout = String::from_utf8_lossy(&ls.stdout).into_owned();
+    let remote_sha = ls_stdout.split_whitespace().next().map(str::to_string);
+
+    let Some(remote_sha) = remote_sha else {
+        // The remote answered and has no chain for this ref. Scrub any
+        // stale local tracking ref so nothing downstream can ever read it.
+        let _ = Command::new("git")
+            .args(["update-ref", "-d", &tracking])
+            .current_dir(root)
+            .output();
+        return Ok(RemoteVerifyOutcome::NoRemoteChain);
+    };
+
+    // Fetch exactly the object ls-remote just reported — never a bare
+    // refspec trusted on its own — then force the tracking ref onto it so
+    // whatever the tracking ref held before this call cannot matter.
     let refspec = format!("+{reference}:{tracking}");
     let fetch = Command::new("git")
         .args(["fetch", remote, &refspec])
@@ -133,15 +187,24 @@ pub fn verify_remote(root: &Path, remote: &str) -> Result<RemoteVerifyOutcome, G
         .output()
         .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
     if !fetch.status.success() {
-        // Most commonly "couldn't find remote ref ..." — the remote has
-        // no chain for this work tree yet.
-        return Ok(RemoteVerifyOutcome::NoRemoteChain);
+        return Err(GitLogRemoteError::RemoteError(combined_output_message(
+            &fetch.stdout,
+            &fetch.stderr,
+        )));
+    }
+    let force = Command::new("git")
+        .args(["update-ref", &tracking, &remote_sha])
+        .current_dir(root)
+        .output()
+        .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
+    if !force.status.success() {
+        return Err(GitLogRemoteError::RemoteError(combined_output_message(
+            &force.stdout,
+            &force.stderr,
+        )));
     }
 
-    let remote_head = match git_log::chain_head(root, &tracking)? {
-        Some(sha) => sha,
-        None => return Ok(RemoteVerifyOutcome::NoRemoteChain),
-    };
+    let remote_head = remote_sha;
     let local_head = match git_log::chain_head(root, &reference)? {
         Some(sha) => sha,
         // No local chain at all, but the remote has one: trivially behind.
@@ -181,22 +244,31 @@ pub fn run_push(root: &Path, remote: &str) -> Result<i32, GitLogRemoteError> {
 
 /// `phr-mcp log verify --remote <remote>`: prints the outcome and a
 /// summary line. Returns the process exit code (0 equal/ahead, 1
-/// diverged/behind/no remote chain).
+/// diverged/behind/no remote chain, 2 the remote itself could not be
+/// reached).
+///
+/// Runs regardless of whether the chain is enabled *locally* right now: a
+/// project that opted out (or lost its ref) after pushing still has a
+/// remote chain to compare against, and the comparison must still surface
+/// that the local side fell behind.
 pub fn run_verify_remote(root: &Path, remote: &str) -> Result<i32, GitLogRemoteError> {
-    if !git_log::enabled(root) {
-        println!("git log chain not enabled here");
-        println!("OK");
-        return Ok(0);
-    }
-    let outcome = verify_remote(root, remote)?;
-    println!("{}", outcome.as_str());
-    match outcome {
-        RemoteVerifyOutcome::Equal | RemoteVerifyOutcome::Ahead => {
-            println!("OK");
-            Ok(0)
+    match verify_remote(root, remote) {
+        Ok(outcome) => {
+            println!("{}", outcome.as_str());
+            match outcome {
+                RemoteVerifyOutcome::Equal | RemoteVerifyOutcome::Ahead => {
+                    println!("OK");
+                    Ok(0)
+                }
+                RemoteVerifyOutcome::Diverged
+                | RemoteVerifyOutcome::Behind
+                | RemoteVerifyOutcome::NoRemoteChain => Ok(1),
+            }
         }
-        RemoteVerifyOutcome::Diverged
-        | RemoteVerifyOutcome::Behind
-        | RemoteVerifyOutcome::NoRemoteChain => Ok(1),
+        Err(GitLogRemoteError::RemoteError(message)) => {
+            println!("REMOTE_ERROR: {message}");
+            Ok(2)
+        }
+        Err(e) => Err(e),
     }
 }
