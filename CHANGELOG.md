@@ -6,35 +6,44 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-12
+
+All five workspace crates advance from 0.42.1 to 0.43.0 together. This release
+adds host-owned effect observations, opt-in late-rule matching against existing
+facts, fail-closed governance discovery, and MCP rule-persistence and guard
+fixes.
+
 ### Added
 
-- **`ReteNetwork::add_rule_matching_existing` (core crate).** Adds a rule and
-  matches it against the facts already in working memory, putting those
-  matches on the agenda as if the rule had come first. `add_rule` is
-  unchanged: a rule added that way still matches only facts asserted
+- **`ReteNetwork::add_rule_matching_existing` (core crate, [#187](https://github.com/awaterma/phronesis/pull/187)).**
+  Adds a rule and matches it against the facts already in working memory,
+  putting those matches on the agenda as if the rule had come first. `add_rule`
+  is unchanged: a rule added that way still matches only facts asserted
   afterwards, which embedding hosts rely on. Only the network states the call
   creates are filled, so a condition pattern shared with a rule added earlier
   through `add_rule` keeps that rule's view of the facts.
-- **Effect observations.** New MCP tool `observe_effect` runs an observer
-  configured in `.phronesis/observers.json` and records the host-owned fact
+- **Effect observations ([#185](https://github.com/awaterma/phronesis/pull/185)).**
+  New MCP tool `observe_effect` runs an observer configured in
+  `.phronesis/observers.json` and records the host-owned fact
   `observed_effect(operation, binding, state)`, where state is `committed`,
   `rejected`, `no_effect`, or `unavailable`. `phronesis-governance` gains the
   `effect` module (`EffectObservation`, `EffectObserver`, `OperationRef`).
   The server now exposes 42 tools.
-- **`.phronesis/observers.json` is a guarded trust anchor.** The `llm` pack
-  gains `block-agent-write-to-effect-observers` for file-tool writes, and the
-  shell-write warning covers the file. Run `phr-mcp init --rules-only` to add
-  the rule to an existing project.
+- **`.phronesis/observers.json` is a guarded trust anchor ([#185](https://github.com/awaterma/phronesis/pull/185)).**
+  The `llm` pack gains `block-agent-write-to-effect-observers` for file-tool
+  writes, and the shell-write warning covers the file. Run
+  `phr-mcp init --rules-only` to add the rule to an existing project.
 
 ### Changed
 
-- **`observed_effect` is host-owned.** MCP `assert_fact` refuses that exact
-  predicate and Rhai predicate providers may not emit it. No prefix is
-  reserved: predicates beginning `effect_` are unaffected.
+- **`observed_effect` is host-owned ([#185](https://github.com/awaterma/phronesis/pull/185)).**
+  MCP `assert_fact` refuses that exact predicate and Rhai predicate providers
+  may not emit it. No prefix is reserved: predicates beginning `effect_` are
+  unaffected.
 
 ### Fixed
 
-- **Hooks fail closed when governance cannot be probed ([#184](https://github.com/awaterma/phronesis/issues/184)).**
+- **Hooks fail closed when governance cannot be probed ([#184](https://github.com/awaterma/phronesis/issues/184), [#190](https://github.com/awaterma/phronesis/pull/190)).**
   Root discovery now runs in a single three-way pass (`Governed`, `Ungoverned`,
   `ProbeError`). When a permission or I/O error hides `.phronesis/`, its
   `packs/` directory, a linked worktree's `.git` pointer or main checkout, or a
@@ -45,17 +54,28 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   tree as ungoverned. Genuinely ungoverned directories still pass; setting
   `PHRONESIS_PROJECT_ROOT=<dir>` probes only that directory without walking
   ancestors (useful when an unrelated unreadable ancestor exists).
-- **A rule added over MCP no longer loses the next fact's match.** With
-  autopersist on, `add_rule` saved the rule and the next tool call re-read
+- **A rule added over MCP no longer loses the next fact's match ([#185](https://github.com/awaterma/phronesis/pull/185)).**
+  With autopersist on, `add_rule` saved the rule and the next tool call re-read
   the file, removed every disk-managed rule, and added it again. Any match
   not yet fired was dropped, so add rule, assert fact, `fire_rules` returned
   nothing, and adding one rule discarded the pending matches of all others.
   Rules whose definition is unchanged now stay in the network.
-- **`fire_rules` reports `guard_errors`.** A `__script__` guard that cannot
-  be evaluated still fires its rule (fail closed). The result now lists each
-  such rule as `{rule_id, error}`, so a caller that reads a firing as
-  permission can tell it was not judged. The list is empty when every guard
-  evaluated.
+- **`fire_rules` reports `guard_errors` ([#185](https://github.com/awaterma/phronesis/pull/185)).**
+  A `__script__` guard that cannot be evaluated still fires its rule (fail
+  closed). The result now lists each such rule as `{rule_id, error}`, so a
+  caller that reads a firing as permission can tell it was not judged. The list
+  is empty when every guard evaluated.
+
+### Maintenance
+
+- **Break import cycles and clear audit defect hits ([#188](https://github.com/awaterma/phronesis/pull/188)).**
+  Broke three internal import cycles (`variable_binding` ↔ `wme`,
+  `audit::engine` ↔ `audit::run`, `journey::journal` ↔ `outcomes::derive`),
+  switched `phr-mcp metrics --out` to `tokio::fs`, and added the missing
+  assertion to `strip_handles_unbalanced_input_gracefully`.
+- **Docs site dependencies ([#183](https://github.com/awaterma/phronesis/pull/183)).**
+  Bump `addressable` from 2.9.2 to 2.10.0 in `docs/Gemfile.lock` and refresh
+  the generated rule catalogue and rendered changelog to `v0.43.0`.
 
 ## [0.42.1]
 
