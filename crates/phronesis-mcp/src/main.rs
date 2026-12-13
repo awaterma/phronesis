@@ -48,6 +48,20 @@ enum SealCmd {
     Reset,
 }
 
+/// `phr-mcp log` subcommands (git-anchored append-only action log).
+///
+/// `status` and `verify` are wired by the core lane. `push` and
+/// `verify --remote <name>` are the remote lane's addition — add a `Push`
+/// variant here and extend `Verify` with a `remote: Option<String>` field
+/// when wiring that in.
+#[derive(Subcommand)]
+enum LogCmd {
+    /// Report the chain ref, head commit, sequence number, and opt-in state.
+    Status,
+    /// Compare `log.jsonl` (and its rotated predecessor) against the chain.
+    Verify,
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Start the MCP stdio server (default)
@@ -500,6 +514,12 @@ enum Command {
     Seal {
         #[command(subcommand)]
         cmd: SealCmd,
+    },
+    /// Inspect or verify the git-anchored append-only action log chain
+    /// (`"git_log": true` in `.phronesis/scope.json`).
+    Log {
+        #[command(subcommand)]
+        cmd: LogCmd,
     },
     /// Name the theme (kalpa) the current run of sessions belongs to.
     Kalpa {
@@ -1579,6 +1599,19 @@ async fn main() -> anyhow::Result<()> {
                 Ok(0) => Ok(()),
                 Ok(code) => std::process::exit(code),
                 Err(e) => anyhow::bail!(e),
+            }
+        }
+        Command::Log { cmd } => {
+            let root = phronesis_mcp::security::project_root();
+            let log_path = phronesis_mcp::action_log::default_path(&root);
+            let result = match cmd {
+                LogCmd::Status => phronesis_mcp::git_log::status(&root),
+                LogCmd::Verify => phronesis_mcp::git_log::run_verify(&root, &log_path),
+            };
+            match result {
+                Ok(0) => Ok(()),
+                Ok(code) => std::process::exit(code),
+                Err(e) => anyhow::bail!(e.to_string()),
             }
         }
         Command::Kalpa { cmd } => {

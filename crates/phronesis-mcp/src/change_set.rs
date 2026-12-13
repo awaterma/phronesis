@@ -57,6 +57,8 @@ struct ScopeFile {
     pin_governance: bool,
     #[serde(default)]
     seal_state: bool,
+    #[serde(default)]
+    git_log: bool,
 }
 
 /// A project's declared scope.
@@ -67,12 +69,19 @@ pub struct Scope {
     test_suite: Option<regex::Regex>,
     pin_governance: bool,
     seal_state: bool,
+    git_log: bool,
 }
 
 impl Scope {
     /// Whether runtime state is sealed (`crate::seal`).
     pub fn seal_state(&self) -> bool {
         self.seal_state
+    }
+
+    /// Whether every action-log append should also be chained into git
+    /// (`crate::git_log`, docs/specs git-anchored append-only action log).
+    pub fn git_log(&self) -> bool {
+        self.git_log
     }
 
     fn outside(&self, rel: &str) -> bool {
@@ -129,6 +138,7 @@ pub fn load_scope(root: &Path) -> Result<Option<Scope>, String> {
         test_suite,
         pin_governance: file.pin_governance,
         seal_state: file.seal_state,
+        git_log: file.git_log,
     }))
 }
 
@@ -568,6 +578,7 @@ mod tests {
             test_suite: None,
             pin_governance: false,
             seal_state: false,
+            git_log: false,
         }
     }
 

@@ -169,7 +169,8 @@ fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result
         let _ = std::fs::rename(path, &rotated);
     }
 
-    let mut line = serde_json::to_string(entry)?;
+    let json_line = serde_json::to_string(entry)?;
+    let mut line = json_line.clone();
     line.push('\n');
     let file = OpenOptions::new()
         .create(true)
@@ -193,6 +194,15 @@ fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result
             path: path.display().to_string(),
             source: e,
         });
+    // The chain commit happens here, still under the file lock, so file
+    // order and chain order agree across concurrent processes (git-anchored
+    // append-only action log spec). Only attempted once the line itself is
+    // safely written; a chain failure never loses the file line.
+    if write_result.is_ok()
+        && let Some(root) = project_of(path)
+    {
+        crate::git_log::append(&root, &json_line, entry.ts);
+    }
     // Best-effort unlock; the lock is also released when `file` is dropped.
     let _ = FileExt::unlock(&file);
     write_result?;
