@@ -244,9 +244,13 @@ fn rhai_event(event: &ProviderEvent) -> phronesis_rhai::FactProviderEvent {
     let (imports, dynamic_loads) = if event.file_path.ends_with(".py") {
         // A whole-file write carries no old text. Before it runs, the file
         // on disk is the old version.
-        let on_disk = (event.phase == "pre" && event.old_content.is_empty())
-            .then(|| std::fs::read_to_string(&event.file_path).ok())
-            .flatten();
+        // A commit-time change carries both versions already; its new text
+        // is the file on disk.
+        let on_disk = (event.phase == "pre"
+            && event.tool_name != "ChangeSet"
+            && event.old_content.is_empty())
+        .then(|| std::fs::read_to_string(&event.file_path).ok())
+        .flatten();
         let old = on_disk.as_deref().unwrap_or(&event.old_content);
         crate::syntax::python_imports::added(old, &event.new_content)
     } else {
@@ -609,5 +613,40 @@ mod reserved_tests {
             assert_eq!(facts.len(), 1, "{own}");
             assert_eq!(facts[0].predicate, own);
         }
+    }
+}
+
+#[cfg(all(test, feature = "rhai"))]
+mod import_view_tests {
+    use super::*;
+
+    fn event(tool: &str, path: &std::path::Path, new: &str) -> ProviderEvent {
+        ProviderEvent {
+            phase: "pre".to_string(),
+            tool_name: tool.to_string(),
+            file_path: path.to_string_lossy().into_owned(),
+            new_content: new.to_string(),
+            ..ProviderEvent::default()
+        }
+    }
+
+    #[test]
+    fn a_rewrite_is_compared_with_the_file_on_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.py");
+        std::fs::write(&path, "import importlib\n").unwrap();
+        let same = rhai_event(&event("Write", &path, "import importlib\n"));
+        assert!(same.imports.is_empty() && same.dynamic_loads.is_empty());
+        let more = rhai_event(&event("Write", &path, "import importlib\nimport runpy\n"));
+        assert_eq!(more.imports, ["runpy"]);
+    }
+
+    #[test]
+    fn a_commit_time_added_file_reports_all_its_imports() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.py");
+        std::fs::write(&path, "import epe.governance as g\n").unwrap();
+        let seen = rhai_event(&event("ChangeSet", &path, "import epe.governance as g\n"));
+        assert_eq!(seen.imports, ["epe.governance"]);
     }
 }
