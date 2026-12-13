@@ -14,7 +14,7 @@
 //! Limit: a name assembled at run time and looked up through an object this
 //! module does not flag (`globals()["__buil" + "tins__"]`) is not seen.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::parsed::ParsedFile;
 use tree_sitter::Node;
@@ -44,8 +44,27 @@ pub struct PythonImports {
     /// `from a import b`; relative forms keep their dots (`..x`, `.y`).
     pub imports: BTreeSet<String>,
     /// Machinery uses, as `module:importlib`, `name:exec`, `attr:sys.modules`
-    /// or `string:__import__`.
-    pub dynamic: BTreeSet<String>,
+    /// or `string:__import__`, each with how many times it occurs. A
+    /// `module:` use is an import of the module or an attribute read from
+    /// its name.
+    pub dynamic: BTreeMap<String, usize>,
+}
+
+impl PythonImports {
+    fn count(&mut self, what: String) {
+        *self.dynamic.entry(what).or_default() += 1;
+    }
+
+    fn count_module(&mut self, module: &str) {
+        let top = module
+            .trim_start_matches('.')
+            .split('.')
+            .next()
+            .unwrap_or("");
+        if !module.starts_with('.') && MACHINERY_MODULES.contains(&top) {
+            self.count(format!("module:{top}"));
+        }
+    }
 }
 
 fn text<'a>(node: Node, src: &'a [u8]) -> &'a str {
@@ -110,6 +129,7 @@ pub fn analyze(content: &str) -> PythonImports {
             let mut cursor = node.walk();
             for item in node.children_by_field_name("name", &mut cursor) {
                 if let Some(name) = item_name(item, src) {
+                    out.count_module(&name);
                     out.imports.insert(name);
                 }
             }
@@ -125,10 +145,20 @@ pub fn analyze(content: &str) -> PythonImports {
                     out.imports.insert(join(&module, &name));
                 }
             }
+            out.count_module(&module);
             out.imports.insert(module);
         }
         "identifier" => {
             let name = text(node, src);
+            let object_of_attribute = node.parent().is_some_and(|p| {
+                p.kind() == "attribute"
+                    && p.child_by_field_name("object")
+                        .is_some_and(|n| n.id() == node.id())
+            });
+            if object_of_attribute && MACHINERY_MODULES.contains(&name) {
+                out.count(format!("module:{name}"));
+                return;
+            }
             if !MACHINERY_NAMES.contains(&name) {
                 return;
             }
@@ -142,60 +172,42 @@ pub fn analyze(content: &str) -> PythonImports {
             let attribute = parent_kind == "attribute" && field_of_parent("attribute");
             let keyword = parent_kind == "keyword_argument" && field_of_parent("name");
             if !attribute && !keyword {
-                out.dynamic.insert(format!("name:{name}"));
+                out.count(format!("name:{name}"));
             }
         }
         "attribute" => {
             let dotted = squeeze(text(node, src));
             if SYS_ATTRIBUTES.contains(&dotted.as_str()) {
-                out.dynamic.insert(format!("attr:{dotted}"));
+                out.count(format!("attr:{dotted}"));
             }
         }
         "string" => {
             let literal = text(node, src);
             for marker in MACHINERY_STRINGS {
                 if literal.contains(marker) {
-                    out.dynamic.insert(format!("string:{marker}"));
+                    out.count(format!("string:{marker}"));
                 }
             }
         }
         _ => {}
     });
-    for module in &out.imports {
-        let top = module.split('.').next().unwrap_or("");
-        if MACHINERY_MODULES.contains(&top) {
-            out.dynamic.insert(format!("module:{top}"));
-        }
-    }
     out
 }
 
-/// What `new` has that `old` does not: `(imports, dynamic)`, sorted. Code
-/// already in the file is not reported again.
+/// What `new` has that `old` does not: `(imports, dynamic)`, sorted. An
+/// import the old text already had is not reported again. A machinery use is
+/// reported when it occurs more often than before, so a file that already
+/// imports `importlib` cannot use it once more unseen.
 pub fn added(old: &str, new: &str) -> (Vec<String>, Vec<String>) {
     let before = analyze(old);
     let after = analyze(new);
     (
         after.imports.difference(&before.imports).cloned().collect(),
-        after.dynamic.difference(&before.dynamic).cloned().collect(),
-    )
-}
-
-/// As [`added`], for a tool call that has not run yet: what the file
-/// already holds on disk is not reported either. A tool call carries only
-/// the text it replaces, so without this a whole-file write of a file that
-/// already uses the import machinery would be reported as adding it.
-pub fn added_to(on_disk: &str, old: &str, new: &str) -> (Vec<String>, Vec<String>) {
-    let existing = analyze(on_disk);
-    let (imports, dynamic) = added(old, new);
-    (
-        imports
-            .into_iter()
-            .filter(|module| !existing.imports.contains(module))
-            .collect(),
-        dynamic
-            .into_iter()
-            .filter(|what| !existing.dynamic.contains(what))
+        after
+            .dynamic
+            .iter()
+            .filter(|(what, count)| **count > before.dynamic.get(*what).copied().unwrap_or(0))
+            .map(|(what, _)| what.clone())
             .collect(),
     )
 }
@@ -205,13 +217,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_rewrite_reports_only_what_the_file_on_disk_lacks() {
-        let disk = "import importlib\nimport os\n";
-        let new = "import importlib\nimport os\nimport runpy\n";
-        let (imports, dynamic) = added_to(disk, "", new);
-        assert_eq!(imports, ["runpy"]);
-        assert_eq!(dynamic, ["module:runpy"]);
-        assert_eq!(added_to(disk, "", disk), (vec![], vec![]));
+    fn a_rewrite_reports_only_what_the_old_text_lacks() {
+        let old = "from importlib.resources import files\nimport os\n";
+        assert_eq!(added(old, old), (vec![], vec![]));
+        let more = format!("{old}import importlib\nimportlib.import_module('x')\n");
+        let (imports, dynamic) = added(old, &more);
+        assert_eq!(imports, ["importlib"]);
+        assert_eq!(dynamic, ["module:importlib"]);
+    }
+
+    #[test]
+    fn one_more_use_of_an_imported_machinery_module_is_reported() {
+        let old = "import importlib\n";
+        let new = "import importlib\nm = importlib.import_module(name)\n";
+        assert_eq!(added(old, new).1, ["module:importlib"]);
     }
 
     fn imports(source: &str) -> Vec<String> {
@@ -219,7 +238,7 @@ mod tests {
     }
 
     fn dynamic(source: &str) -> Vec<String> {
-        analyze(source).dynamic.into_iter().collect()
+        analyze(source).dynamic.into_keys().collect()
     }
 
     #[test]
