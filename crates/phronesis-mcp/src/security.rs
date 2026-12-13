@@ -131,41 +131,161 @@ pub fn project_root() -> PathBuf {
 ///
 /// Exposed separately from [`project_root`] so the worktree-aware discovery can
 /// be exercised without changing the process working directory.
-pub fn resolve_project_root(start: &Path) -> PathBuf {
-    let mut current = Some(start.to_path_buf());
-    while let Some(dir) = current.take() {
-        if is_governed(&dir) {
-            return dir;
-        }
-        if let Some(main_root) = main_checkout_root(&dir)
-            && is_governed(&main_root)
-        {
-            return main_root;
-        }
-        current = dir.parent().map(|p| Path::new(p).to_path_buf());
+/// Result of discovering whether a directory (or `PHRONESIS_PROJECT_ROOT`)
+/// belongs to a governed Phronesis project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GovernanceDiscovery {
+    /// A governed project root was found (nearest governed ancestor, its linked
+    /// worktree's main checkout, or an explicit governed `PHRONESIS_PROJECT_ROOT`).
+    Governed(PathBuf),
+    /// Discovery confirmed no governance configuration exists along the path.
+    Ungoverned(PathBuf),
+    /// Governance could not be ruled out because probing encountered an error
+    /// (for example, `PermissionDenied` on `.phronesis/`, its `packs/` dir, a
+    /// worktree `.git` pointer, an ancestor directory, or `current_dir()`).
+    ProbeError(String),
+}
+
+/// Discover whether the current process is inside a governed project in one
+/// walk (#184).
+///
+/// Honors `PHRONESIS_PROJECT_ROOT` by probing only that explicit directory
+/// (never walking ancestors). Otherwise walks up from `current_dir()`, checking
+/// each ancestor and — for linked git worktrees — its main checkout before
+/// moving outward. Any non-absence filesystem error stops the walk immediately
+/// and returns [`GovernanceDiscovery::ProbeError`] rather than silently falling
+/// back to an outer project or treating the tree as ungoverned.
+pub fn discover_project_root() -> GovernanceDiscovery {
+    if let Some(override_root) = std::env::var("PHRONESIS_PROJECT_ROOT")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+    {
+        return discover_single_dir_with(&override_root, &probe_governance_candidate);
     }
-    start.to_path_buf()
+    match std::env::current_dir() {
+        Ok(start) => discover_project_root_from(&start),
+        Err(error) => {
+            GovernanceDiscovery::ProbeError(format!("cannot read the working directory: {error}"))
+        }
+    }
+}
+
+/// [`discover_project_root`] from an explicit start directory.
+pub fn discover_project_root_from(start: &Path) -> GovernanceDiscovery {
+    discover_project_root_with(
+        start,
+        &probe_governance_candidate,
+        &probe_main_checkout_root,
+    )
+}
+
+pub fn resolve_project_root(start: &Path) -> PathBuf {
+    match discover_project_root_from(start) {
+        GovernanceDiscovery::Governed(root) | GovernanceDiscovery::Ungoverned(root) => root,
+        GovernanceDiscovery::ProbeError(_) => start.to_path_buf(),
+    }
 }
 
 /// True when `root` is a governed phronesis project: its `.phronesis/` holds a
 /// rules config — `rules.json` (which `phr-mcp init` always writes, even with
-/// `--packs none`) or a layered `loader.json`. A bare `.phronesis/` is not
-/// enough: hooks fired from an ungoverned directory used to leave
-/// journey-only `.phronesis/journey/` dirs behind, and those must neither stop
-/// the project-root walk nor be written to again.
+/// `--packs none`), a layered `loader.json`, or a non-empty `packs/` dir. A
+/// bare `.phronesis/` is not enough: hooks fired from an ungoverned directory
+/// used to leave journey-only `.phronesis/journey/` dirs behind, and those must
+/// neither stop the project-root walk nor be written to again.
 pub fn is_governed(root: &Path) -> bool {
-    crate::rules_file::default_path(root).is_file()
-        || crate::rule_layers::config_path(root).is_file()
-        || root
-            .join(crate::language_packs::registry::PACKS_DIR)
-            .read_dir()
-            .is_ok_and(|mut entries| entries.next().is_some())
+    matches!(
+        probe_single_dir(root, &probe_governance_candidate),
+        DirProbe::Governed
+    )
+}
+
+fn probe_governance_candidate(path: &Path, is_packs_dir: bool) -> std::io::Result<bool> {
+    if is_packs_dir {
+        std::fs::read_dir(path).map(|mut entries| entries.next().is_some())
+    } else {
+        std::fs::metadata(path).map(|meta| meta.is_file())
+    }
+}
+
+enum DirProbe {
+    Governed,
+    Absent,
+    Error(String),
+}
+
+enum WorktreeProbe {
+    Found(PathBuf),
+    Absent,
+    Error(String),
+}
+
+fn probe_single_dir(dir: &Path, exists: &dyn Fn(&Path, bool) -> std::io::Result<bool>) -> DirProbe {
+    use std::io::ErrorKind;
+    for (candidate, is_packs_dir) in [
+        (crate::rules_file::default_path(dir), false),
+        (crate::rule_layers::config_path(dir), false),
+        (dir.join(crate::language_packs::registry::PACKS_DIR), true),
+    ] {
+        match exists(&candidate, is_packs_dir) {
+            Ok(true) => return DirProbe::Governed,
+            Ok(false) => {}
+            Err(error)
+                if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
+            Err(error) => {
+                return DirProbe::Error(format!(
+                    "cannot tell whether {} is governed: {} ({error})",
+                    dir.display(),
+                    candidate.display()
+                ));
+            }
+        }
+    }
+    DirProbe::Absent
+}
+
+fn discover_single_dir_with(
+    dir: &Path,
+    exists: &dyn Fn(&Path, bool) -> std::io::Result<bool>,
+) -> GovernanceDiscovery {
+    match probe_single_dir(dir, exists) {
+        DirProbe::Governed => GovernanceDiscovery::Governed(dir.to_path_buf()),
+        DirProbe::Absent => GovernanceDiscovery::Ungoverned(dir.to_path_buf()),
+        DirProbe::Error(reason) => GovernanceDiscovery::ProbeError(reason),
+    }
+}
+
+/// The three-way walk behind [`discover_project_root`], with filesystem probes
+/// injected so every failure mode can be tested deterministically (including in
+/// root containers where `chmod 000` is bypassed).
+fn discover_project_root_with(
+    start: &Path,
+    exists: &dyn Fn(&Path, bool) -> std::io::Result<bool>,
+    worktree_main: &dyn Fn(&Path) -> WorktreeProbe,
+) -> GovernanceDiscovery {
+    for dir in start.ancestors() {
+        match probe_single_dir(dir, exists) {
+            DirProbe::Governed => return GovernanceDiscovery::Governed(dir.to_path_buf()),
+            DirProbe::Error(reason) => return GovernanceDiscovery::ProbeError(reason),
+            DirProbe::Absent => {}
+        }
+        match worktree_main(dir) {
+            WorktreeProbe::Error(reason) => return GovernanceDiscovery::ProbeError(reason),
+            WorktreeProbe::Found(main_root) => match probe_single_dir(&main_root, exists) {
+                DirProbe::Governed => return GovernanceDiscovery::Governed(main_root),
+                DirProbe::Error(reason) => return GovernanceDiscovery::ProbeError(reason),
+                DirProbe::Absent => {}
+            },
+            WorktreeProbe::Absent => {}
+        }
+    }
+    GovernanceDiscovery::Ungoverned(start.to_path_buf())
 }
 
 /// If `root` is a git worktree (its `.git` is a file pointer), return the main
-/// checkout's root derived from the `gitdir:` line. Returns `None` when `.git`
-/// is a directory (a normal repo) or the pointer is absent/malformed — the
-/// caller then treats `root` as a non-governing ancestor and keeps walking up.
+/// checkout's root derived from the `gitdir:` line. Returns `Absent` when
+/// `.git` is a directory (a normal repo), absent, or malformed. Returns `Error`
+/// when `.git` exists (or its parent cannot be traversed) and cannot be read.
 ///
 /// The pointer format is `gitdir: <main>/.git/worktrees/<name>`, so the main
 /// checkout root is three components up from the value (name, worktrees, .git).
@@ -177,18 +297,53 @@ pub fn is_governed(root: &Path) -> bool {
 /// leak `..` components (or a symlinked prefix such as macOS `/tmp` vs
 /// `/private/tmp`) into callers that `strip_prefix` file paths against the
 /// root; it falls back to the joined path when canonicalization fails.
-fn main_checkout_root(root: &Path) -> Option<PathBuf> {
+fn probe_main_checkout_root(root: &Path) -> WorktreeProbe {
+    use std::io::ErrorKind;
+
     let git = root.join(".git");
-    if !git.is_file() {
-        return None;
+    match std::fs::metadata(&git) {
+        Ok(meta) if !meta.is_file() => return WorktreeProbe::Absent,
+        Ok(_) => {}
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            return WorktreeProbe::Absent;
+        }
+        Err(error) => {
+            return WorktreeProbe::Error(format!(
+                "cannot tell whether {} is a git worktree: {} ({error})",
+                root.display(),
+                git.display()
+            ));
+        }
     }
-    let contents = std::fs::read_to_string(&git).ok()?;
-    let value = contents
+
+    let contents = match std::fs::read_to_string(&git) {
+        Ok(c) => c,
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            return WorktreeProbe::Absent;
+        }
+        Err(error) => {
+            return WorktreeProbe::Error(format!(
+                "cannot read git worktree pointer {}: {error}",
+                git.display()
+            ));
+        }
+    };
+
+    let Some(value) = contents
         .lines()
-        .find_map(|line| line.strip_prefix("gitdir:").map(str::trim))?;
+        .find_map(|line| line.strip_prefix("gitdir:").map(str::trim))
+    else {
+        return WorktreeProbe::Absent;
+    };
     let gitdir = root.join(value);
-    let main_root = gitdir.parent()?.parent()?.parent()?;
-    Some(
+    let Some(main_root) = gitdir
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+    else {
+        return WorktreeProbe::Absent;
+    };
+    WorktreeProbe::Found(
         main_root
             .canonicalize()
             .unwrap_or_else(|_| main_root.to_path_buf()),
@@ -395,6 +550,215 @@ pub fn validate_args(args: &[String], field: &'static str) -> Result<(), Securit
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    fn denied(path: &Path) -> std::io::Error {
+        std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("denied: {}", path.display()),
+        )
+    }
+
+    fn no_worktree(_: &Path) -> WorktreeProbe {
+        WorktreeProbe::Absent
+    }
+
+    #[test]
+    fn discover_reports_a_permission_error_that_hides_governance() {
+        // #184: a `.phronesis/` the hook cannot read looked exactly like an
+        // ungoverned directory, so pre-check allowed everything.
+        let start = Path::new("/srv/project");
+        let result = discover_project_root_with(
+            start,
+            &|path, _| {
+                if path.starts_with("/srv/project") {
+                    Err(denied(path))
+                } else {
+                    Ok(false)
+                }
+            },
+            &no_worktree,
+        );
+        assert!(
+            matches!(result, GovernanceDiscovery::ProbeError(ref e) if e.contains("/srv/project")),
+            "{result:?}"
+        );
+    }
+
+    #[test]
+    fn discover_returns_ungoverned_when_nothing_is_there() {
+        let start = Path::new("/srv/project/src");
+        let result = discover_project_root_with(start, &|_, _| Ok(false), &no_worktree);
+        assert_eq!(result, GovernanceDiscovery::Ungoverned(start.to_path_buf()));
+    }
+
+    #[test]
+    fn discover_stops_at_a_governed_root_before_an_unreadable_ancestor() {
+        // A readable governed project under an unreadable ancestor is fine:
+        // discovery finds it before the ancestor is ever probed.
+        let start = Path::new("/srv/project");
+        let result = discover_project_root_with(
+            start,
+            &|path, _| {
+                if path == Path::new("/srv/project/.phronesis/rules.json") {
+                    Ok(true)
+                } else if path.starts_with("/srv/project") {
+                    Ok(false)
+                } else {
+                    Err(denied(path))
+                }
+            },
+            &no_worktree,
+        );
+        assert_eq!(result, GovernanceDiscovery::Governed(start.to_path_buf()));
+    }
+
+    #[test]
+    fn discover_stops_at_unreadable_nearer_project_instead_of_parent() {
+        let start = Path::new("/srv/parent/child");
+        let result = discover_project_root_with(
+            start,
+            &|path, _| {
+                if path.starts_with("/srv/parent/child") {
+                    Err(denied(path))
+                } else if path == Path::new("/srv/parent/.phronesis/rules.json") {
+                    Ok(true)
+                } else {
+                    Ok(false)
+                }
+            },
+            &no_worktree,
+        );
+        assert!(
+            matches!(result, GovernanceDiscovery::ProbeError(ref e) if e.contains("/srv/parent/child")),
+            "nearer unreadable project must not fall through to governed parent: {result:?}"
+        );
+    }
+
+    #[test]
+    fn discover_reports_unreadable_worktree_main_checkout() {
+        let wt = Path::new("/srv/wt");
+        let main = PathBuf::from("/srv/main");
+        let result = discover_project_root_with(
+            wt,
+            &|path, _| {
+                if path.starts_with("/srv/main") {
+                    Err(denied(path))
+                } else {
+                    Ok(false)
+                }
+            },
+            &|dir| {
+                if dir == wt {
+                    WorktreeProbe::Found(main.clone())
+                } else {
+                    WorktreeProbe::Absent
+                }
+            },
+        );
+        assert!(
+            matches!(result, GovernanceDiscovery::ProbeError(ref e) if e.contains("/srv/main")),
+            "unreadable main checkout of a sibling worktree must fail closed: {result:?}"
+        );
+    }
+
+    #[test]
+    fn discover_reports_unreadable_worktree_git_pointer() {
+        let wt = Path::new("/srv/wt");
+        let result = discover_project_root_with(wt, &|_, _| Ok(false), &|dir| {
+            if dir == wt {
+                WorktreeProbe::Error(
+                    "cannot read git worktree pointer /srv/wt/.git: denied".to_string(),
+                )
+            } else {
+                WorktreeProbe::Absent
+            }
+        });
+        assert!(
+            matches!(result, GovernanceDiscovery::ProbeError(ref e) if e.contains("/srv/wt/.git")),
+            "unreadable .git pointer must fail closed: {result:?}"
+        );
+    }
+
+    #[test]
+    fn discover_ignores_missing_and_not_a_directory() {
+        let start = Path::new("/a/b");
+        let result = discover_project_root_with(
+            start,
+            &|path, _| {
+                Err(std::io::Error::new(
+                    if path.ends_with("rules.json") {
+                        std::io::ErrorKind::NotFound
+                    } else {
+                        std::io::ErrorKind::NotADirectory
+                    },
+                    "absent",
+                ))
+            },
+            &no_worktree,
+        );
+        assert_eq!(result, GovernanceDiscovery::Ungoverned(start.to_path_buf()));
+    }
+
+    #[test]
+    fn discover_of_a_real_tree_finds_ungoverned() {
+        let root = tempdir().unwrap();
+        let nested = root.path().join("a/b");
+        std::fs::create_dir_all(&nested).unwrap();
+        assert_eq!(
+            discover_project_root_from(&nested),
+            GovernanceDiscovery::Ungoverned(nested)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn discover_reports_unreadable_packs_dir() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = tempdir().unwrap();
+        let packs = root.path().join(crate::language_packs::registry::PACKS_DIR);
+        std::fs::create_dir_all(&packs).unwrap();
+        std::fs::set_permissions(&packs, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        // When running as root (e.g. some CI containers), chmod 000 does not
+        // deny read_dir; only assert the real-fs permission error when the OS
+        // actually enforces it.
+        let enforced = std::fs::read_dir(&packs)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+        let result = discover_project_root_from(root.path());
+
+        // Restore permissions before tempdir drops.
+        let _ = std::fs::set_permissions(&packs, std::fs::Permissions::from_mode(0o755));
+
+        if enforced {
+            assert!(
+                matches!(result, GovernanceDiscovery::ProbeError(ref e) if e.contains("packs")),
+                "expected unreadable packs dir error, got {result:?}"
+            );
+        } else {
+            eprintln!("skipping real-fs packs permission assertion (running as root)");
+        }
+    }
+
+    #[test]
+    fn discover_single_dir_reports_governed_absent_or_error() {
+        let root = Path::new("/srv/restricted/project");
+        assert_eq!(
+            discover_single_dir_with(root, &|_, _| Ok(false)),
+            GovernanceDiscovery::Ungoverned(root.to_path_buf())
+        );
+        assert_eq!(
+            discover_single_dir_with(root, &|path, _| Ok(
+                path == Path::new("/srv/restricted/project/.phronesis/rules.json")
+            )),
+            GovernanceDiscovery::Governed(root.to_path_buf())
+        );
+        let err = discover_single_dir_with(root, &|path, _| Err(denied(path)));
+        assert!(
+            matches!(err, GovernanceDiscovery::ProbeError(ref e) if e.contains("/srv/restricted/project")),
+            "{err:?}"
+        );
+    }
 
     #[test]
     fn resolve_rejects_empty_path() {

@@ -23,6 +23,8 @@ struct PathViolation;
 ///
 /// Warns (exit 1) when:
 /// - stdin payload exceeds the size cap
+/// - governance discovery cannot rule out a governed root (stderr only; no
+///   `log.jsonl` entry when `.phronesis/` cannot be reached)
 /// - `.phronesis/rules.json` is malformed
 /// - `file_path` resolves outside the project root
 /// - rule loading or firing fails
@@ -35,12 +37,16 @@ pub async fn run_post_check() -> anyhow::Result<()> {
         }
     };
 
-    let root = security::project_root();
-    // Ungoverned: nothing to check, and no lifecycle or graph write may
-    // create a stray `<cwd>/.phronesis/` (see `security::is_governed`).
-    if !security::is_governed(&root) {
-        super::exit_ok();
-    }
+    // Discover governance in one pass (#184): ungoverned allows without writing
+    // a stray `<cwd>/.phronesis/`; a probe error warns on stderr (exit 1).
+    let root = match security::discover_project_root() {
+        security::GovernanceDiscovery::Governed(root) => root,
+        security::GovernanceDiscovery::Ungoverned(_) => super::exit_ok(),
+        security::GovernanceDiscovery::ProbeError(reason) => {
+            eprintln!("phronesis: WARNING — {reason}");
+            process::exit(1);
+        }
+    };
     let raw_tool = payload.tool_name.clone().unwrap_or_default();
     let popped_inflight = super::lifecycle_wiring::post_pop_and_detect(&root, &payload, &raw_tool);
     if raw_tool == "invoke_agent" {

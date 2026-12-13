@@ -8,16 +8,31 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn run(cwd: &Path, args: &[&str], stdin: &str) -> std::process::Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
-        .args(args)
+    run_with_override(cwd, args, stdin, None)
+}
+
+fn run_with_override(
+    cwd: &Path,
+    args: &[&str],
+    stdin: &str,
+    project_root_override: Option<&Path>,
+) -> std::process::Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_phr-mcp"));
+    cmd.args(args)
         .current_dir(cwd)
-        .env_remove("PHRONESIS_PROJECT_ROOT")
         .env_remove("PHRONESIS_CAPTURE_DIR")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn phr-mcp");
+        .stderr(Stdio::piped());
+    match project_root_override {
+        Some(root) => {
+            cmd.env("PHRONESIS_PROJECT_ROOT", root);
+        }
+        None => {
+            cmd.env_remove("PHRONESIS_PROJECT_ROOT");
+        }
+    }
+    let mut child = cmd.spawn().expect("spawn phr-mcp");
     let mut pipe = child.stdin.take().expect("stdin");
     // A hook that exits before reading stdin closes the pipe; that is fine.
     let _ = pipe.write_all(stdin.as_bytes());
@@ -187,4 +202,218 @@ fn submit_suggestion_refuses_in_an_ungoverned_directory() {
         .expect_err("ungoverned submit_suggestion must refuse");
     assert!(err.to_string().contains("phr-mcp init"), "{err}");
     assert!(phronesis_dirs(tmp.path()).is_empty());
+}
+
+#[cfg(unix)]
+mod unreadable_governance_probe {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::PathBuf;
+
+    struct RestorePermissions {
+        path: PathBuf,
+        mode: u32,
+    }
+
+    impl Drop for RestorePermissions {
+        fn drop(&mut self) {
+            let _ =
+                std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(self.mode));
+        }
+    }
+
+    /// Lock `dir` with `0o000` and confirm the OS enforces permission denied on
+    /// `probe_target`. Returns `None` when running as root (mode bits bypassed).
+    fn lock_dir(dir: &Path, probe_target: &Path) -> Option<RestorePermissions> {
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o000)).expect("chmod 000");
+        let guard = RestorePermissions {
+            path: dir.to_path_buf(),
+            mode: 0o755,
+        };
+        let denied = std::fs::metadata(probe_target)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+        if !denied {
+            eprintln!(
+                "skipping real-fs permission assertion: OS did not enforce chmod 000 on {}",
+                dir.display()
+            );
+            return None;
+        }
+        Some(guard)
+    }
+
+    #[test]
+    fn unreadable_phronesis_dir_fails_closed_across_hooks() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let phr = tmp.path().join(".phronesis");
+        std::fs::create_dir_all(&phr).expect("mkdir .phronesis");
+        let rules = phr.join("rules.json");
+        std::fs::write(&rules, r#"{"rules":[]}"#).expect("write rules");
+
+        let Some(_guard) = lock_dir(&phr, &rules) else {
+            return;
+        };
+
+        let pre = run(tmp.path(), &["pre-check"], EDIT);
+        let pre_err = String::from_utf8_lossy(&pre.stderr);
+        assert_eq!(
+            pre.status.code(),
+            Some(2),
+            "pre-check must block: {pre_err}"
+        );
+        assert!(
+            pre_err.contains("phronesis: BLOCKED"),
+            "pre-check stderr must report BLOCKED: {pre_err}"
+        );
+
+        let post = run(tmp.path(), &["post-check"], EDIT);
+        let post_err = String::from_utf8_lossy(&post.stderr);
+        assert_eq!(
+            post.status.code(),
+            Some(1),
+            "post-check must warn: {post_err}"
+        );
+        assert!(
+            post_err.contains("phronesis: WARNING"),
+            "post-check stderr must report WARNING: {post_err}"
+        );
+
+        let codex_pre = run(
+            tmp.path(),
+            &["codex-hook", "PreToolUse"],
+            &codex("PreToolUse"),
+        );
+        assert_eq!(codex_pre.status.code(), Some(0));
+        let pre_json: serde_json::Value =
+            serde_json::from_slice(&codex_pre.stdout).expect("codex PreToolUse JSON");
+        assert_eq!(
+            pre_json["hookSpecificOutput"]["permissionDecision"], "deny",
+            "codex PreToolUse must deny: {pre_json}"
+        );
+
+        let codex_post = run(
+            tmp.path(),
+            &["codex-hook", "PostToolUse"],
+            &codex("PostToolUse"),
+        );
+        assert_eq!(codex_post.status.code(), Some(0));
+        let post_json: serde_json::Value =
+            serde_json::from_slice(&codex_post.stdout).expect("codex PostToolUse JSON");
+        assert!(
+            post_json["hookSpecificOutput"]["additionalContext"]
+                .as_str()
+                .is_some_and(|s| s.contains("phronesis:")),
+            "codex PostToolUse must surface warning: {post_json}"
+        );
+
+        let codex_start = run(
+            tmp.path(),
+            &["codex-hook", "SessionStart"],
+            &codex("SessionStart"),
+        );
+        assert_eq!(codex_start.status.code(), Some(0));
+        let start_json: serde_json::Value =
+            serde_json::from_slice(&codex_start.stdout).expect("codex SessionStart JSON");
+        assert_eq!(start_json, serde_json::json!({}));
+    }
+
+    #[test]
+    fn unreadable_nearer_project_is_not_masked_by_governed_parent() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let parent_phr = tmp.path().join(".phronesis");
+        std::fs::create_dir_all(&parent_phr).expect("mkdir parent .phronesis");
+        std::fs::write(parent_phr.join("rules.json"), r#"{"rules":[]}"#).expect("parent rules");
+
+        let child = tmp.path().join("nested");
+        let child_phr = child.join(".phronesis");
+        std::fs::create_dir_all(&child_phr).expect("mkdir child .phronesis");
+        let child_rules = child_phr.join("rules.json");
+        std::fs::write(&child_rules, r#"{"rules":[]}"#).expect("child rules");
+
+        let Some(_guard) = lock_dir(&child_phr, &child_rules) else {
+            return;
+        };
+
+        let pre = run(&child, &["pre-check"], EDIT);
+        let err = String::from_utf8_lossy(&pre.stderr);
+        assert_eq!(
+            pre.status.code(),
+            Some(2),
+            "unreadable nearer project must fail closed instead of inheriting parent: {err}"
+        );
+        assert!(
+            err.contains("nested"),
+            "stderr should name nearer dir: {err}"
+        );
+    }
+
+    #[test]
+    fn sibling_worktree_with_unreadable_main_checkout_fails_closed() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let main_repo = tmp.path().join("main");
+        let main_phr = main_repo.join(".phronesis");
+        std::fs::create_dir_all(&main_phr).expect("mkdir main .phronesis");
+        let main_rules = main_phr.join("rules.json");
+        std::fs::write(&main_rules, r#"{"rules":[]}"#).expect("main rules");
+        std::fs::create_dir_all(main_repo.join(".git/worktrees/wt")).expect("mkdir gitdir");
+
+        let wt = tmp.path().join("wt");
+        std::fs::create_dir_all(&wt).expect("mkdir wt");
+        std::fs::write(wt.join(".git"), "gitdir: ../main/.git/worktrees/wt\n")
+            .expect("write .git pointer");
+
+        let Some(_guard) = lock_dir(&main_phr, &main_rules) else {
+            return;
+        };
+
+        let pre = run(&wt, &["pre-check"], EDIT);
+        let err = String::from_utf8_lossy(&pre.stderr);
+        assert_eq!(
+            pre.status.code(),
+            Some(2),
+            "sibling worktree with unreadable main checkout must fail closed: {err}"
+        );
+        assert!(
+            err.contains("main"),
+            "stderr should name main checkout: {err}"
+        );
+    }
+
+    #[test]
+    fn project_root_override_probes_only_overridden_directory() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let parent_phr = tmp.path().join(".phronesis");
+        std::fs::create_dir_all(&parent_phr).expect("mkdir parent .phronesis");
+        let parent_rules = parent_phr.join("rules.json");
+        std::fs::write(&parent_rules, r#"{"rules":[]}"#).expect("parent rules");
+
+        let ungoverned = tmp.path().join("ungoverned");
+        std::fs::create_dir_all(&ungoverned).expect("mkdir ungoverned");
+
+        let Some(_guard) = lock_dir(&parent_phr, &parent_rules) else {
+            return;
+        };
+
+        // Without override, unreadable ancestor blocks.
+        let blocked = run(&ungoverned, &["pre-check"], EDIT);
+        assert_eq!(blocked.status.code(), Some(2));
+
+        // Explicit PHRONESIS_PROJECT_ROOT to the ungoverned dir does not walk ancestors.
+        let escaped = run_with_override(&ungoverned, &["pre-check"], EDIT, Some(&ungoverned));
+        assert_eq!(
+            escaped.status.code(),
+            Some(0),
+            "explicit ungoverned PHRONESIS_PROJECT_ROOT must pass: {}",
+            String::from_utf8_lossy(&escaped.stderr)
+        );
+
+        // Explicit PHRONESIS_PROJECT_ROOT to the dir whose own `.phronesis/` is unreadable blocks.
+        let direct = run_with_override(&ungoverned, &["pre-check"], EDIT, Some(tmp.path()));
+        assert_eq!(
+            direct.status.code(),
+            Some(2),
+            "explicit PHRONESIS_PROJECT_ROOT with unreadable .phronesis must block: {}",
+            String::from_utf8_lossy(&direct.stderr)
+        );
+    }
 }

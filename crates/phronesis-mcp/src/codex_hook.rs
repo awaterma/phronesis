@@ -113,19 +113,25 @@ struct CodexDecision {
 // ---------------------------------------------------------------------------
 
 pub async fn run(event: &str) -> ! {
-    let root = security::project_root();
+    let discovery = security::discover_project_root();
     let parsed = parse_payload(event);
     let fallback;
     let (event, result) = match parsed.as_ref() {
         Ok(payload) => {
             let event = payload.hook_event_name.as_deref().unwrap_or(event);
-            // An ungoverned root has no rules and records nothing: every
-            // lifecycle write would create a stray `<cwd>/.phronesis/journey/`
-            // that later stops the project-root walk.
-            if security::is_governed(&root) {
-                (event, dispatch(payload, event, &root).await)
-            } else {
-                (event, empty_decision())
+            // Discover governance in one pass (#184): an ungoverned root
+            // records nothing (lifecycle writes would leave a stray
+            // `<cwd>/.phronesis/journey/`), while a probe error denies
+            // PreToolUse and warns on PostToolUse without writing to a
+            // `.phronesis/` that cannot be reached.
+            match &discovery {
+                security::GovernanceDiscovery::Governed(root) => {
+                    (event, dispatch(payload, event, root).await)
+                }
+                security::GovernanceDiscovery::ProbeError(reason) => {
+                    (event, unprobed_decision(event, reason))
+                }
+                security::GovernanceDiscovery::Ungoverned(_) => (event, empty_decision()),
             }
         }
         Err(error) => {
@@ -133,7 +139,9 @@ pub async fn run(event: &str) -> ! {
             // A denied PreToolUse is a block like any other and must be
             // explained in the log — but only under a governed root, which
             // already has a `.phronesis/` to write into.
-            if !fallback.block_messages.is_empty() && security::is_governed(&root) {
+            if !fallback.block_messages.is_empty()
+                && matches!(discovery, security::GovernanceDiscovery::Governed(_))
+            {
                 let payload = CodexPayload::default();
                 log_unverdicted_block(&ToolCall::from_payload(&payload, ""), &fallback);
             }
@@ -331,6 +339,23 @@ async fn dispatch(payload: &CodexPayload, event: &str, root: &Path) -> CodexDeci
             }
             empty_decision()
         }
+        _ => empty_decision(),
+    }
+}
+
+/// A tool-phase decision when governance could not be probed (#184); other
+/// events stay empty, like an ungoverned root.
+fn unprobed_decision(event: &str, reason: &str) -> CodexDecision {
+    let message = format!("phronesis: {reason}");
+    match event {
+        "PreToolUse" | "pre-tool-use" => CodexDecision {
+            block_messages: vec![message],
+            ..empty_decision()
+        },
+        "PostToolUse" | "post-tool-use" => CodexDecision {
+            warn_messages: vec![message],
+            ..empty_decision()
+        },
         _ => empty_decision(),
     }
 }
@@ -1659,6 +1684,16 @@ mod tests {
         CodexPayload, LoadedRules, PatchFile, ToolCall, Verdict, assert_new_content,
         check_bash_patterns, check_post_bash_command, evaluate_patch_file,
     };
+
+    #[test]
+    fn unprobed_governance_denies_tools_and_leaves_other_events_alone() {
+        let pre = super::unprobed_decision("PreToolUse", "cannot tell");
+        assert_eq!(pre.block_messages.len(), 1);
+        let post = super::unprobed_decision("PostToolUse", "cannot tell");
+        assert!(post.block_messages.is_empty() && post.warn_messages.len() == 1);
+        let other = super::unprobed_decision("SessionStart", "cannot tell");
+        assert!(other.block_messages.is_empty() && other.warn_messages.is_empty());
+    }
 
     #[tokio::test]
     async fn new_content_assertion_surfaces_engine_errors() {

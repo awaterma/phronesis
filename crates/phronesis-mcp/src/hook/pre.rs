@@ -18,6 +18,10 @@ use super::{HookError, HookPayload};
 ///
 /// Fails closed (exit 2) when:
 /// - stdin payload exceeds the size cap
+/// - governance discovery cannot rule out a governed root (e.g., permission
+///   denied on `.phronesis/`, its `packs/` dir, a worktree `.git` pointer or
+///   main checkout, or a non-traversable ancestor) — reported on stderr only
+///   since `.phronesis/` itself cannot be reached for `log.jsonl`
 /// - `.phronesis/rules.json` exists but is malformed
 /// - rule loading, fact assertion, or rule firing fails
 pub async fn run_pre_check() -> anyhow::Result<()> {
@@ -35,13 +39,18 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         }
     };
 
-    let root = security::project_root();
-    // An ungoverned root has no rules to enforce, and every write below
-    // (lifecycle state, journal) would create a stray `<cwd>/.phronesis/`
-    // that later stops the project-root walk. Allow without touching disk.
-    if !security::is_governed(&root) {
-        super::exit_ok();
-    }
+    // Discover governance in one pass (#184): an ungoverned root allows without
+    // touching disk (lifecycle/journal writes would create a stray
+    // `<cwd>/.phronesis/`), while a probe error fails closed on stderr (nothing
+    // can be logged when `.phronesis/` itself is unreachable).
+    let root = match security::discover_project_root() {
+        security::GovernanceDiscovery::Governed(root) => root,
+        security::GovernanceDiscovery::Ungoverned(_) => super::exit_ok(),
+        security::GovernanceDiscovery::ProbeError(reason) => {
+            eprintln!("phronesis: BLOCKED — {reason}");
+            process::exit(2);
+        }
+    };
     let inflight_key = super::lifecycle_wiring::pre_push_inflight(&root, &payload);
     if payload.tool_name.as_deref() == Some("invoke_agent") {
         super::lifecycle_wiring::gemini_subagent_start(&root, &payload);

@@ -34,6 +34,17 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
+- **Hooks fail closed when governance cannot be probed ([#184](https://github.com/awaterma/phronesis/issues/184)).**
+  Root discovery now runs in a single three-way pass (`Governed`, `Ungoverned`,
+  `ProbeError`). When a permission or I/O error hides `.phronesis/`, its
+  `packs/` directory, a linked worktree's `.git` pointer or main checkout, or a
+  non-traversable ancestor, `pre-check` blocks (exit 2), `post-check` warns
+  (exit 1), and `codex-hook` denies `PreToolUse` and warns on `PostToolUse`
+  (reported on stderr / hook JSON only, since `.phronesis/` cannot be reached
+  for `log.jsonl`) instead of falling back to an outer project or treating the
+  tree as ungoverned. Genuinely ungoverned directories still pass; setting
+  `PHRONESIS_PROJECT_ROOT=<dir>` probes only that directory without walking
+  ancestors (useful when an unrelated unreadable ancestor exists).
 - **A rule added over MCP no longer loses the next fact's match.** With
   autopersist on, `add_rule` saved the rule and the next tool call re-read
   the file, removed every disk-managed rule, and added it again. Any match
