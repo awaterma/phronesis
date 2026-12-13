@@ -37,7 +37,14 @@ struct Cli {
 enum SealCmd {
     /// Report whether the sealed runtime state is intact (exit 1 when not).
     Status,
-    /// Accept the runtime state as it is now and clear any recorded tamper.
+    /// Accept the runtime state and the governance files as they are now.
+    ///
+    /// Clears any recorded tamper, re-pins the governance files, and removes
+    /// a seal or pin that scope.json no longer asks for. Needed after: a
+    /// governance file was edited by hand; the project was copied, moved or
+    /// restored from a backup (the seal is kept outside the project, filed
+    /// under its path, so the copy has state and no seal); or sealing was
+    /// switched on for a project that already has a log.
     Reset,
 }
 
@@ -485,6 +492,11 @@ enum Command {
     /// Inspect or reset the runtime-state seal (`"seal_state": true` in
     /// `.phronesis/scope.json`). `reset` is for a human who has reviewed the
     /// change; it accepts the state as it is now.
+    ///
+    /// The seal lives outside the project, filed under the project's path.
+    /// State with no seal for its path blocks every tool call until
+    /// `seal reset`, which also happens, honestly, when a sealed project is
+    /// copied, moved or restored from a backup.
     Seal {
         #[command(subcommand)]
         cmd: SealCmd,

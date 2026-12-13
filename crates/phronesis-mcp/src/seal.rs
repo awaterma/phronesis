@@ -88,7 +88,7 @@ pub fn enabled(root: &Path) -> bool {
 }
 
 /// Recorded when runtime state exists and its seal does not.
-const NO_SEAL: &str = "runtime state with no seal (the seal was removed, or sealing was switched on for a project that already has state)";
+const NO_SEAL: &str = "runtime state with no seal for this path (the seal was removed; or the project was copied, moved or restored from a backup; or sealing was switched on for a project that already has state)";
 
 /// Where seals are kept: `$PHRONESIS_SEAL_DIR`, else `<state dir>/phronesis/seals`.
 pub fn seal_dir() -> Option<PathBuf> {
