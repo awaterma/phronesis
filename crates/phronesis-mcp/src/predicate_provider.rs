@@ -237,24 +237,35 @@ pub fn validate_script(_script: &str) -> Result<(), ProviderError> {
     Err(ProviderError::RhaiDisabled)
 }
 
+/// The event as a Rhai provider sees it. For a Python file the import view
+/// is read from the syntax tree here, so every provider gets the same one.
+#[cfg(feature = "rhai")]
+fn rhai_event(event: &ProviderEvent) -> phronesis_rhai::FactProviderEvent {
+    let (imports, dynamic_loads) = if event.file_path.ends_with(".py") {
+        crate::syntax::python_imports::added(&event.old_content, &event.new_content)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    phronesis_rhai::FactProviderEvent {
+        phase: event.phase.clone(),
+        tool_name: event.tool_name.clone(),
+        file_path: event.file_path.clone(),
+        file_rel: event.file_rel.clone(),
+        files: event.files.clone(),
+        old_content: event.old_content.clone(),
+        new_content: event.new_content.clone(),
+        command: event.command.clone(),
+        output: event.output.clone(),
+        imports,
+        dynamic_loads,
+    }
+}
+
 #[cfg(feature = "rhai")]
 pub fn test_script(script: &str, event: &ProviderEvent) -> Result<Vec<TestFact>, ProviderError> {
     validate_script(script)?;
     provider_evaluator()
-        .evaluate(
-            script,
-            &phronesis_rhai::FactProviderEvent {
-                phase: event.phase.clone(),
-                tool_name: event.tool_name.clone(),
-                file_path: event.file_path.clone(),
-                file_rel: event.file_rel.clone(),
-                files: event.files.clone(),
-                old_content: event.old_content.clone(),
-                new_content: event.new_content.clone(),
-                command: event.command.clone(),
-                output: event.output.clone(),
-            },
-        )
+        .evaluate(script, &rhai_event(event))
         .map(|facts| {
             facts
                 .into_iter()
@@ -377,17 +388,7 @@ pub async fn assert_facts(
     #[cfg(feature = "rhai")]
     {
         let evaluator = provider_evaluator();
-        let event = phronesis_rhai::FactProviderEvent {
-            phase: event.phase.clone(),
-            tool_name: event.tool_name.clone(),
-            file_path: event.file_path.clone(),
-            file_rel: event.file_rel.clone(),
-            files: event.files.clone(),
-            old_content: event.old_content.clone(),
-            new_content: event.new_content.clone(),
-            command: event.command.clone(),
-            output: event.output.clone(),
-        };
+        let event = rhai_event(event);
         let mut asserted = 0;
         for path in paths {
             let metadata =

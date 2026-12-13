@@ -11,6 +11,8 @@ fn edit_event() -> FactProviderEvent {
         command: String::new(),
         output: String::new(),
         files: Vec::new(),
+        imports: Vec::new(),
+        dynamic_loads: Vec::new(),
     }
 }
 
@@ -240,5 +242,33 @@ fn provider_reads_multi_kb_content_without_tripping_limits() {
         RhaiFactProvider::new()
             .evaluate(r#"let s = event.new_content; loop { s += s; }"#, &event)
             .is_err()
+    );
+}
+
+#[test]
+fn provider_reads_the_import_view_of_the_event() {
+    let event = FactProviderEvent {
+        imports: vec!["pkg.secret".to_string()],
+        dynamic_loads: vec!["module:importlib".to_string()],
+        ..edit_event()
+    };
+    let script = r#"
+        for name in event.imports { emit_fact("imports_seen", [name]); }
+        for how in event.dynamic_loads { emit_fact("dynamic_seen", [how]); }
+    "#;
+    let facts = RhaiFactProvider::new().evaluate(script, &event).unwrap();
+    let seen: Vec<(String, Vec<String>)> = facts
+        .into_iter()
+        .map(|fact| (fact.predicate, fact.args))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("imports_seen".to_string(), vec!["pkg.secret".to_string()]),
+            (
+                "dynamic_seen".to_string(),
+                vec!["module:importlib".to_string()]
+            ),
+        ]
     );
 }
