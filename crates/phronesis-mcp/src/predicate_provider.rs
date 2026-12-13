@@ -242,7 +242,13 @@ pub fn validate_script(_script: &str) -> Result<(), ProviderError> {
 #[cfg(feature = "rhai")]
 fn rhai_event(event: &ProviderEvent) -> phronesis_rhai::FactProviderEvent {
     let (imports, dynamic_loads) = if event.file_path.ends_with(".py") {
-        crate::syntax::python_imports::added(&event.old_content, &event.new_content)
+        // A tool call carries only the text it replaces. Before it runs, the
+        // file on disk is the rest of the old version.
+        let on_disk = (event.phase == "pre" && event.tool_name != "ChangeSet")
+            .then(|| std::fs::read_to_string(&event.file_path).ok())
+            .flatten()
+            .unwrap_or_default();
+        crate::syntax::python_imports::added_to(&on_disk, &event.old_content, &event.new_content)
     } else {
         (Vec::new(), Vec::new())
     };
