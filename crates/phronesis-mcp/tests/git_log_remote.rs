@@ -247,7 +247,7 @@ fn push_uses_the_same_ref_name_on_the_remote() {
     assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
 
     let reference = git_log::ref_name(dir.path()).unwrap();
-    assert_eq!(reference, "refs/phronesis/log");
+    assert_eq!(reference, "refs/heads/phronesis/log");
     let out = git(remote.path(), &["show-ref", "--verify", &reference]);
     assert!(
         out.status.success(),
@@ -411,7 +411,7 @@ fn a_linked_work_tree_pushes_its_own_ref() {
     assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
 
     let wt_ref = git_log::ref_name(&wt_path).unwrap();
-    assert!(wt_ref.starts_with("refs/phronesis/log-wt/"));
+    assert!(wt_ref.starts_with("refs/heads/phronesis/log-wt/"));
     let out = git(remote.path(), &["show-ref", "--verify", &wt_ref]);
     assert!(
         out.status.success(),

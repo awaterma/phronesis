@@ -74,12 +74,19 @@ fn read_log_lines(root: &Path) -> Vec<String> {
 /// code path that appends to `log.jsonl` and, when the chain is enabled,
 /// chains the append into git.
 fn run_pre_check(root: &Path, file_path: &str) -> i32 {
+    run_pre_check_max(root, file_path, None)
+}
+
+/// As `run_pre_check`, with the log writer's rotation threshold set, so a
+/// test can make the real writer rotate.
+fn run_pre_check_max(root: &Path, file_path: &str, max_bytes: Option<u64>) -> i32 {
     let payload = format!(
         r#"{{"tool_name":"Edit","tool_input":{{"file_path":"{file_path}","old_string":"a","new_string":"b"}}}}"#
     );
     let mut child = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
         .arg("pre-check")
         .env("PHRONESIS_PROJECT_ROOT", root)
+        .envs(max_bytes.map(|m| ("PHRONESIS_LOG_MAX_BYTES", m.to_string())))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -248,26 +255,17 @@ fn rotation_reports_older_chain_entries_as_not_on_disk_not_as_mismatches() {
     governed_with_git_log(dir.path());
     let root = dir.path();
 
+    // A one-byte threshold makes the real writer rotate on every append
+    // after the first: each entry is the first line of a fresh `log.jsonl`,
+    // the previous one moves to `log.jsonl.1`, and anything older is
+    // overwritten there.
     for i in 0..5 {
-        assert_eq!(run_pre_check(root, &format!("src/f{i}.rs")), 0);
+        assert_eq!(run_pre_check_max(root, &format!("src/f{i}.rs"), Some(1)), 0);
     }
-    // Simulate rotation the way action_log::append_with_max does: the
-    // oldest lines move to `log.jsonl.1`, the newest stay in `log.jsonl`.
-    let lines = read_log_lines(root);
-    assert_eq!(lines.len(), 5);
-    let rotated = {
-        let mut p = log_path(root).into_os_string();
-        p.push(".1");
-        std::path::PathBuf::from(p)
-    };
-    // The rotated predecessor only ever keeps one generation (an older `.1`
-    // is overwritten), so lines 0 and 1 are gone for good — exactly the
-    // "not on disk" case, distinct from any mismatch.
-    std::fs::write(&rotated, format!("{}\n", lines[2])).unwrap();
-    std::fs::write(log_path(root), format!("{}\n", lines[3..].join("\n"))).unwrap();
+    assert_eq!(read_log_lines(root).len(), 1, "log.jsonl holds the newest entry");
 
     let report = git_log::verify(root, &log_path(root)).unwrap();
-    assert_eq!(report.not_on_disk, 2, "2 of 5 chain entries rotated off");
+    assert_eq!(report.not_on_disk, 3, "3 of 5 chain entries rotated off");
     assert!(
         report.mismatches.is_empty(),
         "rotation alone is not a mismatch: {:?}",
@@ -277,6 +275,56 @@ fn rotation_reports_older_chain_entries_as_not_on_disk_not_as_mismatches() {
             .map(|m| m.to_string())
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn a_line_removed_from_the_rotated_file_is_a_mismatch_not_rotation() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    for i in 0..3 {
+        assert_eq!(run_pre_check_max(root, &format!("src/f{i}.rs"), Some(1)), 0);
+    }
+    let rotated = {
+        let mut p = log_path(root).into_os_string();
+        p.push(".1");
+        std::path::PathBuf::from(p)
+    };
+    // The chain says entry 2 is in `log.jsonl.1`; emptying that file is a
+    // deletion, whatever the file's presence suggests.
+    std::fs::write(&rotated, "").unwrap();
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|m| m.to_string().contains("LINE_MISSING")),
+        "an emptied rotated file must be reported"
+    );
+}
+
+#[test]
+fn a_hand_made_rotated_file_does_not_explain_missing_lines() {
+    let dir = init_git_repo();
+    governed_with_git_log(dir.path());
+    let root = dir.path();
+    for i in 0..5 {
+        assert_eq!(run_pre_check(root, &format!("src/f{i}.rs")), 0);
+    }
+    let lines = read_log_lines(root);
+    let rotated = {
+        let mut p = log_path(root).into_os_string();
+        p.push(".1");
+        std::path::PathBuf::from(p)
+    };
+    // No rotation is recorded in the chain, so all five entries belong in
+    // `log.jsonl`; moving three into a hand-made `.1` and dropping two is
+    // not a rotation.
+    std::fs::write(&rotated, format!("{}\n", lines[2])).unwrap();
+    std::fs::write(log_path(root), format!("{}\n", lines[3..].join("\n"))).unwrap();
+    let report = git_log::verify(root, &log_path(root)).unwrap();
+    assert_eq!(report.not_on_disk, 0);
+    assert!(!report.mismatches.is_empty(), "missing lines must be reported");
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -322,9 +370,9 @@ fn a_linked_work_tree_gets_its_own_ref() {
 
     let main_ref = git_log::ref_name(dir.path()).unwrap();
     let wt_ref = git_log::ref_name(&wt_path).unwrap();
-    assert_eq!(main_ref, "refs/phronesis/log");
+    assert_eq!(main_ref, "refs/heads/phronesis/log");
     assert_ne!(wt_ref, main_ref);
-    assert!(wt_ref.starts_with("refs/phronesis/log-wt/"));
+    assert!(wt_ref.starts_with("refs/heads/phronesis/log-wt/"));
 
     // Each ref holds exactly its own work tree's one entry.
     assert_eq!(commit_count(dir.path(), &main_ref), 1);
@@ -581,8 +629,8 @@ fn duplicate_identical_lines_then_one_removed_is_line_missing() {
     let root = dir.path();
 
     let line = r#"{"ts":1,"kind":"hook","dup":true}"#;
-    git_log::try_append(root, line, 1).unwrap();
-    git_log::try_append(root, line, 1).unwrap();
+    git_log::try_append(root, line, 1, true).unwrap();
+    git_log::try_append(root, line, 1, false).unwrap();
     std::fs::create_dir_all(log_path(root).parent().unwrap()).unwrap();
     std::fs::write(log_path(root), format!("{line}\n{line}\n")).unwrap();
 
@@ -868,7 +916,7 @@ fn log_status_reports_ref_head_and_seq_when_opted_in() {
 
     let (code, stdout, _) = phr(dir.path(), &["log", "status"]);
     assert_eq!(code, 0, "stdout: {stdout}");
-    assert!(stdout.contains("ref: refs/phronesis/log"));
+    assert!(stdout.contains("ref: refs/heads/phronesis/log"));
     assert!(stdout.contains("seq: 1"));
     assert!(stdout.contains("opted in: true"));
 }

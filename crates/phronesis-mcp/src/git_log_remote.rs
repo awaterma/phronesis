@@ -13,7 +13,6 @@
 //! the local chain ref itself.
 
 use std::path::Path;
-use std::process::Command;
 
 use crate::git_log::{self, GitLogError};
 
@@ -91,9 +90,8 @@ impl From<GitLogError> for GitLogRemoteError {
 pub fn push(root: &Path, remote: &str) -> Result<PushResult, GitLogRemoteError> {
     let reference = git_log::ref_name(root)?;
     let refspec = format!("{reference}:{reference}");
-    let out = Command::new("git")
+    let out = git_log::git_command(root)
         .args(["push", remote, &refspec])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
     let message = combined_output_message(&out.stdout, &out.stderr);
@@ -120,18 +118,19 @@ fn combined_output_message(stdout: &[u8], stderr: &[u8]) -> String {
 
 /// The local tracking ref `verify --remote` fetches the remote's chain
 /// into: `refs/phronesis/remote/<remote>/...` mirroring the rest of
-/// `reference` (`log` or `log-wt/<id>`).
+/// `reference` (`log` or `log-wt/<id>`). Deliberately outside `refs/heads/*`
+/// — this is a read-only local mirror of someone else's ref, never a branch
+/// of its own.
 fn remote_tracking_ref(reference: &str, remote: &str) -> String {
     let rest = reference
-        .strip_prefix("refs/phronesis/")
+        .strip_prefix("refs/heads/phronesis/")
         .unwrap_or(reference);
     format!("refs/phronesis/remote/{remote}/{rest}")
 }
 
 fn is_ancestor(root: &Path, maybe_ancestor: &str, descendant: &str) -> bool {
-    Command::new("git")
+    git_log::git_command(root)
         .args(["merge-base", "--is-ancestor", maybe_ancestor, descendant])
-        .current_dir(root)
         .status()
         .is_ok_and(|s| s.success())
 }
@@ -154,9 +153,8 @@ pub fn verify_remote(root: &Path, remote: &str) -> Result<RemoteVerifyOutcome, G
     let reference = git_log::ref_name(root)?;
     let tracking = remote_tracking_ref(&reference, remote);
 
-    let ls = Command::new("git")
+    let ls = git_log::git_command(root)
         .args(["ls-remote", remote, &reference])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
     if !ls.status.success() {
@@ -170,9 +168,8 @@ pub fn verify_remote(root: &Path, remote: &str) -> Result<RemoteVerifyOutcome, G
     let Some(remote_sha) = remote_sha else {
         // The remote answered and has no chain for this ref. Scrub any
         // stale local tracking ref so nothing downstream can ever read it.
-        let _ = Command::new("git")
+        let _ = git_log::git_command(root)
             .args(["update-ref", "-d", &tracking])
-            .current_dir(root)
             .output();
         return Ok(RemoteVerifyOutcome::NoRemoteChain);
     };
@@ -181,9 +178,8 @@ pub fn verify_remote(root: &Path, remote: &str) -> Result<RemoteVerifyOutcome, G
     // refspec trusted on its own — then force the tracking ref onto it so
     // whatever the tracking ref held before this call cannot matter.
     let refspec = format!("+{reference}:{tracking}");
-    let fetch = Command::new("git")
+    let fetch = git_log::git_command(root)
         .args(["fetch", remote, &refspec])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
     if !fetch.status.success() {
@@ -192,9 +188,8 @@ pub fn verify_remote(root: &Path, remote: &str) -> Result<RemoteVerifyOutcome, G
             &fetch.stderr,
         )));
     }
-    let force = Command::new("git")
+    let force = git_log::git_command(root)
         .args(["update-ref", &tracking, &remote_sha])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogRemoteError::Io(e.to_string()))?;
     if !force.status.success() {

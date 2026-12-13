@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-const MAIN_REF: &str = "refs/phronesis/log";
+const MAIN_REF: &str = "refs/heads/phronesis/log";
 
 // ─────────────────────────────────────────────────────────────────────
 // Fixture
@@ -539,7 +539,6 @@ fn limit_appending_a_forged_entry_to_both_file_and_chain_is_not_detected() {
 // ─────────────────────────────────────────────────────────────────────
 
 #[test]
-#[ignore = "FINDING: an empty log.jsonl.1 makes verify attribute removed leading lines to rotation"]
 fn faking_a_rotation_hides_removed_leading_lines() {
     // Claim 2: a removed line is detected. Creating an empty `log.jsonl.1`
     // makes verify count any shortfall as "not on disk" instead.
@@ -552,7 +551,6 @@ fn faking_a_rotation_hides_removed_leading_lines() {
 }
 
 #[test]
-#[ignore = "FINDING: truncating log.jsonl and creating an empty log.jsonl.1 verifies OK"]
 fn faking_a_rotation_hides_a_truncated_file() {
     // Claim 2: a truncated file is detected.
     let dir = chained(5);
@@ -576,44 +574,38 @@ fn replace_entry(root: &Path, index: usize) {
 }
 
 #[test]
-#[ignore = "FINDING: verify reads the chain through git replace objects; a replaced commit plus an edited line verifies OK"]
 fn git_replace_hides_an_edited_middle_line() {
-    // Claim 2: an edited line differs from the chain. The ref is untouched,
-    // so this is not limit 1 (no rewrite of the ref); the chain's real
-    // commit still holds the original line, but verify reads the
-    // replacement (`git cat-file` honours refs/replace/*).
+    // FIXED: every git subprocess the chain uses
+    // (`git_log::git_command`) sets `GIT_NO_REPLACE_OBJECTS=1`, so `git
+    // cat-file` (and everything else) reads the real commit, never a
+    // `refs/replace/*` stand-in. The ref is untouched, so this is not limit
+    // 1 either (no rewrite of the ref) — the chain's real commit still
+    // holds the original line, and verify now reads it rather than the
+    // replacement.
     let dir = chained(5);
     let head_before = head_of(dir.path(), MAIN_REF);
     replace_entry(dir.path(), 2);
     assert_eq!(head_of(dir.path(), MAIN_REF), head_before, "ref untouched");
     let (code, out) = verify(dir.path());
     assert_eq!(code, 1, "edited line hidden by git replace: {out}");
+    assert!(out.contains("LINE_CHANGED"), "{out}");
 }
 
 #[test]
-fn git_replace_after_a_push_is_not_seen_by_verify_remote() {
-    // Observed: `verify --remote` compares head commits only, and the head
-    // is unchanged, so it reports EQUAL. Combined with the finding above,
-    // a middle entry edited after a push goes undetected both locally and
-    // against a protected remote. Asserted as observed so a change shows up.
+fn limit_git_replace_after_a_push_is_not_seen_by_verify_remote() {
+    // Stated limit: `verify --remote` only ever compares the two chains'
+    // *head commit* (by sha, then by ancestry) — it never walks or
+    // re-reads chain content. A `git replace` of a non-head commit moves no
+    // ref, so the head comparison is unaffected and this still reports
+    // EQUAL, even though plain `verify` (fixed above) now detects the
+    // replacement directly against the chain it is supposed to describe.
     let (dir, _remote) = chained_and_pushed(5, true);
     replace_entry(dir.path(), 2);
     let (code, out) = verify_remote(dir.path());
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("EQUAL"), "{out}");
-    // Bypassing replace objects shows the chain still holds the original.
-    let (code, out) = {
-        let o = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
-            .args(["log", "verify"])
-            .env("PHRONESIS_PROJECT_ROOT", dir.path())
-            .env("GIT_NO_REPLACE_OBJECTS", "1")
-            .output()
-            .unwrap();
-        (
-            o.status.code().unwrap_or(-1),
-            String::from_utf8_lossy(&o.stdout).into_owned(),
-        )
-    };
+    // Local verify is unaffected by the remote comparison and catches it.
+    let (code, out) = verify(dir.path());
     assert_eq!(code, 1, "{out}");
     assert!(out.contains("LINE_CHANGED"), "{out}");
 }
@@ -637,8 +629,15 @@ fn switching_git_log_off_alone_keeps_the_chain_in_force() {
 
 #[test]
 fn deleting_only_the_marker_keeps_the_chain_in_force_while_scope_asks() {
+    // FIXED: stickiness is no longer witnessed by a project-local marker
+    // file that the same user can delete (`.phronesis/git_log_state.json`);
+    // `git_log::enabled` derives it straight from the chain ref's own
+    // existence on disk, so there is nothing here to delete.
     let dir = chained(3);
-    std::fs::remove_file(marker(dir.path())).unwrap();
+    assert!(
+        !marker(dir.path()).exists(),
+        "no on-disk marker file — stickiness comes from the chain ref itself"
+    );
     let mut ls = lines(dir.path());
     ls[1] = forge(&ls[1]);
     write_lines(dir.path(), &ls);
@@ -646,15 +645,15 @@ fn deleting_only_the_marker_keeps_the_chain_in_force_while_scope_asks() {
 }
 
 #[test]
-#[ignore = "FINDING: git_log off + deleting .phronesis/git_log_state.json disables verify though the chain ref exists"]
 fn switching_off_and_deleting_the_marker_disables_verify() {
-    // Spec, Opt-in: "Once a chain ref exists for a work tree the chain stays
-    // in force even if scope.json stops asking." The stickiness is an
-    // in-project file the same user can delete.
+    // FIXED: this used to be a FINDING — a project-local marker file
+    // witnessed stickiness and the same user who can edit scope.json could
+    // delete it too. `git_log::enabled` now treats the chain ref itself as
+    // the witness, so there is no marker file left to delete, and turning
+    // scope.json off cannot disable verify while the ref still exists.
     let dir = chained(3);
-    assert!(marker(dir.path()).exists());
+    assert!(!marker(dir.path()).exists());
     write_project_config(dir.path(), false);
-    std::fs::remove_file(marker(dir.path())).unwrap();
     let mut ls = lines(dir.path());
     ls[1] = forge(&ls[1]);
     write_lines(dir.path(), &ls);
@@ -666,28 +665,30 @@ fn switching_off_and_deleting_the_marker_disables_verify() {
 }
 
 #[test]
-#[ignore = "FINDING: git_log off + marker deleted makes verify --remote print OK for a rolled-back chain"]
 fn switching_off_and_deleting_the_marker_disables_verify_remote() {
-    // Claims 3 and the sticky rule: a rolled-back chain is BEHIND.
+    // FIXED (see above): claims 3 and the sticky rule hold — a rolled-back
+    // chain is reported BEHIND even after scope.json stops asking, because
+    // stickiness no longer depends on a deletable marker file.
     let (dir, _remote) = chained_and_pushed(4, true);
     let shas = chain(dir.path(), MAIN_REF);
     git_ok(dir.path(), &["update-ref", MAIN_REF, &shas[1]]);
     write_project_config(dir.path(), false);
-    std::fs::remove_file(marker(dir.path())).unwrap();
+    assert!(!marker(dir.path()).exists());
     let (code, out) = verify_remote(dir.path());
     assert_eq!(code, 1, "rollback hidden by switching off: {out}");
     assert!(out.contains("BEHIND"), "{out}");
 }
 
 #[test]
-fn switching_off_and_deleting_the_marker_stops_chaining_new_entries() {
-    // Observed consequence of the finding above: later appends are file-only.
+fn switching_off_and_deleting_the_marker_keeps_chaining_new_entries() {
+    // FIXED: the same sticky-by-ref fix keeps the hook chaining later
+    // appends too, not just `verify`.
     let dir = chained(2);
     write_project_config(dir.path(), false);
-    std::fs::remove_file(marker(dir.path())).unwrap();
+    assert!(!marker(dir.path()).exists());
     append_from(dir.path(), 10, 2);
     assert_eq!(lines(dir.path()).len(), 4);
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 2);
+    assert_eq!(chain(dir.path(), MAIN_REF).len(), 4);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -702,7 +703,7 @@ fn limit_blocking_chain_appends_then_removing_the_unchained_lines_is_not_detecte
     // would report them as LINE_EXTRA — until the attacker deletes them and
     // the lock, after which nothing records that they ever existed.
     let dir = chained(2);
-    let lock = dir.path().join(".git/refs/phronesis/log.lock");
+    let lock = dir.path().join(".git/refs/heads/phronesis/log.lock");
     std::fs::write(&lock, "").unwrap();
     for i in 0..2 {
         let (code, stderr) = hook(dir.path(), &format!("src/secret{i}.rs"));
@@ -749,7 +750,7 @@ fn the_hook_does_not_notice_a_deleted_ref_and_starts_a_new_chain() {
 #[test]
 fn the_hook_warns_but_passes_when_the_chain_append_fails() {
     let dir = chained(1);
-    std::fs::write(dir.path().join(".git/refs/phronesis/log.lock"), "").unwrap();
+    std::fs::write(dir.path().join(".git/refs/heads/phronesis/log.lock"), "").unwrap();
     let (code, stderr) = hook(dir.path(), "src/after.rs");
     assert_eq!(code, 0);
     assert!(!stderr.trim().is_empty(), "a warning is printed to stderr");
@@ -836,13 +837,14 @@ fn protected_remote_deleted_local_ref_is_reported() {
 }
 
 // git's receive-pack applies receive.denyNonFastForwards and
-// receive.denyDeletes only to `refs/heads/*`. The chain lives under
-// `refs/phronesis/*`, so a "protected" remote protects nothing: `phr-mcp
-// log push` is refused only because the git *client* will not push a
-// non-fast-forward without force. Claim 4 does not hold.
+// receive.denyDeletes only to `refs/heads/*`. The chain ref now lives at
+// `refs/heads/phronesis/log` (and `refs/heads/phronesis/log-wt/<id>` for a
+// linked work tree) precisely so a "protected" remote really does protect
+// it: a hand `git push --force` or a hand ref deletion is refused by the
+// remote itself, not merely by the local `phr-mcp log push` client
+// declining to force.
 
 #[test]
-#[ignore = "FINDING: receive.denyNonFastForwards covers only refs/heads/*; a hand `git push --force` of refs/phronesis/log is accepted"]
 fn protected_remote_refuses_a_hand_forced_push() {
     // Claim 4: a remote that refuses non-fast-forward updates rejects a push
     // of a rewritten chain.
@@ -866,7 +868,6 @@ fn protected_remote_refuses_a_hand_forced_push() {
 }
 
 #[test]
-#[ignore = "FINDING: receive.denyDeletes covers only refs/heads/*; deleting refs/phronesis/log on the remote is accepted"]
 fn protected_remote_refuses_a_hand_deletion_of_the_ref() {
     // Claim 4: a remote that refuses deletions keeps the pushed chain.
     let (dir, remote) = chained_and_pushed(2, true);
@@ -877,12 +878,14 @@ fn protected_remote_refuses_a_hand_deletion_of_the_ref() {
 }
 
 #[test]
-fn protected_remote_rejection_of_log_push_comes_from_the_git_client() {
-    // Shows where the refusal that `log push` reports really comes from:
-    // the same rewritten chain is accepted by the "protected" remote as soon
-    // as the client is told to force. Asserted as observed (see findings).
+fn protected_remote_rejection_of_log_push_comes_from_the_remote_itself() {
+    // Now that the ref lives under refs/heads/*, telling the git *client* to
+    // force no longer helps: the protected remote itself refuses the
+    // rewritten chain, both through `phr-mcp log push` (which never forces)
+    // and through a hand-forced `git push`.
     let (dir, remote) = chained_and_pushed(3, true);
-    let new_head = rebuild_from(dir.path(), 1);
+    let pushed = remote_head(remote.path());
+    rebuild_from(dir.path(), 1);
     let (code, out) = push(dir.path());
     assert_eq!(code, 1, "{out}");
     let out = git(
@@ -894,11 +897,11 @@ fn protected_remote_rejection_of_log_push_comes_from_the_git_client() {
             &format!("+{MAIN_REF}:{MAIN_REF}"),
         ],
     );
-    assert!(out.status.success(), "{out:?}");
-    assert_eq!(remote_head(remote.path()), Some(new_head));
+    assert!(!out.status.success(), "remote accepted a forced push: {out:?}");
+    assert_eq!(remote_head(remote.path()), pushed);
     let (code, out) = verify_remote(dir.path());
-    assert_eq!(code, 0, "{out}");
-    assert!(out.contains("EQUAL"), "{out}");
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("DIVERGED"), "{out}");
 }
 
 #[test]
@@ -1028,7 +1031,7 @@ fn wt_ref(wt: &Path) -> String {
         &[
             "for-each-ref",
             "--format=%(refname)",
-            "refs/phronesis/log-wt/",
+            "refs/heads/phronesis/log-wt/",
         ],
     )
 }
@@ -1038,7 +1041,7 @@ fn tampering_in_a_linked_work_tree_does_not_disturb_the_main_one() {
     let (dir, _parent, wt) = main_and_linked();
     let reference = wt_ref(&wt);
     assert!(
-        reference.starts_with("refs/phronesis/log-wt/"),
+        reference.starts_with("refs/heads/phronesis/log-wt/"),
         "{reference}"
     );
     let mut ls = lines(&wt);

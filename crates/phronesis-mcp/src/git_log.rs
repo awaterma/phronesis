@@ -106,6 +106,9 @@ pub struct ChainCommit {
     pub entry_sha256: String,
     /// `git rev-parse HEAD` at append time, or `None` for "none".
     pub head: Option<String>,
+    /// Whether this commit's `Phronesis-Rotated` trailer marks it as the
+    /// chain entry for the first line of a freshly-rotated `log.jsonl`.
+    pub rotated: bool,
 }
 
 fn is_empty_tree(tree: &str) -> bool {
@@ -150,10 +153,22 @@ fn sha256_hex(data: &str) -> String {
     hex(&Sha256::digest(data.as_bytes()))
 }
 
+/// Build a `git` invocation rooted at `root` that ignores `refs/replace/*`.
+/// Every git subprocess this module (and [`crate::git_log_remote`]) spawns
+/// goes through this, so a `git replace` object can never stand in for the
+/// real commit it replaces when the chain is read, written, or compared —
+/// `GIT_NO_REPLACE_OBJECTS=1` disables replace-object lookup entirely for
+/// the child process, the same way `--no-replace-objects` would for a
+/// single invocation.
+pub(crate) fn git_command(root: &Path) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.current_dir(root).env("GIT_NO_REPLACE_OBJECTS", "1");
+    cmd
+}
+
 fn run_git(root: &Path, args: &[&str]) -> Result<String, GitLogError> {
-    let out = Command::new("git")
+    let out = git_command(root)
         .args(args)
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogError::Io(e.to_string()))?;
     if !out.status.success() {
@@ -166,9 +181,8 @@ fn run_git(root: &Path, args: &[&str]) -> Result<String, GitLogError> {
 }
 
 fn run_git_raw(root: &Path, args: &[&str]) -> Result<Vec<u8>, GitLogError> {
-    let out = Command::new("git")
+    let out = git_command(root)
         .args(args)
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogError::Io(e.to_string()))?;
     if !out.status.success() {
@@ -182,9 +196,8 @@ fn run_git_raw(root: &Path, args: &[&str]) -> Result<Vec<u8>, GitLogError> {
 
 /// Whether `root` is inside a git work tree at all.
 fn in_git_work_tree(root: &Path) -> bool {
-    Command::new("git")
+    git_command(root)
         .args(["rev-parse", "--is-inside-work-tree"])
-        .current_dir(root)
         .output()
         .is_ok_and(|out| {
             out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "true"
@@ -246,12 +259,12 @@ fn discover_git_dirs_no_subprocess(root: &Path) -> Option<(PathBuf, PathBuf)> {
 fn ref_name_no_subprocess(root: &Path) -> Option<(PathBuf, String)> {
     let (git_dir, common_dir) = discover_git_dirs_no_subprocess(root)?;
     if git_dir == common_dir {
-        return Some((common_dir, "refs/phronesis/log".to_string()));
+        return Some((common_dir, "refs/heads/phronesis/log".to_string()));
     }
     let digest = sha256_hex(&git_dir.to_string_lossy());
     Some((
         common_dir,
-        format!("refs/phronesis/log-wt/{}", &digest[..16]),
+        format!("refs/heads/phronesis/log-wt/{}", &digest[..16]),
     ))
 }
 
@@ -291,11 +304,16 @@ pub fn enabled(root: &Path) -> bool {
     requested(root) || ref_exists_no_subprocess(root)
 }
 
-/// The ref name a work tree's chain uses: `refs/phronesis/log` for the main
-/// work tree, `refs/phronesis/log-wt/<id>` for a linked one, where `<id>` is
-/// the first 16 hex characters of the SHA-256 of the canonical path of its
-/// git dir (`git rev-parse --absolute-git-dir`). `Err` when `root` is not
-/// inside a git work tree.
+/// The ref name a work tree's chain uses: `refs/heads/phronesis/log` for the
+/// main work tree, `refs/heads/phronesis/log-wt/<id>` for a linked one,
+/// where `<id>` is the first 16 hex characters of the SHA-256 of the
+/// canonical path of its git dir (`git rev-parse --absolute-git-dir`). The
+/// ref lives under `refs/heads/*` so a remote configured with
+/// `receive.denyNonFastForwards`/`receive.denyDeletes` actually protects it
+/// — those checks apply only to `refs/heads/*`, not to arbitrary refs. The
+/// chain commit's tree is always the empty tree, so nothing ever checks this
+/// branch out or lets it become `HEAD`. `Err` when `root` is not inside a
+/// git work tree.
 pub fn ref_name(root: &Path) -> Result<String, GitLogError> {
     if !in_git_work_tree(root) {
         return Err(GitLogError::NotAGitWorkTree);
@@ -308,20 +326,19 @@ pub fn ref_name(root: &Path) -> Result<String, GitLogError> {
         std::fs::canonicalize(&p).unwrap_or(p)
     };
     if abs(&git_dir) == abs(&common_dir) {
-        return Ok("refs/phronesis/log".to_string());
+        return Ok("refs/heads/phronesis/log".to_string());
     }
     let abs_git_dir = run_git(root, &["rev-parse", "--absolute-git-dir"])?;
     let canonical = std::fs::canonicalize(&abs_git_dir).unwrap_or(PathBuf::from(&abs_git_dir));
     let digest = sha256_hex(&canonical.to_string_lossy());
-    Ok(format!("refs/phronesis/log-wt/{}", &digest[..16]))
+    Ok(format!("refs/heads/phronesis/log-wt/{}", &digest[..16]))
 }
 
 /// The current head commit of `reference`, or `None` when it does not
 /// resolve (no chain yet, or a deleted ref).
 pub fn chain_head(root: &Path, reference: &str) -> Result<Option<String>, GitLogError> {
-    let out = Command::new("git")
+    let out = git_command(root)
         .args(["rev-parse", "--verify", "--quiet", reference])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogError::Io(e.to_string()))?;
     if !out.status.success() {
@@ -383,6 +400,7 @@ fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
     let mut trailer_seq = None;
     let mut trailer_sha = None;
     let mut trailer_head = None;
+    let mut trailer_rotated = None;
     for line in trailers.lines() {
         if let Some(v) = line.strip_prefix("Phronesis-Seq: ") {
             trailer_seq = v.parse::<u64>().ok();
@@ -390,6 +408,8 @@ fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
             trailer_sha = Some(v.to_string());
         } else if let Some(v) = line.strip_prefix("Phronesis-Head: ") {
             trailer_head = Some(v.to_string());
+        } else if let Some(v) = line.strip_prefix("Phronesis-Rotated: ") {
+            trailer_rotated = v.parse::<u64>().ok();
         }
     }
     let trailer_seq =
@@ -404,6 +424,13 @@ fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
             "Phronesis-Entry-Sha256 trailer does not match the entry body",
         ));
     }
+    if let Some(r) = trailer_rotated
+        && r != header_seq
+    {
+        return Err(broken(
+            "Phronesis-Rotated trailer does not match this commit's own seq",
+        ));
+    }
     let parent = parents.into_iter().next();
     if parent.is_none() && header_seq != 1 {
         return Err(broken("root commit (no parent) has seq != 1"));
@@ -412,6 +439,7 @@ fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
         sha: sha.to_string(),
         parent,
         seq: header_seq,
+        rotated: trailer_rotated.is_some(),
         entry: entry.to_string(),
         entry_sha256: trailer_sha,
         head: (trailer_head != "none").then_some(trailer_head),
@@ -448,6 +476,7 @@ pub fn read_chain(root: &Path, reference: &str) -> Result<Vec<ChainCommit>, GitL
                     entry: String::new(),
                     entry_sha256: String::new(),
                     head: None,
+                    rotated: false,
                 });
             }
         }
@@ -494,16 +523,15 @@ struct MainProbe {
 }
 
 fn probe_main(root: &Path) -> Result<Option<MainProbe>, GitLogError> {
-    let out = Command::new("git")
+    let out = git_command(root)
         .args([
             "rev-parse",
             "--is-inside-work-tree",
             "--git-dir",
             "--git-common-dir",
             "HEAD",
-            "refs/phronesis/log",
+            "refs/heads/phronesis/log",
         ])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogError::Io(e.to_string()))?;
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -529,9 +557,8 @@ fn head_and_chain_head(
     root: &Path,
     reference: &str,
 ) -> Result<(Option<String>, Option<String>), GitLogError> {
-    let out = Command::new("git")
+    let out = git_command(root)
         .args(["rev-parse", "HEAD", reference])
-        .current_dir(root)
         .output()
         .map_err(|e| GitLogError::Io(e.to_string()))?;
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -549,13 +576,12 @@ fn commit_tree(
     unix_secs: u64,
 ) -> Result<String, GitLogError> {
     let date = format!("@{unix_secs} +0000");
-    let mut cmd = Command::new("git");
+    let mut cmd = git_command(root);
     cmd.arg("commit-tree").arg(tree);
     if let Some(p) = parent {
         cmd.arg("-p").arg(p);
     }
-    cmd.current_dir(root)
-        .env("GIT_AUTHOR_NAME", "phronesis")
+    cmd.env("GIT_AUTHOR_NAME", "phronesis")
         .env("GIT_AUTHOR_EMAIL", "phronesis@localhost")
         .env("GIT_AUTHOR_DATE", &date)
         .env("GIT_COMMITTER_NAME", "phronesis")
@@ -586,18 +612,27 @@ fn commit_tree(
 
 fn update_ref_cas(root: &Path, reference: &str, new: &str, old: Option<&str>) -> bool {
     let old_value = old.unwrap_or("");
-    Command::new("git")
+    git_command(root)
         .args(["update-ref", reference, new, old_value])
-        .current_dir(root)
         .output()
         .is_ok_and(|out| out.status.success())
 }
 
-fn build_message(seq: u64, line: &str, head: &str) -> String {
-    format!(
-        "phronesis-log {seq}\n\n{line}\n\nPhronesis-Seq: {seq}\nPhronesis-Entry-Sha256: {}\nPhronesis-Head: {head}\n",
+/// `rotated` marks this commit as the chain entry for the first line
+/// written to a freshly-rotated `log.jsonl` (the old file having just been
+/// renamed to `log.jsonl.1`). The trailer records this commit's own seq, so
+/// `verify` can tell exactly which chain entries the rotated predecessor and
+/// the current file are each expected to hold — rather than inferring the
+/// split from disk content, which a hand-crafted `log.jsonl.1` can fake.
+fn build_message(seq: u64, line: &str, head: &str, rotated: bool) -> String {
+    let mut trailers = format!(
+        "Phronesis-Seq: {seq}\nPhronesis-Entry-Sha256: {}\nPhronesis-Head: {head}\n",
         sha256_hex(line)
-    )
+    );
+    if rotated {
+        trailers.push_str(&format!("Phronesis-Rotated: {seq}\n"));
+    }
+    format!("phronesis-log {seq}\n\n{line}\n\n{trailers}")
 }
 
 /// Append one entry to the chain: `git commit-tree` on the empty tree, then
@@ -612,10 +647,10 @@ fn build_message(seq: u64, line: &str, head: &str) -> String {
 /// `cat-file` to read the old head's seq, one `commit-tree`, and one
 /// `update-ref`. The empty tree never costs a subprocess once either HEAD or
 /// a prior chain entry exists to infer the hash algorithm's length from.
-pub fn try_append(root: &Path, line: &str, unix_secs: u64) -> Result<(), GitLogError> {
+pub fn try_append(root: &Path, line: &str, unix_secs: u64, rotated: bool) -> Result<(), GitLogError> {
     let probe = probe_main(root)?.ok_or(GitLogError::NotAGitWorkTree)?;
     let (reference, head, first_old_head) = if probe.git_dir == probe.common_dir {
-        ("refs/phronesis/log".to_string(), probe.head, probe.main_chain_head)
+        ("refs/heads/phronesis/log".to_string(), probe.head, probe.main_chain_head)
     } else {
         let reference = ref_name(root)?;
         let (head, chain_head) = head_and_chain_head(root, &reference)?;
@@ -644,7 +679,7 @@ pub fn try_append(root: &Path, line: &str, unix_secs: u64) -> Result<(), GitLogE
             },
             None => 1,
         };
-        let message = build_message(seq, line, &project_head);
+        let message = build_message(seq, line, &project_head, rotated);
         let new_sha = commit_tree(root, tree, old_head.as_deref(), &message, unix_secs)?;
         if update_ref_cas(root, &reference, &new_sha, old_head.as_deref()) {
             return Ok(());
@@ -659,11 +694,11 @@ pub fn try_append(root: &Path, line: &str, unix_secs: u64) -> Result<(), GitLogE
 /// blocks the caller on a chain problem. A failure is logged to stderr and
 /// left for the next `verify` to report; the file line this accompanies is
 /// never at risk because it is already written before this is called.
-pub fn append(root: &Path, line: &str, unix_secs: u64) {
+pub fn append(root: &Path, line: &str, unix_secs: u64, rotated: bool) {
     if !enabled(root) {
         return;
     }
-    if let Err(e) = try_append(root, line, unix_secs) {
+    if let Err(e) = try_append(root, line, unix_secs, rotated) {
         eprintln!("phronesis: WARNING — git log chain append failed: {e}");
     }
 }
@@ -678,23 +713,15 @@ fn rotated_path(path: &Path) -> PathBuf {
 /// first; whether either file exists at all; and whether a rotated
 /// predecessor exists (the only situation in which a shortfall between the
 /// chain and the disk is attributable to rotation rather than a deletion).
-fn on_disk_lines(log_path: &Path) -> (bool, Vec<String>, bool) {
+fn on_disk_lines(log_path: &Path) -> (bool, Vec<String>, Vec<String>) {
+    let read = |p: &Path| -> Vec<String> {
+        std::fs::read_to_string(p)
+            .map(|c| c.lines().map(str::to_string).collect())
+            .unwrap_or_default()
+    };
     let rotated = rotated_path(log_path);
-    let rotated_exists = rotated.exists();
-    let mut exists = rotated_exists;
-    let mut lines = Vec::new();
-    if rotated_exists
-        && let Ok(content) = std::fs::read_to_string(&rotated)
-    {
-        lines.extend(content.lines().map(str::to_string));
-    }
-    if log_path.exists() {
-        exists = true;
-        if let Ok(content) = std::fs::read_to_string(log_path) {
-            lines.extend(content.lines().map(str::to_string));
-        }
-    }
-    (exists, lines, rotated_exists)
+    let exists = rotated.exists() || log_path.exists();
+    (exists, read(&rotated), read(log_path))
 }
 
 /// Compare the chain's tail against `disk`, aligning on content hash with a
@@ -786,7 +813,7 @@ pub fn verify(root: &Path, log_path: &Path) -> Result<VerifyReport, GitLogError>
     }
     let reference = ref_name(root)?;
     let head = chain_head(root, &reference)?;
-    let (file_exists, disk_lines, rotated_exists) = on_disk_lines(log_path);
+    let (file_exists, rotated_lines, current_lines) = on_disk_lines(log_path);
     let Some(_head) = head else {
         return Ok(VerifyReport {
             mismatches: vec![Mismatch {
@@ -833,26 +860,27 @@ pub fn verify(root: &Path, log_path: &Path) -> Result<VerifyReport, GitLogError>
         });
     }
 
-    // A shortfall between the chain and the disk is only attributable to
-    // rotation when a rotated predecessor actually exists; otherwise the
-    // whole chain should be on `log.jsonl` and a shortfall means lines were
-    // removed, which `diff_tail` below reports precisely as `LINE_MISSING`.
-    //
-    // The count is never assumed from the length difference alone — that
-    // would accept any number of deleted lines as long as `.1` exists
-    // (silently treating a deletion as a rotation). Instead the oldest line
-    // still on disk is located *by content* in the chain; everything before
-    // that position is "not on disk", and everything from it onward must
-    // then match the disk contiguously, which `diff_tail` verifies.
-    let not_on_disk = if rotated_exists && !disk_lines.is_empty() {
-        let anchor_hash = sha256_hex(&disk_lines[0]);
-        chain
-            .iter()
-            .position(|c| c.entry_sha256 == anchor_hash)
-            .unwrap_or(chain.len())
-    } else {
-        0
+    // Which entries each file must hold is read from the chain, never
+    // inferred from what is on disk. A commit carrying `Phronesis-Rotated`
+    // is the first line of a fresh `log.jsonl`. So `log.jsonl` holds the
+    // entries from the latest such commit to the head; `log.jsonl.1` holds
+    // the entries from the one before it up to there; anything older was
+    // overwritten by a later rotation and is "not on disk". With no such
+    // commit the whole chain must be in `log.jsonl`, and a `log.jsonl.1`
+    // (empty or hand-made) explains nothing.
+    let starts: Vec<usize> = chain
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.rotated)
+        .map(|(i, _)| i)
+        .collect();
+    let (not_on_disk, previous_expected) = match starts.len() {
+        0 => (0, false),
+        1 => (0, starts[0] > 0),
+        n => (starts[n - 2], true),
     };
+    let mut disk_lines = if previous_expected { rotated_lines } else { Vec::new() };
+    disk_lines.extend(current_lines);
     let tail = &chain[not_on_disk.min(chain.len())..];
     mismatches.extend(diff_tail(tail, &disk_lines));
 
@@ -959,14 +987,14 @@ mod tests {
     #[test]
     fn ref_name_is_the_main_work_tree_ref() {
         let dir = init_repo();
-        assert_eq!(ref_name(dir.path()).unwrap(), "refs/phronesis/log");
+        assert_eq!(ref_name(dir.path()).unwrap(), "refs/heads/phronesis/log");
     }
 
     #[test]
     fn append_then_read_chain_round_trips() {
         let dir = init_repo();
-        try_append(dir.path(), r#"{"ts":1,"kind":"hook"}"#, 1).unwrap();
-        try_append(dir.path(), r#"{"ts":2,"kind":"hook"}"#, 2).unwrap();
+        try_append(dir.path(), r#"{"ts":1,"kind":"hook"}"#, 1, true).unwrap();
+        try_append(dir.path(), r#"{"ts":2,"kind":"hook"}"#, 2, false).unwrap();
         let reference = ref_name(dir.path()).unwrap();
         let chain = read_chain(dir.path(), &reference).unwrap();
         assert_eq!(chain.len(), 2);
@@ -981,7 +1009,7 @@ mod tests {
         let log_path = dir.path().join(".phronesis").join("log.jsonl");
         std::fs::create_dir_all(log_path.parent().unwrap()).unwrap();
         let line = r#"{"ts":1,"kind":"hook"}"#;
-        try_append(dir.path(), line, 1).unwrap();
+        try_append(dir.path(), line, 1, true).unwrap();
         std::fs::write(&log_path, format!("{line}\n")).unwrap();
         let report = verify(dir.path(), &log_path).unwrap();
         assert!(report.mismatches.is_empty());

@@ -188,6 +188,11 @@ fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result
         path: path.display().to_string(),
         source: e,
     })?;
+    // Under the lock: an empty file means this entry is the first line of
+    // a fresh `log.jsonl` (first use, or just after rotation). The chain
+    // records that, so `verify` knows which entries each file must hold
+    // without trusting the mere presence of `log.jsonl.1`.
+    let first_line = file.metadata().map(|m| m.len() == 0).unwrap_or(false);
     let write_result = (&file)
         .write_all(line.as_bytes())
         .map_err(|e| LogError::Io {
@@ -201,7 +206,7 @@ fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result
     if write_result.is_ok()
         && let Some(root) = project_of(path)
     {
-        crate::git_log::append(&root, &json_line, entry.ts);
+        crate::git_log::append(&root, &json_line, entry.ts, first_line);
     }
     // Best-effort unlock; the lock is also released when `file` is dropped.
     let _ = FileExt::unlock(&file);
