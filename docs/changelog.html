@@ -11,7 +11,10 @@
     */
     html {
       color: #1a1a1a;
+      color: light-dark(#1a1a1a, #fdfdfd);
       background-color: #fdfdfd;
+      background-color: light-dark(#fdfdfd, #1a1a1a);
+      color-scheme: light dark;
     }
     body {
       margin: 0 auto;
@@ -34,31 +37,11 @@
         font-size: 1.8em;
       }
     }
-    @media print {
-      html {
-        background-color: white;
-      }
-      body {
-        background-color: transparent;
-        color: black;
-        font-size: 12pt;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }
     p {
       margin: 1em 0;
     }
-    a {
-      color: #1a1a1a;
-    }
-    a:visited {
-      color: #1a1a1a;
+    a, a:visited {
+      color: inherit;
     }
     img {
       max-width: 100%;
@@ -87,8 +70,11 @@
     blockquote {
       margin: 1em 0 1em 1.7em;
       padding-left: 1em;
-      border-left: 2px solid #e6e6e6;
+      border-left: 2px solid;
+      border-color: #e6e6e6;
+      border-color: light-dark(#e6e6e6, #4c4c4c);
       color: #606060;
+      color: light-dark(#606060, #b6b6b6);
     }
     code {
       white-space: pre-wrap;
@@ -112,7 +98,7 @@
     }
     hr {
       border: none;
-      border-top: 1px solid #1a1a1a;
+      border-top: 1px solid currentColor;
       height: 1px;
       margin: 1em 0;
     }
@@ -129,11 +115,11 @@
     }
     tbody {
       margin-top: 0.5em;
-      border-top: 1px solid #1a1a1a;
-      border-bottom: 1px solid #1a1a1a;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
     }
     th {
-      border-top: 1px solid #1a1a1a;
+      border-top: 1px solid currentColor;
       padding: 0.25em 0.5em 0.25em 0.5em;
     }
     td {
@@ -156,6 +142,12 @@
       text-decoration: none;
     }
     span.smallcaps{font-variant: small-caps;}
+    em, em em em, em em em em em {
+      font-style: italic;
+    }
+    em em, em em em em {
+      font-style: normal;
+    }
     div.columns{display: flex; gap: 1.5em;}
     div.column{flex: auto;}
     @media screen {
@@ -172,7 +164,6 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
     /* CSS for syntax highlighting */
     html { -webkit-text-size-adjust: 100%; }
     pre > code.sourceCode { white-space: pre; position: relative; }
@@ -238,7 +229,27 @@
     code span.va { color: #19177c; } /* Variable */
     code span.vs { color: #4070a0; } /* VerbatimString */
     code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-  </style>
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }  </style>
   <link rel="stylesheet" href="./web.css" />
 </head>
 <body>
@@ -251,7 +262,7 @@
   <a href="./docs/">Docs</a>
 </nav>
 <header>
-  <div class="web-kicker">Phronesis documentation · v0.42.1</div>
+  <div class="web-kicker">Phronesis documentation · v0.43.0</div>
 </header>
 <header id="title-block-header">
 <h1 class="title">Phronesis — Changelog</h1>
@@ -261,80 +272,82 @@
 <li><a href="#changelog" id="toc-changelog">Changelog</a>
 <ul>
 <li><a href="#unreleased" id="toc-unreleased">[Unreleased]</a></li>
-<li><a href="#release-notes-section">[0.42.1]</a></li>
-<li><a href="#release-notes-section-1">[0.42.0] - 2026-11-26</a></li>
-<li><a href="#section" id="toc-section">[0.41.1]</a></li>
-<li><a href="#section-1" id="toc-section-1">[0.41.0] -
+<li><a href="#section" id="toc-section">[0.43.0] - 2026-12-12</a></li>
+<li><a href="#section-1" id="toc-section-1">[0.42.1]</a></li>
+<li><a href="#section-2" id="toc-section-2">[0.42.0] -
+2026-11-26</a></li>
+<li><a href="#section-3" id="toc-section-3">[0.41.1]</a></li>
+<li><a href="#section-4" id="toc-section-4">[0.41.0] -
 2026-11-03</a></li>
-<li><a href="#section-2" id="toc-section-2">[0.40.0] -
+<li><a href="#section-5" id="toc-section-5">[0.40.0] -
 2026-10-29</a></li>
-<li><a href="#section-3" id="toc-section-3">[0.39.0] -
+<li><a href="#section-6" id="toc-section-6">[0.39.0] -
 2026-10-18</a></li>
-<li><a href="#section-4" id="toc-section-4">[0.38.0] -
+<li><a href="#section-7" id="toc-section-7">[0.38.0] -
 2026-10-08</a></li>
-<li><a href="#section-5" id="toc-section-5">[0.37.2] -
+<li><a href="#section-8" id="toc-section-8">[0.37.2] -
 2026-10-04</a></li>
-<li><a href="#section-6" id="toc-section-6">[0.37.1] -
+<li><a href="#section-9" id="toc-section-9">[0.37.1] -
 2026-10-02</a></li>
-<li><a href="#section-7" id="toc-section-7">[0.37.0] -
+<li><a href="#section-10" id="toc-section-10">[0.37.0] -
 2026-10-02</a></li>
-<li><a href="#section-8" id="toc-section-8">[0.36.0] -
+<li><a href="#section-11" id="toc-section-11">[0.36.0] -
 2026-09-28</a></li>
-<li><a href="#section-9" id="toc-section-9">[0.35.0] -
+<li><a href="#section-12" id="toc-section-12">[0.35.0] -
 2026-09-21</a></li>
-<li><a href="#section-10" id="toc-section-10">[0.34.0] -
+<li><a href="#section-13" id="toc-section-13">[0.34.0] -
 2026-09-17</a></li>
-<li><a href="#section-11" id="toc-section-11">[0.33.0] -
+<li><a href="#section-14" id="toc-section-14">[0.33.0] -
 2026-09-11</a></li>
-<li><a href="#section-12" id="toc-section-12">[0.32.0] -
+<li><a href="#section-15" id="toc-section-15">[0.32.0] -
 2026-08-31</a></li>
-<li><a href="#section-13" id="toc-section-13">[0.31.1] -
+<li><a href="#section-16" id="toc-section-16">[0.31.1] -
 2026-08-24</a></li>
-<li><a href="#section-14" id="toc-section-14">[0.31.0] -
+<li><a href="#section-17" id="toc-section-17">[0.31.0] -
 2026-08-24</a></li>
-<li><a href="#section-15" id="toc-section-15">[0.29.0] -
+<li><a href="#section-18" id="toc-section-18">[0.29.0] -
 2026-08-16</a></li>
-<li><a href="#section-16" id="toc-section-16">[0.26.0] -
+<li><a href="#section-19" id="toc-section-19">[0.26.0] -
 2026-08-09</a></li>
-<li><a href="#section-17" id="toc-section-17">[0.25.0] -
+<li><a href="#section-20" id="toc-section-20">[0.25.0] -
 2026-08-01</a></li>
-<li><a href="#section-18" id="toc-section-18">[0.24.0] -
+<li><a href="#section-21" id="toc-section-21">[0.24.0] -
 2026-07-31</a></li>
-<li><a href="#section-19" id="toc-section-19">[0.23.1] -
+<li><a href="#section-22" id="toc-section-22">[0.23.1] -
 2026-07-30</a></li>
-<li><a href="#section-20" id="toc-section-20">[0.23.0] -
+<li><a href="#section-23" id="toc-section-23">[0.23.0] -
 2026-07-30</a></li>
-<li><a href="#section-21" id="toc-section-21">[0.22.0] -
+<li><a href="#section-24" id="toc-section-24">[0.22.0] -
 2026-07-25</a></li>
-<li><a href="#section-22" id="toc-section-22">[0.20.0] -
+<li><a href="#section-25" id="toc-section-25">[0.20.0] -
 2026-07-13</a></li>
-<li><a href="#section-23" id="toc-section-23">[0.19.0] -
+<li><a href="#section-26" id="toc-section-26">[0.19.0] -
 2026-07-12</a></li>
-<li><a href="#section-24" id="toc-section-24">[0.18.0] -
+<li><a href="#section-27" id="toc-section-27">[0.18.0] -
 2026-07-11</a></li>
-<li><a href="#section-25" id="toc-section-25">[0.17.1] -
+<li><a href="#section-28" id="toc-section-28">[0.17.1] -
 2026-07-06</a></li>
-<li><a href="#section-26" id="toc-section-26">0.17.0 -
+<li><a href="#section-29" id="toc-section-29">0.17.0 -
 2026-07-04</a></li>
-<li><a href="#section-27" id="toc-section-27">0.16.2 -
+<li><a href="#section-30" id="toc-section-30">0.16.2 -
 2026-07-03</a></li>
-<li><a href="#section-28" id="toc-section-28">[0.16.1] -
+<li><a href="#section-31" id="toc-section-31">[0.16.1] -
 2026-07-03</a></li>
-<li><a href="#section-29" id="toc-section-29">[0.16.0] -
+<li><a href="#section-32" id="toc-section-32">[0.16.0] -
 2026-07-03</a></li>
-<li><a href="#section-30" id="toc-section-30">[0.15.0] -
+<li><a href="#section-33" id="toc-section-33">[0.15.0] -
 2026-06-24</a></li>
-<li><a href="#section-31" id="toc-section-31">0.14.0 -
+<li><a href="#section-34" id="toc-section-34">0.14.0 -
 2026-06-21</a></li>
-<li><a href="#section-32" id="toc-section-32">0.13.2 -
+<li><a href="#section-35" id="toc-section-35">0.13.2 -
 2026-06-20</a></li>
-<li><a href="#section-33" id="toc-section-33">0.13.1 -
+<li><a href="#section-36" id="toc-section-36">0.13.1 -
 2026-06-20</a></li>
-<li><a href="#section-34" id="toc-section-34">0.13.0 -
+<li><a href="#section-37" id="toc-section-37">0.13.0 -
 2026-06-20</a></li>
-<li><a href="#section-35" id="toc-section-35">0.12.0 -
+<li><a href="#section-38" id="toc-section-38">0.12.0 -
 2026-06-19</a></li>
-<li><a href="#section-36" id="toc-section-36">0.11.0 -
+<li><a href="#section-39" id="toc-section-39">0.11.0 -
 2026-06-13</a></li>
 <li><a href="#known-follow-ups-specs-landed-implementation-deferred"
 id="toc-known-follow-ups-specs-landed-implementation-deferred">Known
@@ -350,11 +363,109 @@ follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a
 Changelog</a>. This project is pre-1.0: while <code>0.x</code>, MINOR
 versions may carry breaking changes.</p>
 <h2 id="unreleased">[Unreleased]</h2>
-<h2 id="release-notes-section">[0.42.1]</h2>
+<h2 id="section">[0.43.0] - 2026-12-12</h2>
+<p>All five workspace crates advance from 0.42.1 to 0.43.0 together.
+This release adds host-owned effect observations, opt-in late-rule
+matching against existing facts, fail-closed governance discovery, and
+MCP rule-persistence and guard fixes.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li><strong><code>ReteNetwork::add_rule_matching_existing</code> (core
+crate, <a
+href="https://github.com/awaterma/phronesis/pull/187">#187</a>).</strong>
+Adds a rule and matches it against the facts already in working memory,
+putting those matches on the agenda as if the rule had come first.
+<code>add_rule</code> is unchanged: a rule added that way still matches
+only facts asserted afterwards, which embedding hosts rely on. Only the
+network states the call creates are filled, so a condition pattern
+shared with a rule added earlier through <code>add_rule</code> keeps
+that rule’s view of the facts.</li>
+<li><strong>Effect observations (<a
+href="https://github.com/awaterma/phronesis/pull/185">#185</a>).</strong>
+New MCP tool <code>observe_effect</code> runs an observer configured in
+<code>.phronesis/observers.json</code> and records the host-owned fact
+<code>observed_effect(operation, binding, state)</code>, where state is
+<code>committed</code>, <code>rejected</code>, <code>no_effect</code>,
+or <code>unavailable</code>. <code>phronesis-governance</code> gains the
+<code>effect</code> module (<code>EffectObservation</code>,
+<code>EffectObserver</code>, <code>OperationRef</code>). The server now
+exposes 42 tools.</li>
+<li><strong><code>.phronesis/observers.json</code> is a guarded trust
+anchor (<a
+href="https://github.com/awaterma/phronesis/pull/185">#185</a>).</strong>
+The <code>llm</code> pack gains
+<code>block-agent-write-to-effect-observers</code> for file-tool writes,
+and the shell-write warning covers the file. Run
+<code>phr-mcp init --rules-only</code> to add the rule to an existing
+project.</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li><strong><code>observed_effect</code> is host-owned (<a
+href="https://github.com/awaterma/phronesis/pull/185">#185</a>).</strong>
+MCP <code>assert_fact</code> refuses that exact predicate and Rhai
+predicate providers may not emit it. No prefix is reserved: predicates
+beginning <code>effect_</code> are unaffected.</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li><strong>Hooks fail closed when governance cannot be probed (<a
+href="https://github.com/awaterma/phronesis/issues/184">#184</a>, <a
+href="https://github.com/awaterma/phronesis/pull/190">#190</a>).</strong>
+Root discovery now runs in a single three-way pass
+(<code>Governed</code>, <code>Ungoverned</code>,
+<code>ProbeError</code>). When a permission or I/O error hides
+<code>.phronesis/</code>, its <code>packs/</code> directory, a linked
+worktree’s <code>.git</code> pointer or main checkout, or a
+non-traversable ancestor, <code>pre-check</code> blocks (exit 2),
+<code>post-check</code> warns (exit 1), and <code>codex-hook</code>
+denies <code>PreToolUse</code> and warns on <code>PostToolUse</code>
+(reported on stderr / hook JSON only, since <code>.phronesis/</code>
+cannot be reached for <code>log.jsonl</code>) instead of falling back to
+an outer project or treating the tree as ungoverned. Genuinely
+ungoverned directories still pass; setting
+<code>PHRONESIS_PROJECT_ROOT=&lt;dir&gt;</code> probes only that
+directory without walking ancestors (useful when an unrelated unreadable
+ancestor exists).</li>
+<li><strong>A rule added over MCP no longer loses the next fact’s match
+(<a
+href="https://github.com/awaterma/phronesis/pull/185">#185</a>).</strong>
+With autopersist on, <code>add_rule</code> saved the rule and the next
+tool call re-read the file, removed every disk-managed rule, and added
+it again. Any match not yet fired was dropped, so add rule, assert fact,
+<code>fire_rules</code> returned nothing, and adding one rule discarded
+the pending matches of all others. Rules whose definition is unchanged
+now stay in the network.</li>
+<li><strong><code>fire_rules</code> reports <code>guard_errors</code>
+(<a
+href="https://github.com/awaterma/phronesis/pull/185">#185</a>).</strong>
+A <code>__script__</code> guard that cannot be evaluated still fires its
+rule (fail closed). The result now lists each such rule as
+<code>{rule_id, error}</code>, so a caller that reads a firing as
+permission can tell it was not judged. The list is empty when every
+guard evaluated.</li>
+</ul>
+<h3 id="maintenance">Maintenance</h3>
+<ul>
+<li><strong>Break import cycles and clear audit defect hits (<a
+href="https://github.com/awaterma/phronesis/pull/188">#188</a>).</strong>
+Broke three internal import cycles (<code>variable_binding</code> ↔︎
+<code>wme</code>, <code>audit::engine</code> ↔︎ <code>audit::run</code>,
+<code>journey::journal</code> ↔︎ <code>outcomes::derive</code>), switched
+<code>phr-mcp metrics --out</code> to <code>tokio::fs</code>, and added
+the missing assertion to
+<code>strip_handles_unbalanced_input_gracefully</code>.</li>
+<li><strong>Docs site dependencies (<a
+href="https://github.com/awaterma/phronesis/pull/183">#183</a>).</strong>
+Bump <code>addressable</code> from 2.9.2 to 2.10.0 in
+<code>docs/Gemfile.lock</code> and refresh the generated rule catalogue
+and rendered changelog to <code>v0.43.0</code>.</li>
+</ul>
+<h2 id="section-1">[0.42.1]</h2>
 <p>All five workspace crates advance from 0.42.0 to 0.42.1 together.
 This release updates the MCP SDK and hardens protocol and performance
 regression coverage.</p>
-<h3 id="release-notes-changed">Changed</h3>
+<h3 id="changed-1">Changed</h3>
 <ul>
 <li><strong>MCP SDK migration (<a
 href="https://github.com/awaterma/phronesis/pull/175">#175</a>).</strong>
@@ -376,7 +487,7 @@ properties, required fields, and types are preserved. Typed schemas
 declare JSON Schema draft 2020-12; parameterless tools retain their
 empty object schemas.</li>
 </ul>
-<h3 id="release-notes-tests-and-maintenance">Tests and maintenance</h3>
+<h3 id="tests-and-maintenance">Tests and maintenance</h3>
 <ul>
 <li>Add subprocess wire-contract tests for initialization, protocol
 negotiation, successful calls, exact error envelopes, and the complete
@@ -394,8 +505,8 @@ runtime speedup.</li>
 <li>Document the MCP wire contract and refresh the generated rule
 catalogue’s version stamp to v0.42.1.</li>
 </ul>
-<h2 id="release-notes-section-1">[0.42.0] - 2026-11-26</h2>
-<h3 id="release-notes-embedding-hosts">Embedding hosts</h3>
+<h2 id="section-2">[0.42.0] - 2026-11-26</h2>
+<h3 id="embedding-hosts">Embedding hosts</h3>
 <ul>
 <li>Add <code>execute_agenda_items_for_fact</code> and
 <code>ExecutedActivation</code> under <code>embedding-host</code>,
@@ -415,7 +526,7 @@ heap pop to avoid a full selection scan.</li>
 <li>Record atomic fact deltas, test fault injection, and mutation
 observers as proposed follow-ups, without adding those APIs.</li>
 </ul>
-<h3 id="release-notes-added">Added</h3>
+<h3 id="added-1">Added</h3>
 <ul>
 <li><strong>First governed session onboarding.</strong> A disposable
 Rust tutorial demonstrates test-first development: a behavioral
@@ -433,18 +544,18 @@ isolated adapter probe reports allow/block evidence separately from host
 observation; a successful probe does not establish that host hooks
 ran.</li>
 </ul>
-<h3 id="release-notes-development-guidance">Development guidance</h3>
+<h3 id="development-guidance">Development guidance</h3>
 <ul>
 <li>Add reviewed TDD guidance, a source-edit warning rule, and a durable
 context capsule for features and bug fixes. These reminders do not prove
 test-first chronology; retrospective regression checks must be
 identified as such.</li>
 </ul>
-<h2 id="section">[0.41.1]</h2>
+<h2 id="section-3">[0.41.1]</h2>
 <p>This patch release fixes incremental RETE matching and Rust
 unsafe-code auditing. It adds no new public APIs or rule formats. All
 five workspace crates advance from 0.41.0 to 0.41.1 together.</p>
-<h3 id="fixed">Fixed</h3>
+<h3 id="fixed-1">Fixed</h3>
 <ul>
 <li><strong>Immediate multi-condition rule activation (<a
 href="https://github.com/awaterma/phronesis/issues/159">#159</a>).</strong>
@@ -476,7 +587,7 @@ module comments, and comments belonging to outer scopes cannot
 incorrectly justify an unsafe block. Existing adjacent and direct-body
 comment behavior is retained.</li>
 </ul>
-<h3 id="tests-and-maintenance">Tests and maintenance</h3>
+<h3 id="tests-and-maintenance-1">Tests and maintenance</h3>
 <ul>
 <li>Added 25 beta-propagation regressions covering all six
 three-condition and all 24 four-condition fact-arrival permutations,
@@ -518,8 +629,8 @@ advisory audit. Long-running rule-churn memory growth was not
 benchmarked. See the validation report for scope, executed checks, and
 remaining limitations.</li>
 </ul>
-<h2 id="section-1">[0.41.0] - 2026-11-03</h2>
-<h3 id="added">Added</h3>
+<h2 id="section-4">[0.41.0] - 2026-11-03</h2>
+<h3 id="added-2">Added</h3>
 <ul>
 <li><strong>Embeddable governance core</strong>
 (<code>phronesis-governance</code>): strict v1/v2 policy parsing and
@@ -535,7 +646,7 @@ TODO marker.</li>
 <li>A 23-case CLI/MCP differential runner and characterization tests for
 existing hook, parser, persistence, and capsule behavior.</li>
 </ul>
-<h3 id="changed">Changed</h3>
+<h3 id="changed-2">Changed</h3>
 <ul>
 <li>MCP adapters use the shared governance policy, composition, capsule,
 and decision helpers while retaining host-owned I/O, persistence,
@@ -543,7 +654,7 @@ lifecycle, error rendering, and persistent server sessions.</li>
 <li>All five publishable crates are explicitly members of the shared
 release version group.</li>
 </ul>
-<h3 id="fixed-1">Fixed</h3>
+<h3 id="fixed-2">Fixed</h3>
 <ul>
 <li>Differential checks capture and compare MCP stderr and natural exit
 status, drain output during calls and shutdown, and enforce bounded
@@ -561,8 +672,8 @@ The CLI/MCP compatibility cases pass, but finite differential coverage
 is not proof of equivalence for every input. No policy-file migration is
 required by this extraction.</li>
 </ul>
-<h2 id="section-2">[0.40.0] - 2026-10-29</h2>
-<h3 id="added-1">Added</h3>
+<h2 id="section-5">[0.40.0] - 2026-10-29</h2>
+<h3 id="added-3">Added</h3>
 <ul>
 <li><strong>Go support</strong> (<code>phr-mcp init --packs go</code>),
 built as a bundled language pack on the same contract external packs
@@ -609,7 +720,7 @@ for tools that print a line per test but no totals
 when a line failed or the run exited 0, so a run that died after some
 tests passed is never a pass.</li>
 </ul>
-<h3 id="fixed-2">Fixed</h3>
+<h3 id="fixed-3">Fixed</h3>
 <ul>
 <li><code>pack remove</code> refuses on non-Unix platforms without
 touching the pack store until directory-anchored removal is available
@@ -634,8 +745,8 @@ compile verdict, so it could not record a real compile error or a clean
 build. It now refuses only output that grounds nothing
 (<code>compile_unknown</code>).</li>
 </ul>
-<h2 id="section-3">[0.39.0] - 2026-10-18</h2>
-<h3 id="added-2">Added</h3>
+<h2 id="section-6">[0.39.0] - 2026-10-18</h2>
+<h3 id="added-4">Added</h3>
 <ul>
 <li><p><strong><code>docs/FOR_AGENTS.md</code>, a discovery guide for AI
 coding agents</strong> deciding whether to use Phronesis on another
@@ -656,7 +767,7 @@ uncommitted edit affects. <code>limit</code> caps the list (default 100;
 static reach is transitive) and <code>total_tests</code> always reports
 the full count.</p></li>
 </ul>
-<h3 id="changed-1">Changed</h3>
+<h3 id="changed-3">Changed</h3>
 <ul>
 <li><strong><code>graph query</code> / <code>query_code_graph</code>
 accept bare names.</strong> An argument with no <code>*</code> or
@@ -681,7 +792,7 @@ summary.</li>
 <li><code>phronesis-mcp</code> crate description and keywords now
 mention the code graph and AI agents.</li>
 </ul>
-<h3 id="fixed-3">Fixed</h3>
+<h3 id="fixed-4">Fixed</h3>
 <ul>
 <li><strong>Codex <code>PreCompact</code> and <code>PostCompact</code>
 hooks return responses Codex accepts.</strong> Phronesis answered both
@@ -697,8 +808,8 @@ and value where only the values were used (<code>for_kv_map</code>,
 rustc 1.97). No behaviour change; CI’s clippy runs on MSRV 1.90 and did
 not see it. (#147)</li>
 </ul>
-<h2 id="section-4">[0.38.0] - 2026-10-08</h2>
-<h3 id="added-3">Added</h3>
+<h2 id="section-7">[0.38.0] - 2026-10-08</h2>
+<h3 id="added-5">Added</h3>
 <ul>
 <li><strong><code>query_code_graph</code> explains empty
 answers.</strong> A query that matches no edges now returns structured
@@ -713,7 +824,7 @@ the Rust ↔︎ Rhai graph edges (<code>exposes</code>,
 <code>calls</code>, <code>rhai_emits_predicate</code>), the relations
 derived from them, and the limits of the static analysis.</li>
 </ul>
-<h3 id="changed-2">Changed</h3>
+<h3 id="changed-4">Changed</h3>
 <ul>
 <li><strong><code>warn-empty-test</code> recognises more assertions and
 joins the audit.</strong> A <code>#[should_panic]</code> test (with or
@@ -726,8 +837,8 @@ The Rust pack’s rule now sets <code>"audit": true</code>, so
 <code>phr-mcp audit</code> reports empty tests across the tree; run
 <code>phr-mcp init --rules-only</code> to pick it up.</li>
 </ul>
-<h2 id="section-5">[0.37.2] - 2026-10-04</h2>
-<h3 id="fixed-4">Fixed</h3>
+<h2 id="section-8">[0.37.2] - 2026-10-04</h2>
+<h3 id="fixed-5">Fixed</h3>
 <ul>
 <li><strong>Decisions that <code>enforces:</code> an OR rule link to
 it.</strong> <code>rules.json</code> OR clauses unfold into
@@ -742,8 +853,8 @@ identity now normalises to the base id (a strict
 <code>wiki-drift</code>, and audit’s <code>--rule</code> near-miss
 suggestions. (#136)</li>
 </ul>
-<h2 id="section-6">[0.37.1] - 2026-10-02</h2>
-<h3 id="fixed-5">Fixed</h3>
+<h2 id="section-9">[0.37.1] - 2026-10-02</h2>
+<h3 id="fixed-6">Fixed</h3>
 <ul>
 <li><strong><code>phronesis-mcp</code> compiles on Windows
 again.</strong> The redirected-output evidence path called the
@@ -755,8 +866,8 @@ redirected-output signal instead of failing to compile, and a
 <code>windows-latest</code> so cfg-gating breaks surface at PR
 time.</li>
 </ul>
-<h2 id="section-7">[0.37.0] - 2026-10-02</h2>
-<h3 id="added-4">Added</h3>
+<h2 id="section-10">[0.37.0] - 2026-10-02</h2>
+<h3 id="added-6">Added</h3>
 <ul>
 <li><p><strong>Java coverage evidence.</strong> Java method and
 constructor regions use JaCoCo XML per-test reports, imported with
@@ -895,7 +1006,7 @@ journaled as <code>proof_unbound</code> rather than dropped. Bound
 <code>verification_result</code> records (SPEC-property-ontology §2) are
 still produced only by the artifact pipeline.</p></li>
 </ul>
-<h3 id="changed-3">Changed</h3>
+<h3 id="changed-5">Changed</h3>
 <ul>
 <li><strong>Visibility tightened across <code>src/init/</code> and
 <code>src/audit/</code></strong> (<code>pub(crate)</code> to
@@ -904,7 +1015,7 @@ calls in the init writers — hidden from
 <code>enforce-no-unwrap-in-src</code> while the module was one file —
 are replaced with <code>?</code> or a named <code>expect()</code>.</li>
 </ul>
-<h3 id="fixed-6">Fixed</h3>
+<h3 id="fixed-7">Fixed</h3>
 <ul>
 <li><p><strong>CI-stable limited-read guard.</strong> The action-log
 latency regression test asserts a machine-relative ratio against a full
@@ -943,8 +1054,8 @@ at pre-check, and stamps the record with <code>repo_dir</code>. Relative
 paths, unrelated repositories, and shell forms the parser does not model
 still fall back to the project root.</p></li>
 </ul>
-<h2 id="section-8">[0.36.0] - 2026-09-28</h2>
-<h3 id="changed-4">Changed</h3>
+<h2 id="section-11">[0.36.0] - 2026-09-28</h2>
+<h3 id="changed-6">Changed</h3>
 <ul>
 <li><p><strong><code>init.rs</code> and <code>audit.rs</code> are now
 directory modules.</strong> The two largest files in
@@ -970,7 +1081,7 @@ exporter.</strong> The <code>metrics</code> feature is on by default, so
 build without the HTTP stack is still available with
 <code>--no-default-features --features rhai</code>.</p></li>
 </ul>
-<h3 id="fixed-7">Fixed</h3>
+<h3 id="fixed-8">Fixed</h3>
 <ul>
 <li><p><strong>A benign Python property body could be refused for
 “interpolating outside a string” when the value only ever sat inside a
@@ -1733,8 +1844,8 @@ While the file does not load, the hooks still allow edits to
 rule-writing tools refuse rather than overwrite it. A broken layer file
 outside <code>.phronesis/</code> must be fixed by a human.</li>
 </ul>
-<h2 id="section-9">[0.35.0] - 2026-09-21</h2>
-<h3 id="added-5">Added</h3>
+<h2 id="section-12">[0.35.0] - 2026-09-21</h2>
+<h3 id="added-7">Added</h3>
 <ul>
 <li><p><strong>Agent lifecycle events from Claude Code.</strong> A new
 <code>phr-mcp claude-hook &lt;Event&gt;</code> adapter records prompts
@@ -1865,7 +1976,7 @@ carries an example rule, <code>suggest-name-the-work-item</code>, that
 nudges an agent to ask which bug or spec a session is for when no work
 item is open; it is an example to copy, not a packaged rule.</p></li>
 </ul>
-<h3 id="fixed-8">Fixed</h3>
+<h3 id="fixed-9">Fixed</h3>
 <ul>
 <li><code>scrub-payload</code> residual-risk detection now treats the
 third slash of a <code>file:///absolute/path</code> URL as a path
@@ -1912,8 +2023,8 @@ on the first such rule, taking every journey fact with it, and reads
 lifecycle records as odd <code>__lifecycle</code> tool records that
 shift positional windows.</li>
 </ul>
-<h2 id="section-10">[0.34.0] - 2026-09-17</h2>
-<h3 id="added-6">Added</h3>
+<h2 id="section-13">[0.34.0] - 2026-09-17</h2>
+<h3 id="added-8">Added</h3>
 <ul>
 <li><p>Non-destructive <code>init --rules-only</code> starter syncing
 with a recorded baseline, local override/deletion preservation, and
@@ -1922,8 +2033,8 @@ conflict warnings.</p></li>
 forwarding-closure backing detection. Graph format 21 invalidates older
 extraction caches.</p></li>
 </ul>
-<h2 id="section-11">[0.33.0] - 2026-09-11</h2>
-<h3 id="added-7">Added</h3>
+<h2 id="section-14">[0.33.0] - 2026-09-11</h2>
+<h3 id="added-9">Added</h3>
 <ul>
 <li><strong>Java structural graph extraction for Maven and
 Bazel.</strong> Java modules are declared packages within build units;
@@ -1936,8 +2047,8 @@ declaration cache reuses unchanged parses across hook processes;
 <code>state</code> reports it and <code>clean --cache</code> removes
 it.</li>
 </ul>
-<h2 id="section-12">[0.32.0] - 2026-08-31</h2>
-<h3 id="added-8">Added</h3>
+<h2 id="section-15">[0.32.0] - 2026-08-31</h2>
+<h3 id="added-10">Added</h3>
 <ul>
 <li><strong>Optional Prometheus metrics exporter.</strong> The new
 <code>phronesis-metrics</code> crate derives bounded OpenMetrics
@@ -1948,8 +2059,8 @@ textfile, and loopback-only HTTP export through
 never exposed as labels, rule-id cardinality is capped, and non-loopback
 listeners are rejected unconditionally.</li>
 </ul>
-<h2 id="section-13">[0.31.1] - 2026-08-24</h2>
-<h3 id="fixed-9">Fixed</h3>
+<h2 id="section-16">[0.31.1] - 2026-08-24</h2>
+<h3 id="fixed-10">Fixed</h3>
 <ul>
 <li><strong>Whole-tree audits no longer silently suppress rules with
 builtin path guards.</strong> <code>audit_codebase</code> and
@@ -1960,8 +2071,8 @@ extension facts. Unsupported Rhai or binding-dependent guards now
 produce a diagnostic instead of making the affected audit rule appear
 clean. Fixes #52.</li>
 </ul>
-<h2 id="section-14">[0.31.0] - 2026-08-24</h2>
-<h3 id="added-9">Added</h3>
+<h2 id="section-17">[0.31.0] - 2026-08-24</h2>
+<h3 id="added-11">Added</h3>
 <ul>
 <li><p><strong>New opt-in <code>python-patterns</code> pack</strong>
 (<code>phr-mcp init --packs python,python-patterns</code>; alias
@@ -2069,7 +2180,7 @@ the <code>swift:project</code> fallback with the filename/directory test
 heuristic.</li>
 </ul></li>
 </ul>
-<h3 id="changed-5">Changed</h3>
+<h3 id="changed-7">Changed</h3>
 <ul>
 <li><p><strong>Review hardening makes integration contracts
 explicit.</strong> CI now runs the blocking Phronesis audit in addition
@@ -2159,8 +2270,8 @@ old blocking rule on disk until they re-run
 <code>phr-mcp init --rules-only --force --packs confidence</code>
 (existing project rule files are not rewritten automatically).</p></li>
 </ul>
-<h2 id="section-15">[0.29.0] - 2026-08-16</h2>
-<h3 id="changed-6">Changed</h3>
+<h2 id="section-18">[0.29.0] - 2026-08-16</h2>
+<h3 id="changed-8">Changed</h3>
 <ul>
 <li><p><strong>Breaking (library API):
 <code>graph::sync::SaveOutcome</code> gained a <code>diagnostics</code>
@@ -2185,7 +2296,7 @@ the trade: an unrelated <code>.rs</code> edit no longer refreshes
 <em>inferred</em> bindings, which are heuristics recomputed at the next
 rebuild. Explicitly declared bindings are unaffected.</p></li>
 </ul>
-<h3 id="added-10">Added</h3>
+<h3 id="added-12">Added</h3>
 <ul>
 <li><p><strong>Opt-in Rust ownership evidence (query-only).</strong> The
 structural graph can now record where Rust source clones, filters,
@@ -2230,7 +2341,7 @@ backup, and sensitive <code>.phronesis</code> state;
 <code>phr-mcp clean --cache</code> removes only rebuildable graph
 artifacts.</p></li>
 </ul>
-<h3 id="fixed-10">Fixed</h3>
+<h3 id="fixed-11">Fixed</h3>
 <ul>
 <li><strong>Graph diagnostics no longer erase valid configuration
 structure.</strong> YAML duplicate-key detection respects sequence-item
@@ -2277,8 +2388,8 @@ crate root, where that is the correct target.</li>
 function bodies, so a file whose source visibly imported a module could
 show no edge to it — understating fan-in and hiding import cycles.</li>
 </ul>
-<h2 id="section-16">[0.26.0] - 2026-08-09</h2>
-<h3 id="added-11">Added</h3>
+<h2 id="section-19">[0.26.0] - 2026-08-09</h2>
+<h3 id="added-13">Added</h3>
 <ul>
 <li><strong>Rule-to-code staleness bindings.</strong> Conservative,
 unqualified call-shaped literals in rules bind to locally defined
@@ -2302,7 +2413,7 @@ and attaches <code>phr-mcp</code> archives for Linux x86-64, macOS Apple
 Silicon, and Windows x86-64 after release-plz creates the matching
 package release.</li>
 </ul>
-<h3 id="changed-7">Changed</h3>
+<h3 id="changed-9">Changed</h3>
 <ul>
 <li><strong>The complete language-agnostic platform is now the
 default.</strong> <code>init</code> and every non-<code>none</code> pack
@@ -2336,8 +2447,8 @@ evidence never demotes a block. Direct rule-file edits and MCP rule
 mutations reconcile bindings without advancing the graph
 generation.</li>
 </ul>
-<h2 id="section-17">[0.25.0] - 2026-08-01</h2>
-<h3 id="changed-8">Changed</h3>
+<h2 id="section-20">[0.25.0] - 2026-08-01</h2>
+<h3 id="changed-10">Changed</h3>
 <ul>
 <li><p><strong><code>init::Pack</code> is
 <code>#[non_exhaustive]</code>.</strong> Adding a pack is this crate’s
@@ -2355,7 +2466,7 @@ Nothing inside the workspace changes, since
 <code>#[non_exhaustive]</code> does not constrain the defining
 crate.</p></li>
 </ul>
-<h3 id="added-12">Added</h3>
+<h3 id="added-14">Added</h3>
 <ul>
 <li><strong>Token-aware durable context (opt-in).</strong> A project
 that creates <code>.phronesis/context.json</code> gets deterministic,
@@ -2399,7 +2510,7 @@ bytes, estimated tokens, per-kind omission counts, capsule ids, latency,
 and a raw-truncation flag — no bodies, fact arguments, or user content,
 and no claim about whether the model read or followed anything.</li>
 </ul>
-<h3 id="changed-9">Changed</h3>
+<h3 id="changed-11">Changed</h3>
 <ul>
 <li><strong>Context packing splits Markdown on <code>##</code> sections,
 not blank lines.</strong> The section — heading, lead-in, and the list
@@ -2415,7 +2526,7 @@ is the one place opt-out behavior differs from before: a
 <code>durable.md</code> over 64 KiB now yields no context where it
 previously yielded a 4 KiB truncation.</li>
 </ul>
-<h3 id="fixed-11">Fixed</h3>
+<h3 id="fixed-12">Fixed</h3>
 <ul>
 <li><strong>cargo-nextest runs grounded no test signal.</strong> The
 cargo toolchain def accepted <code>cargo nextest</code>, but its only
@@ -2498,8 +2609,8 @@ charter reports graph freshness as a state line only.</li>
 <li><code>per_test</code> extraction remains libtest-only, so the
 known-bug registry does not see cargo-nextest per-test results.</li>
 </ul>
-<h2 id="section-18">[0.24.0] - 2026-07-31</h2>
-<h3 id="added-13">Added</h3>
+<h2 id="section-21">[0.24.0] - 2026-07-31</h2>
+<h3 id="added-15">Added</h3>
 <ul>
 <li><strong>TypeScript structural code graphs.</strong> The graph now
 discovers npm package units and extracts <code>.ts</code>,
@@ -2524,8 +2635,8 @@ treated as a clean graph.</li>
 edges, 54 derived edges, 105 resolved imports, and zero skipped items
 across 47 files.</li>
 </ul>
-<h2 id="section-19">[0.23.1] - 2026-07-30</h2>
-<h3 id="fixed-12">Fixed</h3>
+<h2 id="section-22">[0.23.1] - 2026-07-30</h2>
+<h3 id="fixed-13">Fixed</h3>
 <ul>
 <li><strong><code>query_code_graph</code> advertised “Rust only” and a
 stale identity form.</strong> The MCP tool description is what a model
@@ -2542,8 +2653,8 @@ than a malformed query. The description now names both languages, gives
 the current identity form with an example per language, and marks
 <code>calls_api</code> as the Rust-only relation it is.</li>
 </ul>
-<h2 id="section-20">[0.23.0] - 2026-07-30</h2>
-<h3 id="added-14">Added</h3>
+<h2 id="section-23">[0.23.0] - 2026-07-30</h2>
+<h3 id="added-16">Added</h3>
 <ul>
 <li><strong>Structural code-graph facts</strong>
 (<code>structural</code> pack, alias <code>graph</code>). A durable,
@@ -2572,7 +2683,7 @@ providers</strong> — the edited path in the repo-relative form the graph
 keys files by, so provider-emitted facts can join graph facts on a path.
 <code>event.file_path</code> remains the host’s absolute path.</li>
 </ul>
-<h3 id="changed-10">Changed</h3>
+<h3 id="changed-12">Changed</h3>
 <ul>
 <li><strong>Graph identity carries an explicit format stamp.</strong>
 <code>.phronesis/graph.index</code> records the identity scheme it was
@@ -2581,7 +2692,7 @@ rather than fresh, and the next save rebuilds it — content hashes cannot
 detect an identity change, because the files themselves do not
 change.</li>
 </ul>
-<h3 id="fixed-13">Fixed</h3>
+<h3 id="fixed-14">Fixed</h3>
 <ul>
 <li><strong>The <code>PostToolUse</code> graph sensor never ran through
 a real hook.</strong> A traversal guard rejected absolute paths, which
@@ -2637,8 +2748,8 @@ to be committed or hand-edited. An existing graph is detected as
 outdated and rebuilt automatically on the next save, or on demand with
 <code>phr-mcp graph rebuild</code>.</li>
 </ul>
-<h2 id="section-21">[0.22.0] - 2026-07-25</h2>
-<h3 id="added-15">Added</h3>
+<h2 id="section-24">[0.22.0] - 2026-07-25</h2>
+<h3 id="added-17">Added</h3>
 <ul>
 <li><strong>Codex lifecycle integration.</strong>
 <code>phr-mcp codex-hook</code> now implements the current
@@ -2656,7 +2767,7 @@ rules. Multi-file operations expose a once-per-operation
 repository includes a dogfood <code>change_set.rhai</code>
 classifier.</li>
 </ul>
-<h3 id="changed-11">Changed</h3>
+<h3 id="changed-13">Changed</h3>
 <ul>
 <li><strong>Interaction context terminology.</strong> The per-prompt
 context command is now <code>interaction-context</code>;
@@ -2664,7 +2775,7 @@ context command is now <code>interaction-context</code>;
 Rust helpers remain deprecated wrappers. The unrelated markdown
 <code>set_section_context</code> MCP workflow is unchanged.</li>
 </ul>
-<h3 id="fixed-14">Fixed</h3>
+<h3 id="fixed-15">Fixed</h3>
 <ul>
 <li><strong>Contract-grounded hook behavior.</strong> Current snake-case
 payload fields and PascalCase event names are decoded, pre-action
@@ -2675,8 +2786,8 @@ action-log, journey, and grounded outcome data.</li>
 labeled <code>authored</code> and use the payload-corpus envelope
 instead of claiming unverified runtime capture provenance.</li>
 </ul>
-<h2 id="section-22">[0.20.0] - 2026-07-13</h2>
-<h3 id="changed-12">Changed</h3>
+<h2 id="section-25">[0.20.0] - 2026-07-13</h2>
+<h3 id="changed-14">Changed</h3>
 <ul>
 <li><strong>Context-struct API migration.</strong> Four call surfaces
 now group related arguments into explicit input types:
@@ -2695,7 +2806,7 @@ instead of combining same-named methods, and high-complexity paths
 across the engine, hook, journey, and outcome layers use focused helpers
 and input types.</li>
 </ul>
-<h3 id="fixed-15">Fixed</h3>
+<h3 id="fixed-16">Fixed</h3>
 <ul>
 <li><strong>Honest payload scrubbing.</strong> Scrubber construction
 rejects empty, relative, and filesystem-root scrub roots. Scrubbing
@@ -2745,8 +2856,8 @@ class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="
 <span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>    output<span class="op">,</span></span>
 <span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>    command_exit<span class="op">,</span></span>
 <span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="op">}</span>)<span class="op">;</span></span></code></pre></div>
-<h2 id="section-23">[0.19.0] - 2026-07-12</h2>
-<h3 id="added-16">Added</h3>
+<h2 id="section-26">[0.19.0] - 2026-07-12</h2>
+<h3 id="added-18">Added</h3>
 <ul>
 <li><strong><code>PHRONESIS_CAPTURE_DIR</code></strong> — when set,
 pre-check/post-check tee the raw stdin payload to
@@ -2777,8 +2888,8 @@ test suite pins <code>init</code>’s hook wiring to event names that
 actually exist on each host CLI, including a regression pin on the
 0.17.1 <code>BeforeModelRequest</code> incident.</li>
 </ul>
-<h2 id="section-24">[0.18.0] - 2026-07-11</h2>
-<h3 id="added-17">Added</h3>
+<h2 id="section-27">[0.18.0] - 2026-07-11</h2>
+<h3 id="added-19">Added</h3>
 <ul>
 <li><strong>Neutral toolchain outcomes.</strong> Build/test grading is
 no longer cargo-specific: declarative <code>ToolchainDef</code>s
@@ -2809,8 +2920,8 @@ file.</li>
 <li><code>CargoAdapter</code> — cargo grading now flows through the same
 toolchain-def registry as every other toolchain.</li>
 </ul>
-<h2 id="section-25">[0.17.1] - 2026-07-06</h2>
-<h3 id="fixed-16">Fixed</h3>
+<h2 id="section-28">[0.17.1] - 2026-07-06</h2>
+<h3 id="fixed-17">Fixed</h3>
 <ul>
 <li><strong>Gemini CLI turn-context hook never fired.</strong>
 <code>init</code> wired the turn-context hook into
@@ -2826,7 +2937,7 @@ under <code>BeforeAgent</code>, the per-prompt analogue of Claude Code’s
 both CLIs: Claude Code validates the field, Gemini reads only
 <code>additionalContext</code> and ignores the echo.</li>
 </ul>
-<h2 id="section-26"><a
+<h2 id="section-29"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.17.0">0.17.0</a>
 - 2026-07-04</h2>
 <p>phr-mcp, phr, and phronesis-rhai all release as
@@ -2835,7 +2946,7 @@ href="https://github.com/awaterma/phronesis/releases/tag/v0.17.0">0.17.0</a>
 covers all three crates. (Previous: phr-mcp 0.16.2, phr 0.14.0,
 phronesis-rhai 0.1.0; the jumps are version-line unification, not
 breaking changes.)</p>
-<h3 id="changed-13">Changed</h3>
+<h3 id="changed-15">Changed</h3>
 <ul>
 <li><strong>MCP-crate decomposition.</strong> <code>hook.rs</code> (1764
 LOC) and <code>syntax/rust.rs</code> (1622 LOC) split into focused
@@ -2847,10 +2958,10 @@ core-engine functions deferred to the embedded-consumer-gated engine
 spec. Behavior-preserving; no public API changes. Implements
 <code>docs/superpowers/specs/2026-06-28-mcp-crate-decomposition-design.md</code>.</li>
 </ul>
-<h2 id="section-27"><a
+<h2 id="section-30"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.16.2">0.16.2</a>
 - 2026-07-03</h2>
-<h3 id="added-18">Added</h3>
+<h3 id="added-20">Added</h3>
 <ul>
 <li><strong><code>phr-mcp migrate-extracted-rules &lt;path&gt; [--dry-run]</code></strong>
 — the salvage command deferred from 0.14.0. Rewrites pre-0.14.0
@@ -2867,8 +2978,8 @@ thiserror). Extracted rules are detected by their
 touched. Idempotent. Implements the salvage path in
 <code>docs/specs/SPEC-extract-rules-defaults.md</code>.</li>
 </ul>
-<h2 id="section-28">[0.16.1] - 2026-07-03</h2>
-<h3 id="added-19">Added</h3>
+<h2 id="section-31">[0.16.1] - 2026-07-03</h2>
+<h3 id="added-21">Added</h3>
 <ul>
 <li><strong>Named function detail on AST-predicate audit hits.</strong>
 The audit table/JSON previously rendered whole-function hits
@@ -2878,7 +2989,7 @@ placeholder line number. <code>FileAudit</code> gains a
 <code>audit.rs — run (26 let bindings), run_profiled (32 let bindings)</code>
 in both output formats.</li>
 </ul>
-<h3 id="changed-14">Changed</h3>
+<h3 id="changed-16">Changed</h3>
 <ul>
 <li><strong>Rust pack: audit let-rules scope to
 <code>src/</code>.</strong>
@@ -2902,7 +3013,7 @@ its <code>libyml</code> backend are archived and flagged unsound
 frontmatter parsing) changes crate path only. Removes
 <code>libyml</code> from the dependency tree entirely.</li>
 </ul>
-<h3 id="fixed-17">Fixed</h3>
+<h3 id="fixed-18">Fixed</h3>
 <ul>
 <li><strong>Wiki frontmatter closing fence must be exactly
 <code>---</code> on its own line.</strong> The parser previously
@@ -2914,7 +3025,7 @@ skips lookalikes; a page with no true fence reports “missing closing
 five new parser tests (lookalike lines, fence at EOF, CRLF
 endings).</li>
 </ul>
-<h2 id="section-29">[0.16.0] - 2026-07-03</h2>
+<h2 id="section-32">[0.16.0] - 2026-07-03</h2>
 <p>phr-mcp 0.16.0; phr library bumps to 0.14.0 (engine changes this
 round — new scripting trait, a removed method, and a new feature gate);
 new <code>phronesis-rhai</code> 0.1.0.</p>
@@ -2922,7 +3033,7 @@ new <code>phronesis-rhai</code> 0.1.0.</p>
 of a 1.0 line: an expressive scripting layer, removal of the last
 consumer-specific engine API, and a feature gate that makes the default
 public surface equal what the bundled MCP consumes.</p>
-<h3 id="added-20">Added</h3>
+<h3 id="added-22">Added</h3>
 <ul>
 <li><strong><code>phronesis-rhai</code> crate + <code>ScriptEval</code>
 trait.</strong> The core <code>__script__</code> evaluator now lives
@@ -2959,7 +3070,7 @@ bundled MCP consumes, so the compiler enforces the symmetry. CI
 exercises the feature config. Implements
 <code>docs/superpowers/specs/2026-06-13-embedding-host-feature-gate-design.md</code>.</li>
 </ul>
-<h3 id="changed-15">Changed</h3>
+<h3 id="changed-17">Changed</h3>
 <ul>
 <li><strong><code>ScriptEvaluator</code> renamed to
 <code>BuiltinScriptEvaluator</code></strong> (implements
@@ -2981,8 +3092,8 @@ is neutralized. <code>restore_persistent_facts*</code> stay (generic
 bulk-assert; now behind <code>embedding-host</code>). Implements
 <code>docs/superpowers/specs/2026-06-13-domain-neutral-persistent-facts-design.md</code>.</li>
 </ul>
-<h2 id="section-30">[0.15.0] - 2026-06-24</h2>
-<h3 id="added-21">Added</h3>
+<h2 id="section-33">[0.15.0] - 2026-06-24</h2>
+<h3 id="added-23">Added</h3>
 <ul>
 <li><strong>Loop-based agent programming guide</strong>
 (<code>docs/loop-programming-guide.md</code>) — writing recurring
@@ -2991,7 +3102,7 @@ sessions in this repo.</li>
 <li><strong><code>journey_derive</code> scaling bench</strong> plus an
 ADR recording the scaling behavior of journey fact derivation.</li>
 </ul>
-<h3 id="fixed-18">Fixed</h3>
+<h3 id="fixed-19">Fixed</h3>
 <ul>
 <li><strong>Journey rules with undefined selectors fail closed.</strong>
 A rule referencing a tag absent from
@@ -3005,14 +3116,14 @@ id and missing selector — while transient journal I/O errors stay
 fail-open. See the decision page
 <code>2026-06-23-undefined-selector-rejection.md</code>.</li>
 </ul>
-<h2 id="section-31"><a
+<h2 id="section-34"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.14.0">0.14.0</a>
 - 2026-06-21</h2>
 <p>Dogfooding-driven polish. The 0.13.x patch line was driven by
 playtest bugs visible only after install; 0.14.0 closes the four
 next-deepest friction points the same playtests surfaced. Compiled under
 <code>docs/specs/SPEC-0.14.0-dogfooding-polish.md</code>.</p>
-<h3 id="added-22">Added</h3>
+<h3 id="added-24">Added</h3>
 <ul>
 <li><strong><code>journey_filtered_since_ge(target, counted, k)</code>
 aggregator</strong> — the existing <code>journey_since_ge</code> counts
@@ -3036,7 +3147,7 @@ Generalizable: future packs can ship <code>journey_enabled</code>,
 <code>wiki_present</code>, etc. using the same shape. See
 <code>docs/specs/SPEC-pack-opt-in-facts.md</code>.</li>
 </ul>
-<h3 id="changed-16">Changed</h3>
+<h3 id="changed-18">Changed</h3>
 <ul>
 <li><strong>Confidence gate broadens to all commit-producing porcelain
 commands.</strong> <code>confidence-low-blocks-commit</code> and
@@ -3110,10 +3221,10 @@ four implementations, up from the post-0.13.x baseline of 85.94%.</li>
 <code>phr-mcp</code> bumps. <code>phr-mcp</code>’s <code>phr</code> dep
 stays pinned at <code>0.13.3</code>.</li>
 </ul>
-<h2 id="section-32"><a
+<h2 id="section-35"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.13.2">0.13.2</a>
 - 2026-06-20</h2>
-<h3 id="fixed-19">Fixed</h3>
+<h3 id="fixed-20">Fixed</h3>
 <ul>
 <li><strong><code>bash_command_matches</code> taggers actually
 fire.</strong> <code>journey::tagger::tagger_facts</code> built only
@@ -3146,10 +3257,10 @@ fixtures all passed because they synthesized payloads under
 <code>tool_output</code>; only a live hook payload surfaced it. Backward
 compatible with Gemini and existing fixtures.</li>
 </ul>
-<h2 id="section-33"><a
+<h2 id="section-36"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.13.1">0.13.1</a>
 - 2026-06-20</h2>
-<h3 id="fixed-20">Fixed</h3>
+<h3 id="fixed-21">Fixed</h3>
 <ul>
 <li><strong>Same-day sid fallback collision.</strong> When
 <code>.phronesis/journey/session</code> was missing, the journey
@@ -3165,7 +3276,7 @@ consolidated.</strong> Three independent implementations (in
 <code>journey::current_sid(project_root)</code> helper. Same semantics,
 one source of truth.</li>
 </ul>
-<h3 id="changed-17">Changed</h3>
+<h3 id="changed-19">Changed</h3>
 <ul>
 <li><strong>CLAUDE.md packs list now includes
 <code>confidence</code></strong> alongside <code>journey</code>. The
@@ -3199,10 +3310,10 @@ unchanged. Surfaced by the journey-facts SPEC’s headline
 AND <code>facts_count(...) == 0</code>). The <code>journey_seen</code>
 anchor leaf added as a workaround is no longer required.</li>
 </ul>
-<h2 id="section-34"><a
+<h2 id="section-37"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.13.0">0.13.0</a>
 - 2026-06-20</h2>
-<h3 id="added-23">Added</h3>
+<h3 id="added-25">Added</h3>
 <ul>
 <li><strong>Journey facts (new fact family + new hook stage)</strong> —
 call-window and session-scale predicates that summarise
@@ -3254,7 +3365,7 @@ mid-conversation.</li>
 starter <code>journey.json</code> and ensures it is tracked.</li>
 </ul></li>
 </ul>
-<h3 id="changed-18">Changed</h3>
+<h3 id="changed-20">Changed</h3>
 <ul>
 <li><strong>Workspace bumps to 0.13.0.</strong> <code>phr</code> and
 <code>phr-mcp</code> move together; <code>phr-mcp</code>’s
@@ -3266,10 +3377,10 @@ starter <code>journey.json</code> and ensures it is tracked.</li>
 above the pre-feature baseline of 85.4% lines across the journey-facts
 merges; the journal and tagger modules sit near ~90%.</li>
 </ul>
-<h2 id="section-35"><a
+<h2 id="section-38"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.12.0">0.12.0</a>
 - 2026-06-19</h2>
-<h3 id="added-24">Added</h3>
+<h3 id="added-26">Added</h3>
 <ul>
 <li><strong>Confidence scoring (first milestone)</strong> — gate LLM
 output on three grounded outcomes before a <code>git commit</code>: does
@@ -3304,10 +3415,10 @@ translation, and accrue signals to it).</li>
 projects that haven’t enabled it are unaffected.</li>
 </ul></li>
 </ul>
-<h2 id="section-36"><a
+<h2 id="section-39"><a
 href="https://github.com/awaterma/phronesis/releases/tag/v0.11.0">0.11.0</a>
 - 2026-06-13</h2>
-<h3 id="added-25">Added</h3>
+<h3 id="added-27">Added</h3>
 <ul>
 <li><strong>Public fact-query API</strong> on <code>ReteNetwork</code> —
 <code>facts_snapshot</code>, <code>facts_matching_predicate</code>,
@@ -3373,7 +3484,7 @@ domain-neutral engine. Define your own predicate set and call
 <code>facts_matching_predicates(&amp;YOUR_SET)</code>. Slated for
 removal in 0.12.</li>
 </ul>
-<h3 id="fixed-21">Fixed</h3>
+<h3 id="fixed-22">Fixed</h3>
 <ul>
 <li><strong>Retraction purges stale agenda items</strong> referencing
 the retracted fact, so a pending rule can no longer fire against a fact
@@ -3410,6 +3521,6 @@ and <code>confidence</code> packs. PATCH for 0.13.x.</li>
 <p>Pre-0.11 history (0.10.0 and earlier) is recorded in the git log and
 <code>docs/specs/</code>. Notably, 0.10.0 added wiki-drift, the
 block-pattern rules, and the v2 rule schema.</p>
-<footer class="web-footer">Phronesis · durable governance for LLM-assisted work · v0.42.1</footer>
+<footer class="web-footer">Phronesis · durable governance for LLM-assisted work · v0.43.0</footer>
 </body>
 </html>
