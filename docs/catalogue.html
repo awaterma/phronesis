@@ -1644,6 +1644,54 @@
   </div>
 </article>
 </section>
+<section class="pack-section" id="pack-guard">
+<h2 class="pack-name">guard pack</h2>
+<article class="rule" data-level="block" id="guard-write-governance-file">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">guard</span></div>
+    <h3 class="rule-id">guard-write-governance-file</h3>
+    <p class="rule-summary">?p is a governance file (`protected` in .phronesis/scope.json). Only a person changes it — propose the change instead of writing it.</p>
+    <div class="rule-body"><code>path_protected</code></div>
+  </div>
+</article>
+<article class="rule" data-level="block" id="guard-commit-touches-governance-file">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">guard</span></div>
+    <h3 class="rule-id">guard-commit-touches-governance-file</h3>
+    <p class="rule-summary">The change to be committed touches the governance file ?p. Undo that change, or ask a person to make it, then commit.</p>
+    <div class="rule-body"><code>bash_command_matches + change_protected</code></div>
+  </div>
+</article>
+<article class="rule" data-level="block" id="guard-shell-write-to-governance">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">guard</span></div>
+    <h3 class="rule-id">guard-shell-write-to-governance</h3>
+    <p class="rule-summary">This shell command writes files and names Phronesis or agent-hook state (`.phronesis`, `.claude`, `phr-mcp`). Changing that state is a person's call. Reading it is fine: use a command that does not write.</p>
+    <div class="rule-body"><code>bash_command_code_matches + bash_command_code_matches</code></div>
+  </div>
+</article>
+<article class="rule" data-level="warn" id="guard-warn-write-outside-project">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">guard</span></div>
+    <h3 class="rule-id">guard-warn-write-outside-project</h3>
+    <p class="rule-summary">?p is outside the project, so no rule or diff here will see it. Keep scratch files inside the project unless the task needs otherwise.</p>
+    <div class="rule-body"><code>path_outside_project</code></div>
+  </div>
+</article>
+<article class="rule" data-level="warn" id="guard-warn-untested-commit">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">guard</span></div>
+    <h3 class="rule-id">guard-warn-untested-commit</h3>
+    <p class="rule-summary">No passing test run is recorded on exactly this change. Run the tests, then commit.</p>
+    <div class="rule-body"><code>bash_command_matches + change_untested</code></div>
+  </div>
+</article>
+</section>
 <!-- END GENERATED RULES -->
   <nav class="doc-web" aria-label="Documentation" style="margin: 3rem auto 0; text-align: center; font-size: 0.85rem; opacity: 0.85;">
     <a href="./index.html">Home</a> &middot; <a href="./explainer.html">Explainer</a> &middot; <span class="doc-web-here">Catalogue</span> &middot; <a href="./guide.html">Guide</a> &middot; <a href="./changelog.html">Changelog</a> &middot; <a href="./docs/">Docs</a> &middot; <a href="https://github.com/awaterma/phronesis">GitHub</a>
