@@ -237,24 +237,45 @@ pub fn validate_script(_script: &str) -> Result<(), ProviderError> {
     Err(ProviderError::RhaiDisabled)
 }
 
+/// The event as a Rhai provider sees it. For a Python file the import view
+/// is read from the syntax tree here, so every provider gets the same one.
+#[cfg(feature = "rhai")]
+fn rhai_event(event: &ProviderEvent) -> phronesis_rhai::FactProviderEvent {
+    let (imports, dynamic_loads) = if event.file_path.ends_with(".py") {
+        // A whole-file write carries no old text. Before it runs, the file
+        // on disk is the old version.
+        // A commit-time change carries both versions already; its new text
+        // is the file on disk.
+        let on_disk = (event.phase == "pre"
+            && event.tool_name != "ChangeSet"
+            && event.old_content.is_empty())
+        .then(|| std::fs::read_to_string(&event.file_path).ok())
+        .flatten();
+        let old = on_disk.as_deref().unwrap_or(&event.old_content);
+        crate::syntax::python_imports::added(old, &event.new_content)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    phronesis_rhai::FactProviderEvent {
+        phase: event.phase.clone(),
+        tool_name: event.tool_name.clone(),
+        file_path: event.file_path.clone(),
+        file_rel: event.file_rel.clone(),
+        files: event.files.clone(),
+        old_content: event.old_content.clone(),
+        new_content: event.new_content.clone(),
+        command: event.command.clone(),
+        output: event.output.clone(),
+        imports,
+        dynamic_loads,
+    }
+}
+
 #[cfg(feature = "rhai")]
 pub fn test_script(script: &str, event: &ProviderEvent) -> Result<Vec<TestFact>, ProviderError> {
     validate_script(script)?;
     provider_evaluator()
-        .evaluate(
-            script,
-            &phronesis_rhai::FactProviderEvent {
-                phase: event.phase.clone(),
-                tool_name: event.tool_name.clone(),
-                file_path: event.file_path.clone(),
-                file_rel: event.file_rel.clone(),
-                files: event.files.clone(),
-                old_content: event.old_content.clone(),
-                new_content: event.new_content.clone(),
-                command: event.command.clone(),
-                output: event.output.clone(),
-            },
-        )
+        .evaluate(script, &rhai_event(event))
         .map(|facts| {
             facts
                 .into_iter()
@@ -299,6 +320,8 @@ pub fn add(root: &Path, name: &str, script: &str, replace: bool) -> Result<PathB
         path: path.display().to_string(),
         message: error.to_string(),
     })?;
+    // Phronesis's own provider write is not tampering: re-pin.
+    crate::change_set::repin(root);
     Ok(path)
 }
 
@@ -375,17 +398,7 @@ pub async fn assert_facts(
     #[cfg(feature = "rhai")]
     {
         let evaluator = provider_evaluator();
-        let event = phronesis_rhai::FactProviderEvent {
-            phase: event.phase.clone(),
-            tool_name: event.tool_name.clone(),
-            file_path: event.file_path.clone(),
-            file_rel: event.file_rel.clone(),
-            files: event.files.clone(),
-            old_content: event.old_content.clone(),
-            new_content: event.new_content.clone(),
-            command: event.command.clone(),
-            output: event.output.clone(),
-        };
+        let event = rhai_event(event);
         let mut asserted = 0;
         for path in paths {
             let metadata =
@@ -600,5 +613,40 @@ mod reserved_tests {
             assert_eq!(facts.len(), 1, "{own}");
             assert_eq!(facts[0].predicate, own);
         }
+    }
+}
+
+#[cfg(all(test, feature = "rhai"))]
+mod import_view_tests {
+    use super::*;
+
+    fn event(tool: &str, path: &std::path::Path, new: &str) -> ProviderEvent {
+        ProviderEvent {
+            phase: "pre".to_string(),
+            tool_name: tool.to_string(),
+            file_path: path.to_string_lossy().into_owned(),
+            new_content: new.to_string(),
+            ..ProviderEvent::default()
+        }
+    }
+
+    #[test]
+    fn a_rewrite_is_compared_with_the_file_on_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.py");
+        std::fs::write(&path, "import importlib\n").unwrap();
+        let same = rhai_event(&event("Write", &path, "import importlib\n"));
+        assert!(same.imports.is_empty() && same.dynamic_loads.is_empty());
+        let more = rhai_event(&event("Write", &path, "import importlib\nimport runpy\n"));
+        assert_eq!(more.imports, ["runpy"]);
+    }
+
+    #[test]
+    fn a_commit_time_added_file_reports_all_its_imports() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("m.py");
+        std::fs::write(&path, "import epe.governance as g\n").unwrap();
+        let seen = rhai_event(&event("ChangeSet", &path, "import epe.governance as g\n"));
+        assert_eq!(seen.imports, ["epe.governance"]);
     }
 }

@@ -34,6 +34,21 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+enum SealCmd {
+    /// Report whether the sealed runtime state is intact (exit 1 when not).
+    Status,
+    /// Accept the runtime state and the governance files as they are now.
+    ///
+    /// Clears any recorded tamper, re-pins the governance files, and removes
+    /// a seal or pin that scope.json no longer asks for. Needed after: a
+    /// governance file was edited by hand; the project was copied, moved or
+    /// restored from a backup (the seal is kept outside the project, filed
+    /// under its path, so the copy has state and no seal); or sealing was
+    /// switched on for a project that already has a log.
+    Reset,
+}
+
+#[derive(Subcommand)]
 enum Command {
     /// Start the MCP stdio server (default)
     Serve,
@@ -473,6 +488,18 @@ enum Command {
         /// available.
         #[arg(default_value = "UserPromptSubmit")]
         event: String,
+    },
+    /// Inspect or reset the runtime-state seal (`"seal_state": true` in
+    /// `.phronesis/scope.json`). `reset` is for a human who has reviewed the
+    /// change; it accepts the state as it is now.
+    ///
+    /// The seal lives outside the project, filed under the project's path.
+    /// State with no seal for its path blocks every tool call until
+    /// `seal reset`, which also happens, honestly, when a sealed project is
+    /// copied, moved or restored from a backup.
+    Seal {
+        #[command(subcommand)]
+        cmd: SealCmd,
     },
     /// Name the theme (kalpa) the current run of sessions belongs to.
     Kalpa {
@@ -1419,8 +1446,10 @@ enum SignalAction {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    let command = cli.command.unwrap_or(Command::Serve);
+    enter_seal(&command);
 
-    match cli.command.unwrap_or(Command::Serve) {
+    match command {
         Command::Serve => handle_serve().await,
         Command::PreCheck => hook::run_pre_check().await,
         Command::PostCheck => hook::run_post_check().await,
@@ -1540,6 +1569,18 @@ async fn main() -> anyhow::Result<()> {
         } => scrub_payload::run(&path, write, home, project_root),
         Command::CodexHook { event } => phronesis_mcp::codex_hook::run(&event).await,
         Command::ClaudeHook { event } => phronesis_mcp::claude_hook::run(&event).await,
+        Command::Seal { cmd } => {
+            let root = phronesis_mcp::security::project_root();
+            let result = match cmd {
+                SealCmd::Status => phronesis_mcp::seal::status(&root),
+                SealCmd::Reset => phronesis_mcp::seal::reset(&root).map(|()| 0),
+            };
+            match result {
+                Ok(0) => Ok(()),
+                Ok(code) => std::process::exit(code),
+                Err(e) => anyhow::bail!(e),
+            }
+        }
         Command::Kalpa { cmd } => {
             let root = phronesis_mcp::security::project_root();
             let cmd =
@@ -1554,6 +1595,33 @@ async fn main() -> anyhow::Result<()> {
             println!("{out}");
             Ok(())
         }
+    }
+}
+
+/// Short-lived commands that write runtime state hold the runtime-state seal
+/// for their whole run (a no-op unless the project opted in; `crate::seal`).
+/// Others that write it — the MCP server, `audit` — seal each write instead.
+fn enter_seal(command: &Command) {
+    if !matches!(
+        command,
+        Command::PreCheck
+            | Command::PostCheck
+            | Command::ClaudeHook { .. }
+            | Command::CodexHook { .. }
+            | Command::SessionContext
+            | Command::InteractionContext { .. }
+            | Command::Kalpa { .. }
+            | Command::Unit { .. }
+            | Command::Signal { .. }
+            | Command::Context { .. }
+    ) {
+        return;
+    }
+    let root = phronesis_mcp::security::project_root();
+    if phronesis_mcp::security::is_governed(&root)
+        && let Err(e) = phronesis_mcp::seal::enter(&root)
+    {
+        eprintln!("phronesis: WARNING — {e}");
     }
 }
 

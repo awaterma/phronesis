@@ -222,14 +222,21 @@ pub struct FactProviderEvent {
     pub new_content: String,
     pub command: String,
     pub output: String,
+    /// Modules the change adds an import of, read from the syntax tree of a
+    /// Python file (`a.b`, relative forms with their dots). Empty for other
+    /// files. A provider should use this instead of matching import lines.
+    pub imports: Vec<String>,
+    /// Uses of the import machinery the change adds to a Python file, such
+    /// as `module:importlib` or `name:exec`. Empty for other files.
+    pub dynamic_loads: Vec<String>,
 }
 
 impl FactProviderEvent {
     /// Rhai's size accounting of the `event` map (see [`HostDataSize`]).
     fn host_data_size(&self) -> HostDataSize {
         let mut size = HostDataSize {
-            arrays: self.files.len(),
-            maps: 9, // eight string fields plus `files`
+            arrays: self.files.len() + self.imports.len() + self.dynamic_loads.len(),
+            maps: 11, // eight string fields plus `files`, `imports`, `dynamic_loads`
             strings: 0,
         };
         for field in [
@@ -244,7 +251,11 @@ impl FactProviderEvent {
         ] {
             size.add_string(field);
         }
-        self.files.iter().for_each(|path| size.add_string(path));
+        self.files
+            .iter()
+            .chain(&self.imports)
+            .chain(&self.dynamic_loads)
+            .for_each(|item| size.add_string(item));
         size
     }
 
@@ -268,6 +279,16 @@ impl FactProviderEvent {
             .map(|path| Dynamic::from(path.clone()))
             .collect();
         event.insert("files".into(), Dynamic::from(files));
+        for (key, items) in [
+            ("imports", &self.imports),
+            ("dynamic_loads", &self.dynamic_loads),
+        ] {
+            let array: Array = items
+                .iter()
+                .map(|item| Dynamic::from(item.clone()))
+                .collect();
+            event.insert(key.into(), Dynamic::from(array));
+        }
         event
     }
 }

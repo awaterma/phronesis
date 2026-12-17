@@ -51,6 +51,9 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
             process::exit(2);
         }
     };
+    // Take the runtime-state seal before the first write below; the verdict
+    // is acted on once the tool and scope are known.
+    let sealed = crate::seal::enter(&root);
     let inflight_key = super::lifecycle_wiring::pre_push_inflight(&root, &payload);
     if payload.tool_name.as_deref() == Some("invoke_agent") {
         super::lifecycle_wiring::gemini_subagent_start(&root, &payload);
@@ -71,6 +74,46 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         }
         _ => super::exit_ok(),
     };
+
+    // Diff-anchored governance (opt-in via .phronesis/scope.json). The pin is
+    // checked before rules load: an emptied rules file must not switch the
+    // check off along with every rule.
+    let scope = match crate::change_set::load_scope(&root) {
+        Ok(scope) => scope,
+        Err(message) => {
+            eprintln!("phronesis: BLOCKED — {message}");
+            fail_closed_exit(&root, &inflight_key, &payload, "scope", &message);
+        }
+    };
+    // Sealed runtime state is checked first: the pins below live in
+    // change-set.json, which the seal covers. Neither check asks what the
+    // scope file says now. A seal or a pin that was recorded stays in force
+    // when the file is rewritten or deleted (`crate::seal::enabled`,
+    // `crate::change_set::pinned_changes`).
+    let problem = match &sealed {
+        Ok(Some(tampered)) if !tampered.is_empty() => Some(crate::seal::tamper_message(tampered)),
+        Ok(_) => None,
+        Err(message) => Some(message.clone()),
+    };
+    if let Some(message) = problem {
+        eprintln!("phronesis: BLOCKED — {message}");
+        fail_closed_exit(&root, &inflight_key, &payload, "runtime_state", &message);
+    }
+    let pinned = crate::change_set::pinned_changes(&root, scope.as_ref());
+    if !pinned.is_empty() {
+        let message = format!(
+            "pinned governance files changed outside Phronesis: {}. A human must review them and run `phr-mcp seal reset` to accept them before any tool call is allowed",
+            pinned.join(", ")
+        );
+        eprintln!("phronesis: BLOCKED — {message}");
+        fail_closed_exit(
+            &root,
+            &inflight_key,
+            &payload,
+            "governance_pinned",
+            &message,
+        );
+    }
 
     let (rules, override_facts, registry, content_patterns, bash_command_patterns, rule_predicates) = {
         let loaded = match super::load_rules("pre", &super::extract_file_path(&payload)) {
@@ -232,6 +275,26 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
             "content_facts",
             &e.to_string(),
         );
+    }
+
+    if let Some(scope) = &scope {
+        let command = if is_shell(&tool_name) {
+            new_content.clone().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let call = crate::change_set::PreCall {
+            tool_name: &tool_name,
+            file_path: &file_path,
+            command: &command,
+            phase: "pre",
+        };
+        if let Err(message) =
+            crate::change_set::assert_pre_facts(&network, &root, scope, &call).await
+        {
+            eprintln!("phronesis: BLOCKED — {message}");
+            fail_closed_exit(&root, &inflight_key, &payload, "change_set", &message);
+        }
     }
 
     let provider_event = super::provider_event(&payload, &tool_name, &file_path, "pre");

@@ -7,6 +7,7 @@
 pub mod facts;
 pub mod parsed;
 pub mod python;
+pub mod python_imports;
 pub mod rust;
 pub mod swift;
 pub mod typescript;
