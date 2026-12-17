@@ -80,9 +80,10 @@ tempfile = "3"
 # Language-pack content digests (cryptographic, unlike the graph hash).
 sha2 = "0.10"
 
-# S9 verifier time limit: killpg reaches the verifier's whole process group
-# (solver children included). Already in the lock file.
-[target.'cfg(unix)'.dependencies]
+# All targets: the seal registers its reseal-at-exit handler with
+# `libc::atexit`, Windows included. Unix only: the S9 verifier time limit
+# (killpg reaches the verifier's whole process group, solver children
+# included), descriptor-relative pack installs, and O_NOFOLLOW opens.
 libc = "0.2"
 
 [dev-dependencies]
