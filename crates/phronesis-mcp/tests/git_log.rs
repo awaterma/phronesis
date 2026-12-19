@@ -185,7 +185,9 @@ fn commit_message_matches_the_spec_format() {
     assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
 
     let reference = git_log::ref_name(dir.path()).unwrap();
-    let head = git_log::chain_head(dir.path(), &reference).unwrap().unwrap();
+    let head = git_log::chain_head(dir.path(), &reference)
+        .unwrap()
+        .unwrap();
     let message = raw_message(dir.path(), &head);
 
     let lines = read_log_lines(dir.path());
@@ -262,7 +264,11 @@ fn rotation_reports_older_chain_entries_as_not_on_disk_not_as_mismatches() {
     for i in 0..5 {
         assert_eq!(run_pre_check_max(root, &format!("src/f{i}.rs"), Some(1)), 0);
     }
-    assert_eq!(read_log_lines(root).len(), 1, "log.jsonl holds the newest entry");
+    assert_eq!(
+        read_log_lines(root).len(),
+        1,
+        "log.jsonl holds the newest entry"
+    );
 
     let report = git_log::verify(root, &log_path(root)).unwrap();
     assert_eq!(report.not_on_disk, 3, "3 of 5 chain entries rotated off");
@@ -324,7 +330,10 @@ fn a_hand_made_rotated_file_does_not_explain_missing_lines() {
     std::fs::write(log_path(root), format!("{}\n", lines[3..].join("\n"))).unwrap();
     let report = git_log::verify(root, &log_path(root)).unwrap();
     assert_eq!(report.not_on_disk, 0);
-    assert!(!report.mismatches.is_empty(), "missing lines must be reported");
+    assert!(
+        !report.mismatches.is_empty(),
+        "missing lines must be reported"
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -445,7 +454,11 @@ fn mismatch_line_changed_when_a_disk_line_is_edited() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::LineChanged && m.seq == Some(1)),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -468,7 +481,11 @@ fn mismatch_line_missing_when_a_disk_line_is_removed() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::LineMissing && m.seq == Some(2)),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -489,7 +506,11 @@ fn mismatch_line_extra_when_a_disk_line_is_added() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::LineExtra),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -500,7 +521,9 @@ fn mismatch_chain_broken_when_a_commit_trailer_disagrees_with_its_body() {
     assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
 
     let reference = git_log::ref_name(dir.path()).unwrap();
-    let head = git_log::chain_head(dir.path(), &reference).unwrap().unwrap();
+    let head = git_log::chain_head(dir.path(), &reference)
+        .unwrap()
+        .unwrap();
 
     // Craft a malformed successor by hand: Phronesis-Entry-Sha256 trailer
     // does not match the entry body.
@@ -552,7 +575,11 @@ fn mismatch_chain_broken_when_a_commit_trailer_disagrees_with_its_body() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -610,7 +637,11 @@ fn rotation_with_lines_missing_from_disk_is_detected_not_silently_skipped() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::LineMissing && m.seq == Some(2)),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
     assert!(
         report
@@ -618,7 +649,11 @@ fn rotation_with_lines_missing_from_disk_is_detected_not_silently_skipped() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::LineMissing && m.seq == Some(3)),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -638,7 +673,10 @@ fn duplicate_identical_lines_then_one_removed_is_line_missing() {
     assert!(
         ok.mismatches.is_empty(),
         "two duplicate chain entries matching two duplicate disk lines verify clean: {:?}",
-        ok.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        ok.mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 
     // One of the two duplicate lines is removed from disk; the chain still
@@ -651,7 +689,11 @@ fn duplicate_identical_lines_then_one_removed_is_line_missing() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::LineMissing),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -659,7 +701,13 @@ fn duplicate_identical_lines_then_one_removed_is_line_missing() {
 // Chain structure validation (review blocking finding #2)
 // ─────────────────────────────────────────────────────────────────────
 
-fn craft_chain_commit(root: &Path, tree: &str, parents: &[&str], message: &str, unix_secs: u64) -> String {
+fn craft_chain_commit(
+    root: &Path,
+    tree: &str,
+    parents: &[&str],
+    message: &str,
+    unix_secs: u64,
+) -> String {
     let date = format!("@{unix_secs} +0000");
     let mut cmd = Command::new("git");
     cmd.arg("commit-tree").arg(tree);
@@ -744,7 +792,8 @@ fn mismatch_chain_broken_when_a_commit_has_more_than_one_parent() {
     let head = git_log::chain_head(root, &reference).unwrap().unwrap();
 
     let tree = make_empty_tree(root);
-    let extra_parent = craft_chain_commit(root, &tree, &[], &well_formed_message(1, r#"{"ts":0}"#), 0);
+    let extra_parent =
+        craft_chain_commit(root, &tree, &[], &well_formed_message(1, r#"{"ts":0}"#), 0);
     let entry = r#"{"ts":2,"kind":"hook"}"#;
     let merge = craft_chain_commit(
         root,
@@ -766,7 +815,11 @@ fn mismatch_chain_broken_when_a_commit_has_more_than_one_parent() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -795,7 +848,11 @@ fn mismatch_chain_broken_when_a_commit_tree_is_not_empty() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -813,7 +870,11 @@ fn mismatch_chain_broken_when_root_commit_seq_is_not_one() {
         &well_formed_message(2, r#"{"ts":1,"kind":"hook"}"#),
         1,
     );
-    assert!(git(root, &["update-ref", &reference, &sha]).status.success());
+    assert!(
+        git(root, &["update-ref", &reference, &sha])
+            .status
+            .success()
+    );
 
     let report = git_log::verify(root, &log_path(root)).unwrap();
     assert!(
@@ -822,7 +883,11 @@ fn mismatch_chain_broken_when_root_commit_seq_is_not_one() {
             .iter()
             .any(|m| m.kind == git_log::MismatchKind::ChainBroken),
         "{:?}",
-        report.mismatches.iter().map(|m| m.to_string()).collect::<Vec<_>>()
+        report
+            .mismatches
+            .iter()
+            .map(|m| m.to_string())
+            .collect::<Vec<_>>()
     );
 }
 
@@ -851,7 +916,11 @@ fn ref_existence_alone_keeps_the_chain_sticky_after_scope_json_opts_out() {
     );
     assert_eq!(run_pre_check(root, "src/b.rs"), 0);
     let reference = git_log::ref_name(root).unwrap();
-    assert_eq!(commit_count(root, &reference), 2, "the append still happened");
+    assert_eq!(
+        commit_count(root, &reference),
+        2,
+        "the append still happened"
+    );
 }
 
 #[test]

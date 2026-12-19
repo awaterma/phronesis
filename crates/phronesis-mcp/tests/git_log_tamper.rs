@@ -897,7 +897,10 @@ fn protected_remote_rejection_of_log_push_comes_from_the_remote_itself() {
             &format!("+{MAIN_REF}:{MAIN_REF}"),
         ],
     );
-    assert!(!out.status.success(), "remote accepted a forced push: {out:?}");
+    assert!(
+        !out.status.success(),
+        "remote accepted a forced push: {out:?}"
+    );
     assert_eq!(remote_head(remote.path()), pushed);
     let (code, out) = verify_remote(dir.path());
     assert_eq!(code, 1, "{out}");

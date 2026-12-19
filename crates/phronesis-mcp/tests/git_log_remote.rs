@@ -61,10 +61,7 @@ fn init_bare_remote() -> tempfile::TempDir {
 }
 
 fn add_remote(dir: &Path, name: &str, remote_path: &Path) {
-    let out = git(
-        dir,
-        &["remote", "add", name, remote_path.to_str().unwrap()],
-    );
+    let out = git(dir, &["remote", "add", name, remote_path.to_str().unwrap()]);
     assert!(out.status.success(), "remote add failed: {out:?}");
 }
 
@@ -590,7 +587,12 @@ fn a_remote_allowing_force_updates_gives_no_protection() {
     force_set_ref(dir.path(), &reference, &forced);
     let force_push = git(
         dir.path(),
-        &["push", "--force", "origin", &format!("{reference}:{reference}")],
+        &[
+            "push",
+            "--force",
+            "origin",
+            &format!("{reference}:{reference}"),
+        ],
     );
     assert!(
         force_push.status.success(),

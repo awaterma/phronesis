@@ -1625,10 +1625,8 @@ async fn main() -> anyhow::Result<()> {
                     remote: Some(remote),
                 } => phronesis_mcp::git_log_remote::run_verify_remote(&root, &remote)
                     .map_err(|e| e.to_string()),
-                LogCmd::Push { remote } => {
-                    phronesis_mcp::git_log_remote::run_push(&root, &remote)
-                        .map_err(|e| e.to_string())
-                }
+                LogCmd::Push { remote } => phronesis_mcp::git_log_remote::run_push(&root, &remote)
+                    .map_err(|e| e.to_string()),
             };
             match result {
                 Ok(0) => Ok(()),

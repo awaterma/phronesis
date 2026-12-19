@@ -31,8 +31,7 @@ const MAX_CAS_RETRIES: u32 = 20;
 /// the empty tree's id is a deterministic function of the hash algorithm
 /// alone, never of repository content.
 const EMPTY_TREE_SHA1: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-const EMPTY_TREE_SHA256: &str =
-    "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
+const EMPTY_TREE_SHA256: &str = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
 /// One kind of difference `verify` can find between `log.jsonl` (plus its
 /// rotated predecessor) and the chain.
@@ -282,7 +281,8 @@ fn ref_exists_on_disk(common_dir: &Path, reference: &str) -> bool {
         if line.is_empty() || line.starts_with('#') || line.starts_with('^') {
             return false;
         }
-        line.split_once(' ').is_some_and(|(_, name)| name == reference)
+        line.split_once(' ')
+            .is_some_and(|(_, name)| name == reference)
     })
 }
 
@@ -344,7 +344,9 @@ pub fn chain_head(root: &Path, reference: &str) -> Result<Option<String>, GitLog
     if !out.status.success() {
         return Ok(None);
     }
-    Ok(Some(String::from_utf8_lossy(&out.stdout).trim().to_string()))
+    Ok(Some(
+        String::from_utf8_lossy(&out.stdout).trim().to_string(),
+    ))
 }
 
 /// Parse one commit's parents/tree/message from `git cat-file -p`, without
@@ -414,7 +416,8 @@ fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
     }
     let trailer_seq =
         trailer_seq.ok_or_else(|| broken("missing or invalid Phronesis-Seq trailer"))?;
-    let trailer_sha = trailer_sha.ok_or_else(|| broken("missing Phronesis-Entry-Sha256 trailer"))?;
+    let trailer_sha =
+        trailer_sha.ok_or_else(|| broken("missing Phronesis-Entry-Sha256 trailer"))?;
     let trailer_head = trailer_head.ok_or_else(|| broken("missing Phronesis-Head trailer"))?;
     if header_seq != trailer_seq {
         return Err(broken("header seq and Phronesis-Seq trailer disagree"));
@@ -647,19 +650,25 @@ fn build_message(seq: u64, line: &str, head: &str, rotated: bool) -> String {
 /// `cat-file` to read the old head's seq, one `commit-tree`, and one
 /// `update-ref`. The empty tree never costs a subprocess once either HEAD or
 /// a prior chain entry exists to infer the hash algorithm's length from.
-pub fn try_append(root: &Path, line: &str, unix_secs: u64, rotated: bool) -> Result<(), GitLogError> {
+pub fn try_append(
+    root: &Path,
+    line: &str,
+    unix_secs: u64,
+    rotated: bool,
+) -> Result<(), GitLogError> {
     let probe = probe_main(root)?.ok_or(GitLogError::NotAGitWorkTree)?;
     let (reference, head, first_old_head) = if probe.git_dir == probe.common_dir {
-        ("refs/heads/phronesis/log".to_string(), probe.head, probe.main_chain_head)
+        (
+            "refs/heads/phronesis/log".to_string(),
+            probe.head,
+            probe.main_chain_head,
+        )
     } else {
         let reference = ref_name(root)?;
         let (head, chain_head) = head_and_chain_head(root, &reference)?;
         (reference, head, chain_head)
     };
-    let hash_len = head
-        .as_deref()
-        .or(first_old_head.as_deref())
-        .map(str::len);
+    let hash_len = head.as_deref().or(first_old_head.as_deref()).map(str::len);
     let tree = empty_tree_for(root, hash_len)?;
     let project_head = head.unwrap_or_else(|| "none".to_string());
 
@@ -879,7 +888,11 @@ pub fn verify(root: &Path, log_path: &Path) -> Result<VerifyReport, GitLogError>
         1 => (0, starts[0] > 0),
         n => (starts[n - 2], true),
     };
-    let mut disk_lines = if previous_expected { rotated_lines } else { Vec::new() };
+    let mut disk_lines = if previous_expected {
+        rotated_lines
+    } else {
+        Vec::new()
+    };
     disk_lines.extend(current_lines);
     let tail = &chain[not_on_disk.min(chain.len())..];
     mismatches.extend(diff_tail(tail, &disk_lines));
