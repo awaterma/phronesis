@@ -182,4 +182,4 @@ together. Do not merge both the superseded and replacement release PRs.
   Trusted Publishing`, so recovery must go through CI.
 
   Full post-mortem:
-  `.phronesis/wiki/decisions/2026-07-18-release-tag-masks-partial-publish.md`.
+  `docs/decisions/2026-07-18-release-tag-masks-partial-publish.md`.

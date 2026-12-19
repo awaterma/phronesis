@@ -23,10 +23,7 @@ not proof that tests came first.
 - Claude Code installed and authenticated. See its
   [setup instructions](https://code.claude.com/docs/en/setup).
 
-**While this tutorial is under review, check out its PR branch before
-installing:** `git fetch origin feat/first-governed-session`, then
-`git switch feat/first-governed-session` in a clean checkout. An older release
-may not include `doctor`. Source installation uses Cargo's installation
+Source installation uses Cargo's installation
 location; only the practice project and hook settings below are disposable.
 
 If building Phronesis from source, run these commands in its checkout:

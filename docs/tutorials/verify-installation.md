@@ -27,9 +27,7 @@ For a practical test-first coding task, follow [First governed session](first-go
   unless you are building from source.
 
 If you are starting without a checkout or binary, install Rust 1.90 or newer
-and Git. While the change is under review, select the PR branch before the
-install command (in a clean clone: `git fetch origin feat/first-governed-session`
-then `git switch feat/first-governed-session`). Then run:
+and Git. Then run:
 
 ```sh
 git clone https://github.com/awaterma/phronesis.git
@@ -41,9 +39,7 @@ phr-mcp doctor --help
 ```
 
 The last command must list `--path`, `--host`, `--probe`, and `--json`.
-If this change is still under review, check out the PR branch before the
-install command; the released binary may not contain `doctor` yet. If you
-already have this checkout, start at the install command in its root.
+If you already have this checkout, start at the install command in its root.
 Python 3 is needed for the optional executable checker. Claude Code also
 needs its own authenticated account; install and sign in using its
 [official setup instructions](https://code.claude.com/docs/en/setup).
