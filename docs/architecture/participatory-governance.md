@@ -76,7 +76,7 @@ for the same pattern, pause and assess:
 
 When you discover something significant — a bug pattern, a design
 insight, a rollout lesson — consider writing a decision page. ADR
-pages in `.phronesis/wiki/decisions/` travel with the repo and are
+pages in `docs/decisions/` travel with the repo and are
 available to future sessions. This turns a session-local discovery
 into durable project knowledge. Ask the human before writing —
 not every insight warrants a formal decision.
