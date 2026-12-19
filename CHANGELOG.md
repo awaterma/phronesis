@@ -6,6 +6,42 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **Diff-anchored governance, opt-in ([#191](https://github.com/awaterma/phronesis/pull/191)).**
+  `.phronesis/scope.json` (`write_scope`, `protected`, `test_suite`,
+  `pin_governance`) turns on judging what a change did to the working tree,
+  not only what a tool call said. Pre-check asserts `path_outside_project` and
+  `path_outside_scope`/`path_protected` for file-tool paths, and, at a
+  HEAD-moving shell call, `changed_path`/`change_under`/`change_outside_scope`/
+  `change_protected`/`change_unreadable` for every changed, added, or deleted
+  path against `HEAD` (untracked files included). Predicate providers run once
+  per changed file too, so content-based rules cover shell writes.
+  `change_untested` fires unless a passing test run was recorded on exactly
+  this tree, and `last_test_partial` when the last passing run did not match
+  `test_suite`. With `pin_governance`, the governance files are pinned at the
+  first hook call, and a later change made outside Phronesis blocks every
+  call until a person resolves it.
+- **Python import reporting ([#191](https://github.com/awaterma/phronesis/pull/191)).**
+  A changed Python file's imports and uses of the import machinery
+  (`importlib`, `__import__`, `exec`, …) are read from the syntax tree and
+  asserted as `change_imports(rel, module)` / `change_dynamic_load(rel,
+  what)`, and exposed to Rhai predicate providers as `event.imports` /
+  `event.dynamic_loads`. Part of diff-anchored governance.
+- **Sealed runtime state, opt-in ([#191](https://github.com/awaterma/phronesis/pull/191)).**
+  `"seal_state": true` in `.phronesis/scope.json` seals the action log, the
+  journey journal, and the change-set state outside the project
+  (`$PHRONESIS_SEAL_DIR`, else the user's state directory). A difference from
+  the recorded seal is recorded as tampered and blocks every tool call
+  (fail-closed) until a person runs `phr-mcp seal status` or `phr-mcp seal
+  reset`.
+- **`guard` pack ([#191](https://github.com/awaterma/phronesis/pull/191)).**
+  `phr-mcp init --packs guard` scaffolds `.phronesis/scope.json` and five
+  rules that protect Phronesis's own governance files: blocking a write or a
+  commit that touches a protected path, blocking a shell command that writes
+  `.phronesis`/`.claude`/`phr-mcp` state, and warning on a path outside the
+  project or an untested commit. Not part of `base`.
+
 ## [0.43.0] - 2026-12-12
 
 All five workspace crates advance from 0.42.1 to 0.43.0 together. This release

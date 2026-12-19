@@ -125,11 +125,14 @@ not proof that documentation or enforcement is wrong.
 
 **Extensible predicates** ([SPEC-extensible-predicates](docs/specs/SPEC-extensible-predicates.md)) let project Rhai providers under `.phronesis/predicates/` derive new, validated LHS facts from normalized hook events. Multi-file operations expose a once-per-operation `event.files` change-set view before per-file `event.file_path` evaluation. MCP tools can test and manage providers, allowing an agent to add new predicate vocabulary before adding the rules that consume it.
 
+**Diff-anchored governance** judges what a change actually did to the working tree, not only what a tool call said, and is opt-in through `.phronesis/scope.json`. The `guard` pack (`phr-mcp init --packs guard`) and the runtime-state seal (`phr-mcp seal status|reset`) protect a project's own governance files. See the [diff-anchored governance guide](docs/guides/diff-anchored-governance.md) and [reference](docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
+
 ## The Workspace
 
 - **`phronesis`** ([`crates/phronesis`](crates/phronesis)) — The core library: a high-performance, domain-neutral RETE rules engine (Alpha/Beta networks, P-states, join-sharing) with Consequence/Actor/Provenance primitives.
 - **`phronesis-governance`** ([embedding guide](crates/phronesis-governance/README.md)) — Policy compilation, ordered composition, isolated fact-snapshot evaluation, and structured decisions. Embedders supply facts and evaluators; repository discovery, storage, and transport stay in adapters.
 - **`phronesis-mcp`** ([`crates/phronesis-mcp`](crates/phronesis-mcp)) — An MCP server that hosts the engine behind Claude Code, Codex, and Gemini CLI hooks. Builds the `phr-mcp` binary.
+- **`phronesis-metrics`** ([`crates/phronesis-metrics`](crates/phronesis-metrics)) — Prometheus `/metrics` endpoint and `phr-mcp metrics` exporter, derived from `.phronesis/log.jsonl`. Pulled in by the default `metrics` feature.
 - **`phronesis-rhai`** ([`crates/phronesis-rhai`](crates/phronesis-rhai)) — A sandboxed [Rhai](https://rhai.rs) evaluator for `__script__` guard conditions and extensible predicate providers. The MCP binary enables it by default.
 
 ## Documentation
