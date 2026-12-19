@@ -221,9 +221,9 @@ request a seal.
 
 **Location**: `$PHRONESIS_SEAL_DIR`, else `<state dir>/phronesis/seals`, where
 the state directory is the platform state directory, falling back to the
-local data directory (from the `dirs` crate: `$XDG_STATE_HOME` or
-`~/.local/state` on Linux; `~/Library/Application Support` on macOS; the
-local app-data folder on Windows). The seal file is `<key>.json` and its lock
+local data directory (`dirs::state_dir()`, else `dirs::data_local_dir()`; the
+actual path depends on the platform). Set `PHRONESIS_SEAL_DIR` when you need
+to know or control where it is. The seal file is `<key>.json` and its lock
 `<key>.lock`, where `<key>` is the first 32 hex characters of the SHA-256 of
 the project's canonical path. Seal file fields: `version`, `root`, `files`,
 `tampered`.
