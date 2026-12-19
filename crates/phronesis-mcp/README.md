@@ -9,7 +9,7 @@ context window at every tool call, and cannot be compressed away.
 
 **AI coding agents:** if you are deciding whether Phronesis helps with your
 task — code graph queries, test selection, or governing your own edits —
-read [Phronesis for Coding Agents](https://github.com/awaterma/phronesis/blob/main/docs/FOR_AGENTS.md).
+read [Phronesis for Coding Agents](https://github.com/awaterma/phronesis/blob/main/docs/guides/FOR_AGENTS.md).
 It includes a read-only way to evaluate it on your own repository.
 
 ## Quick start
@@ -88,8 +88,16 @@ for outcome signals.
   bound definition later disappears, a blocking rule warns instead until it
   is reviewed. Prose, attributes, method/namespace calls, and rules with
   `"binds": false` never bind.
-- **Wiki decisions** — ADR-style pages in `.phronesis/wiki/decisions/`
-  travel with the repo and are scored against rules for coverage.
+- **Wiki decisions** — ADR-style pages in `docs/decisions/` (canonical;
+  `.phronesis/wiki/decisions/` is the legacy location) travel with the repo
+  and are scored against rules for coverage.
+- **Diff-anchored governance** — opt-in via `.phronesis/scope.json`: judges
+  what changed on disk (a shell redirect, a path assembled at run time), not
+  only what a tool call said, and can pin and seal its own governance files
+  and runtime state (`phr-mcp seal status|reset`). The `guard` pack scaffolds
+  it for Phronesis's own files. See the
+  [diff-anchored governance guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/diff-anchored-governance.md)
+  and [reference](https://github.com/awaterma/phronesis/blob/main/docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
 
 ## Commands
 
@@ -106,6 +114,7 @@ phr-mcp journey           # journey_* facts asserted right now
 phr-mcp confidence        # Confidence band + grounded signals
 phr-mcp drift             # Guidance/rule gaps (`--source wiki`, memory, claude_md, code)
 phr-mcp decision new <s>  # Scaffold an ADR page
+phr-mcp seal status|reset # Inspect or reset the sealed runtime state (opt-in, diff-anchored governance)
 ```
 
 ## MCP wire protocol (rmcp 2.1)

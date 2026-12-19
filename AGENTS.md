@@ -189,9 +189,15 @@ See `crates/phronesis/src/{alpha,beta,production,network}.rs`.
 | `migrate-extracted-rules <path>` | Rewrite pre-0.14.0 `extract_rules` output in a rules.json — strip bracketed metadata prefixes, demote `block` to `warn`, demote rules the Rust pack already enforces structurally to `log`; idempotent, backs up to `rules.json.bak` |
 | `clean` | Conservatively remove rebuildable local state (`--cache` removes `graph.jsonl`, `graph.index`, and `bindings.json`); journals, captures, rules, decisions, and backups are never removed |
 | `state` | Classify authored configuration, rebuildable caches, local history, backups, and sensitive captures under `.phronesis` |
+| `provision` | Write `.phronesis/` state from the tracked presets in `config/phronesis/`; missing files are written, customized local files are reported as conflicts and preserved, re-runs are no-ops |
+| `pack validate\|install\|remove\|list` | Manage starter language packs under `.phronesis/packs/<id>/`: validated manifest, bounded assets, optional structural queries/Rhai adapter, rules, and toolchains |
 | `scrub-payload <path>` | Anonymize a captured payload for committing as a fixture; detects several common leak classes — review the result before committing |
-| `init` | One-command project setup (hooks + rules) |
+| `init` | One-command project setup (hooks + rules); also reachable as `setup`, `configure` |
 | `install` | Register MCP server at user scope |
+| `uninstall` | Remove the MCP server from user-scope registration |
+| `doctor` | Read-only diagnosis of hook wiring and rules; `--probe` additionally runs a real allow/block check against a temporary, isolated fixture — never the project's own rules, log, or journal |
+| `coverage collect\|import\|select` | Manage the per-test coverage evidence store: collect or import per-test coverage, then select tests relevant to the current change |
+| `seal status\|reset` | Inspect or reset the sealed runtime state (`"seal_state": true` in `.phronesis/scope.json`, opt-in diff-anchored governance); `reset` accepts the state and the governance files as they are now |
 
 #### Hook Behavior
 
@@ -286,6 +292,14 @@ This repository's `change_set.rhai` provider emits
 `change_set_has_production_rust`, `change_set_has_test`, and
 `change_set_production_without_test`.
 
+Opt-in diff-anchored governance (`.phronesis/scope.json`) adds facts about
+what changed on disk rather than what a tool call said: `changed_path`,
+`change_outside_scope`, `change_protected`, `change_untested`, and, for a
+changed Python file, `change_imports(rel, module)` /
+`change_dynamic_load(rel, what)` from the syntax tree. See the
+[diff-anchored governance guide](docs/guides/diff-anchored-governance.md) and
+[reference](docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
+
 #### Packaged Rules
 
 | Pack | Contents |
@@ -297,6 +311,22 @@ This repository's `change_set.rhai` provider emits
 | `python-patterns` | Opt-in parser-backed design advisories. Includes same-subject domain-type `isinstance` dispatch, class-level mutable state, inheritance, iterator, decorator, Singleton/Flyweight, and sentinel patterns. |
 | `typescript` | `: any` warning, `console.log` warning |
 | `swift` | Force-unwrap warning, `try!` warning |
+| `lua` | Warns on dynamic Lua code loading |
+| `cue` | Warns on CUE import diagnostics |
+| `json` | Audit-only: unrecognized JSON Schema `$schema` dialect |
+| `yaml` | Blocks duplicate keys and invalid anchors/aliases; warns on legacy `<<` merge keys |
+| `helm3` | Audit-only `tpl`/`lookup` diagnostics for Helm charts |
+| `java` | No lexical starter rules; selecting it installs runner/toolchain metadata and enables the structural graph's Java support |
+| `go` | Bundled from `packs/go/rules.json`: a structural dot-import rule |
+| `guard` | Opt-in, not part of `base`. Five rules protecting Phronesis's own governance files: block writing or committing a protected path, block a shell command that writes `.phronesis`/`.claude`/`phr-mcp` state, warn on a path outside the project, warn on an untested commit. Scaffolds `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`) — see diff-anchored governance below. |
+| `confidence` | Confidence-band gate over grounded build/test/known-bug signals; ships advisory gate rules over a governed `git commit` |
+| `journey` | Ships no starter rules; scaffolds `.phronesis/journey.json` for project-defined cross-call taggers |
+| `structural` (alias `graph`) | Rules over the code graph: a production function calling a panicking API with no direct test, and import cycles |
+| `context` | Token-aware durable context; ships no rules |
+| `none` | Empty rules array (hooks still wired) |
+
+`base` (included automatically for every selection except `none`) expands to
+`llm,confidence,journey,structural,context`.
 
 ---
 
@@ -358,7 +388,10 @@ See `crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md`:
 | `crates/phronesis-mcp/src/rules_file.rs` | Disk format for `.phronesis/rules.json` |
 | `crates/phronesis-mcp/src/security.rs` | Path canonicalization, size caps, validators |
 | `crates/phronesis-mcp/src/diff_extract.rs` | Regex-based diff facts (function_added, import_added, etc.) |
+| `crates/phronesis-mcp/src/change_set.rs` | Opt-in diff-anchored governance (`.phronesis/scope.json`): judges what changed on disk, not just what a tool call said |
+| `crates/phronesis-mcp/src/seal.rs` | Sealed runtime state outside the project, so the action log, journey journal, and change-set state can detect tampering |
 | `crates/phronesis-mcp/src/syntax/` | Tree-sitter AST predicates (rust, swift, python, typescript) |
+| `crates/phronesis-mcp/src/syntax/python_imports.rs` | What a Python change imports and its uses of the import machinery, read from the syntax tree |
 | `crates/phronesis-mcp/src/coverage/` | Coverage evidence store, importer, region mapping, demand-gated hydration, collector (`collect.rs`: llvm-cov JSON → per-test hits, validated against the region map) (SPEC-coverage-evidence.md) |
 | `crates/phronesis-mcp/src/outcomes/` | Confidence scoring — per-toolchain adapter (`cargo` first), per-subject signal derivation, gate-rule input |
 | `crates/phronesis-mcp/src/journey/` | Journey facts — append-only journal, project-defined taggers, rule-driven aggregator derivation |
@@ -520,6 +553,19 @@ the two above.
 - Input validation in `security.rs`
 - `.phronesisignore` exempts files from lexical rules only; excluded files are reported in audit output
 
+### 9. Diff-anchored governance (opt-in)
+
+A hook normally judges a tool call by what the call said. Diff-anchored
+governance additionally judges what a change did to the working tree — a
+shell redirect, a path assembled at run time, a helper script run inside
+scope. It is opt-in through `.phronesis/scope.json` (`write_scope`,
+`protected`, `test_suite`, `pin_governance`), scaffolded by the `guard` pack.
+`"seal_state": true` adds a runtime-state seal kept outside the project
+(`phr-mcp seal status|reset`) so the action log, journey journal, and
+change-set state can't be rewritten undetected. See the
+[diff-anchored governance guide](docs/guides/diff-anchored-governance.md) and
+[reference](docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
+
 ---
 
 ## Workflow Patterns
@@ -577,7 +623,7 @@ match its index is reported as corrupt (`coverage_note` in `--json`, and a
 
 Requires cargo-llvm-cov 0.8.x and a nightly toolchain (rust-version >= 1.90).
 
-#### 1. Adding a New Rule
+#### 2. Adding a New Rule
 
 ```bash
 # 1. Add rule to .phronesis/rules.json (or use MCP tool)
@@ -590,7 +636,7 @@ cat .phronesis/log.jsonl | jq 'select(.consequences[]?.rule_id == "my-new-rule")
 # 4. Add test case if needed (see crates/phronesis-mcp/tests/)
 ```
 
-#### 2. Auditing Existing Code
+#### 3. Auditing Existing Code
 
 ```bash
 # Scan project
@@ -607,7 +653,7 @@ phr-mcp trend
 phr-mcp trend --rule no-unwrap-in-src
 ```
 
-#### 3. Setting Up a New Project
+#### 4. Setting Up a New Project
 
 ```bash
 # 1. Install binary (one-time)
@@ -623,7 +669,7 @@ phr-mcp init --packs llm,rust
 # 4. Restart Claude Code / Gemini CLI in this project
 ```
 
-#### 4. Extracting Rules from Documentation
+#### 5. Extracting Rules from Documentation
 
 ```bash
 # 1. Extract rules from markdown (one-time per session)
@@ -748,7 +794,8 @@ Current version: see `[workspace.package]` version in `Cargo.toml`
 
 Releases are automated by **release-plz** (see `docs/contributing/RELEASING.md`):
 conventional commits on `main` drive a Release PR; merging it publishes
-all three crates via crates.io trusted publishing and tags `vX.Y.Z`.
+all five crates via crates.io trusted publishing and tags each one
+`<package>-v<version>` (one shared version, per-package tags).
 Still manual: hand-written CHANGELOG.md entry, `phr-mcp catalogue`
 regeneration if pack rules changed, and conventional-commit-shaped PR
 titles (squash merges).
@@ -806,6 +853,7 @@ The `phr-mcp serve` command exposes these tools:
 | `query_code_graph` | Query structural graph relations | `{ "results": [...] }` |
 | `get_code_graph_status` | Inspect graph freshness, generation, and binding state | `{ "status": "fresh|stale|outdated|missing", ... }` |
 | `rebuild_code_graph` | Rebuild the server-rooted derived graph and reconcile bindings | `{ "status": "fresh", "generation": N, ... }` |
+| `list_language_packs` | List built-in and installed starter language packs (same inventory as `phr-mcp pack list --json`) | `CallToolResult` |
 | `get_journey` | Journey facts; optional `include_lifecycle` (default `false`) adds lifecycle records, never prompt text | `[...]`, or `{ "facts": [...], "lifecycle": [...] }` |
 | `submit_suggestion` | Set the explicit work item; optional `spec` / `bug_id` record a `unit_start` through the same path as `phr-mcp unit start` | `CallToolResult` |
 | `list_emitted_capsules` | List rule-emitted durable context capsules | `CallToolResult` |
@@ -898,5 +946,5 @@ If a change breaks the wire format (JSON schema for MCP tools, disk format for r
 
 ---
 
-*Last updated: 2026-11-20*
-*Based on phronesis v0.41.3*
+*Last updated: 2026-12-16*
+*Based on phronesis v0.43.0*

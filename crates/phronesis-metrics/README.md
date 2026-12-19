@@ -60,6 +60,8 @@ phr-mcp metrics --listen 127.0.0.1:9464
 | `phronesis_context_bytes_total` | counter | `event` |
 | `phronesis_context_render_latency_micros_total` | counter | `event` |
 | `phronesis_context_omitted_total` | counter | `kind` |
+| `phronesis_lifecycle_events_total` | counter | `host`, `event`, `mode` |
+| `phronesis_subagent_duration_seconds` | histogram | `host` |
 | `phronesis_log_entries_total` | counter | — |
 | `phronesis_log_malformed_lines_total` | counter | — |
 | `phronesis_log_size_bytes` | gauge | — |
