@@ -3,6 +3,7 @@
 Factual descriptions of the shipped surface: commands, tools, configuration, predicates, and language support.
 
 - [Language packs](LANGUAGE-PACKS.md) — install, validate, author, and inspect language packs; declared assets, Rhai sandbox, digests, and evidence limits.
+- [Git-anchored action log](GIT-LOG.md) — hash-chained commits for `.phronesis/log.jsonl`: enabling the chain, verification, remote push, and its tamper-evidence limits.
 - [Command reference (`phr-mcp`)](../../crates/phronesis-mcp/CLAUDE.md) — the full CLI surface, MCP tools, and hook wiring details.
 - [Predicates](../../AGENTS.md#available-predicates) — the built-in predicate table (lives in `AGENTS.md` so it stays next to the rule-schema contract it serves).
 - [Engine surface](../../crates/phronesis/README.md) — the core RETE library: push/pull transport, consequences, provenance.
