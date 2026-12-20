@@ -48,6 +48,32 @@ enum SealCmd {
     Reset,
 }
 
+/// `phr-mcp log` subcommands (git-anchored append-only action log).
+///
+/// `status` and plain `verify` are the core lane's. `push` and
+/// `verify --remote <name>` are the remote lane's addition.
+#[derive(Subcommand)]
+enum LogCmd {
+    /// Report the chain ref, head commit, sequence number, and opt-in state.
+    Status,
+    /// Compare `log.jsonl` (and its rotated predecessor) against the chain.
+    /// With `--remote <name>`, instead compare the local chain against
+    /// that remote's copy of the same ref.
+    Verify {
+        /// Compare against this remote's copy of the chain ref instead of
+        /// comparing the local file against the local chain.
+        #[arg(long)]
+        remote: Option<String>,
+    },
+    /// Push this work tree's chain ref to `<remote>`, under the same ref
+    /// name. Never forces; a remote that refuses non-fast-forward updates
+    /// rejects a rewritten chain.
+    Push {
+        /// The git remote to push to (e.g. `origin`).
+        remote: String,
+    },
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Start the MCP stdio server (default)
@@ -500,6 +526,12 @@ enum Command {
     Seal {
         #[command(subcommand)]
         cmd: SealCmd,
+    },
+    /// Inspect or verify the git-anchored append-only action log chain
+    /// (`"git_log": true` in `.phronesis/scope.json`).
+    Log {
+        #[command(subcommand)]
+        cmd: LogCmd,
     },
     /// Name the theme (kalpa) the current run of sessions belongs to.
     Kalpa {
@@ -1574,6 +1606,27 @@ async fn main() -> anyhow::Result<()> {
             let result = match cmd {
                 SealCmd::Status => phronesis_mcp::seal::status(&root),
                 SealCmd::Reset => phronesis_mcp::seal::reset(&root).map(|()| 0),
+            };
+            match result {
+                Ok(0) => Ok(()),
+                Ok(code) => std::process::exit(code),
+                Err(e) => anyhow::bail!(e),
+            }
+        }
+        Command::Log { cmd } => {
+            let root = phronesis_mcp::security::project_root();
+            let log_path = phronesis_mcp::action_log::default_path(&root);
+            let result: Result<i32, String> = match cmd {
+                LogCmd::Status => phronesis_mcp::git_log::status(&root).map_err(|e| e.to_string()),
+                LogCmd::Verify { remote: None } => {
+                    phronesis_mcp::git_log::run_verify(&root, &log_path).map_err(|e| e.to_string())
+                }
+                LogCmd::Verify {
+                    remote: Some(remote),
+                } => phronesis_mcp::git_log_remote::run_verify_remote(&root, &remote)
+                    .map_err(|e| e.to_string()),
+                LogCmd::Push { remote } => phronesis_mcp::git_log_remote::run_push(&root, &remote)
+                    .map_err(|e| e.to_string()),
             };
             match result {
                 Ok(0) => Ok(()),
