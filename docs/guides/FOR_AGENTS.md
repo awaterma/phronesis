@@ -10,8 +10,9 @@ with a task in some *other* codebase. If you are working *on* Phronesis
 itself (building, testing, changing this repository), read
 [`AGENTS.md`](../../AGENTS.md) instead.
 
-Every command and output excerpt below was run against this repository at
-v0.38.0. Where something depends on setup you may not have (coverage
+Every command and output excerpt below was captured against this repository
+at v0.38.0; the workspace is now at 0.43.0, so counts in the excerpts may
+have moved. Where something depends on setup you may not have (coverage
 collection, hooks), the page says so.
 
 ---
@@ -34,7 +35,7 @@ and keeps structured, inspectable evidence about the code it is changing:
 |---|---|---|
 | **Structural code graph** | Typed relations between files, functions, tests, modules, and rules: `defines_fn`, `calls`, `tested_by`, `test_reaches`, `no_direct_test`, `imports`, `in_cycle`, … Rust, Python, TypeScript/JavaScript, Swift, Java, and Lua. | `.phronesis/graph.jsonl` (derived, rebuildable) |
 | **Test selection** | Tests relevant to the functions you changed, each labeled by the kind of evidence behind it (static graph reach, or observed per-test coverage). | `phr-mcp coverage select` |
-| **Coverage evidence** | Per-test coverage imported at a known revision, so "this test executes this region" is an observation, not a guess. | `.phronesis/coverage/` |
+| **Coverage evidence** | Per-test coverage imported at a known revision, so "this test executes this region" is an observation, not a guess. | `.phronesis/coverage.jsonl` and `.phronesis/coverage.index` |
 | **Confidence signals** | Build / test / known-bug outcomes parsed from commands you actually ran, rolled into a band for the current work unit. | `phr-mcp confidence` |
 | **Rule-based governance** | Rules on disk, evaluated by host hooks at every tool call, that can warn about or block an edit or command. Every decision is logged with the rule that caused it. | `.phronesis/rules.json`, `.phronesis/log.jsonl` |
 | **Provenance** | Each consequence records whether it came from a rule firing, a lookup, or an assertion; each block names its rule or the fail-closed stage. | log entries, MCP tool responses |
@@ -102,13 +103,13 @@ and test-selection commands work in any git repository without `init`:
 
 ```sh
 cd /your/project
-phr-mcp graph rebuild    # writes only .phronesis/graph.* and bindings.json
+phr-mcp graph rebuild    # writes only derived files under .phronesis/
 ```
 
 This writes only derived files under `.phronesis/` (`graph.jsonl`,
-`graph.index`, `graph.resolution.json`, `bindings.json`); `rm -rf .phronesis`
-removes them all. `phr-mcp clean --cache` removes the first, second, and
-fourth but currently leaves `graph.resolution.json`.
+`graph.index`, `graph.resolution.json`, `bindings.json`, and, for a Java
+project, `java-declarations.json`); `rm -rf .phronesis` removes them all.
+`phr-mcp clean --cache` removes all of those except `graph.resolution.json`.
 
 **Governed mode (hooks + MCP server).** `phr-mcp init` writes host hook
 configuration that runs on **every tool call** and can **block your edits
@@ -121,7 +122,7 @@ phr-mcp init --packs rust        # ... plus a language pack (python, typescript,
 ```
 
 It writes `.claude/settings.local.json`, `.mcp.json`, `.gemini/settings.json`,
-`.codex/hooks.json`, `.codex/config.toml`, starter rules under `.phronesis/`,
+`.codex/hooks.json`, `.codex/config.toml`, starter rules and scaffolds under `.phronesis/`,
 and `.gitignore` entries. Because this changes how your host behaves for
 every future session in that project, **ask the human you work for before
 running `init`** — and before `phr-mcp install`, which writes user-scope
@@ -251,8 +252,8 @@ statically reach it, each labeled with its evidence kind (one entry shown):
 
 It selected 613 tests — `fire_all_consequences` is the engine's main entry
 point, and static reach is transitive. With per-test coverage imported
-(`phr-mcp coverage collect`, or `coverage import` for Python, Java, Swift,
-JS/TS, and Lua), tests that were *observed* hitting the changed region are
+(`phr-mcp coverage collect`, or `coverage import` for Python, Go, Java,
+Swift, JS/TS, and Lua), tests that were *observed* hitting the changed region are
 listed separately under `coverage_observation`, which is usually far
 narrower.
 
@@ -315,7 +316,7 @@ pipe below only lets you see the decision directly.
    mkdir -p /tmp/demo/src && cd /tmp/demo && git init -q
    printf 'pub fn parse(s: &str) -> Option<i32> {\n    s.parse().ok()\n}\n' > src/lib.rs
    git add -A && git commit -qm init
-   phr-mcp init --packs rust   # 52 rules, incl. enforce-no-unwrap-in-src (phase "pre")
+   phr-mcp init --packs rust   # 53 rules, incl. enforce-no-unwrap-in-src (phase "pre")
    ```
 2. **Send the hook a Claude Code `PreToolUse` payload** for an edit that adds
    `.unwrap()`:
@@ -353,6 +354,19 @@ Editing `rules.json` also counts as a change to the graph's inputs: until the
 next rebuild the hook prints a note that the graph is stale and structural rules will
 warn rather than block; `phr-mcp graph rebuild` clears it. The `.unwrap()`
 block above still applied. Remove the scratch repository when done.
+
+### Diff-anchored governance (opt-in)
+
+A hook judges a tool call by what the call says. Diff-anchored governance
+additionally judges what a change did to the working tree, so a shell
+redirect, a path assembled at run time, or a helper script that rewrites
+another file shows up as facts about the changed file that a rule can block
+on. It is opt-in through `.phronesis/scope.json`; the `guard` pack
+(`phr-mcp init --packs guard`) writes a scope file and five starter rules,
+and `phr-mcp seal status|reset` inspects or resets the sealed runtime state.
+See [the diff-anchored governance guide](diff-anchored-governance.md) and the
+[reference](../reference/DIFF-ANCHORED-GOVERNANCE.md) for the facts and
+fields.
 
 ---
 
