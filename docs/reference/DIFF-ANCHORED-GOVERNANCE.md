@@ -11,18 +11,37 @@ Implementation: `crates/phronesis-mcp/src/change_set.rs`, `seal.rs`,
 `crates/phronesis-mcp/tests/change_set_integration.rs`,
 `seal_integration.rs`, `guard_pack.rs`.
 
+## Terms
+
+| Term | Meaning |
+|---|---|
+| Governed directory | A project whose `.phronesis/` holds `rules.json`, `loader.json` or a non-empty `packs/` directory. A `scope.json` alone does not make a project governed. |
+| Judged call | A tool call `pre-check` acts on: `Edit`, `Write`, `MultiEdit`, `Bash`, `replace`, `write_file`, `run_shell_command` or `invoke_agent`. |
+| Change set | The paths `git status` reports as different from `HEAD` in the whole working tree, staged or not, untracked files included. |
+| Change-set state | The file `.phronesis/change-set.json`: the governance pins and the last recorded test run. |
+| Fail-closed stage | The `stage` value in the action-log entry of a block that no rule made. It names the check that blocked. See [Action-log entries](#action-log-entries). |
+| Holding the seal | A process takes the seal lock, compares the sealed files with the seal, and records a new seal when it is done. |
+
 ## Where it runs
 
 | Surface | Scope, pin and seal checks | Change-set facts | Test-run recording |
 |---|---|---|---|
 | `phr-mcp pre-check`, `claude-hook PreToolUse` | yes | yes | — |
 | `phr-mcp post-check`, `claude-hook PostToolUse` | seal tamper warns only | — | yes |
-| `phr-mcp codex-hook` | holds the seal only | no | no |
+| `phr-mcp codex-hook` | holds the seal; never blocks on scope, pin or seal | no | no |
 | MCP server, `phr-mcp audit` | each log or journal write is sealed | — | — |
 
-`pre-check` exits before any of this for a tool it does not judge (anything
-other than `Edit`, `Write`, `MultiEdit`, `Bash`, `replace`, `write_file`,
-`run_shell_command`, `invoke_agent`) and for a directory that is not governed.
+`pre-check` skips all of this in two cases, and allows the call:
+
+- The directory is not governed. Nothing is checked or written.
+- The call is not a judged call (a read or an MCP tool, for example). The
+  seal is still held for the run, so a tamper is recorded, but the call is
+  not blocked.
+
+`pre-check` loads only rules with `"phase": "pre"`, so a rule on one of these
+facts must have that phase.
+A rule block exits 2. A rule warning from `pre-check` exits 1 and
+does not block the call.
 
 ## The scope file: `.phronesis/scope.json`
 
@@ -38,13 +57,21 @@ other than `Edit`, `Write`, `MultiEdit`, `Bash`, `replace`, `write_file`,
 Globs use the `globset` crate and are matched against the path relative to
 the project root with `/` separators.
 
+`write_scope`, `protected` and `test_suite` only cause facts to be asserted.
+Nothing is blocked until a rule uses the fact.
+
+The file is read at every hook call, so a change needs no restart. The
+`.gitignore` that `phr-mcp init` writes ignores the contents of `.phronesis/`
+apart from a few named files, and `scope.json` is not among them. Unless the
+project un-ignores it, the scope file is local to one clone.
+
 Load behaviour (`change_set::load_scope`):
 
 - File absent: the feature is off. No change-set facts, no new pin. A pin or
   seal already recorded stays in force (see below).
 - File unreadable, not valid JSON, an unknown field, a wrong type,
   `version` other than `1`, a bad glob, or a `test_suite` that is not a valid
-  regex: `pre-check` blocks every judged call with fail-closed stage `scope`.
+  regex: `pre-check` blocks every judged call. The stage is `scope`.
   Messages: `invalid <path>: <parse error>`, `<path>: unsupported version
   <n>`, `<path>: test_suite: <regex error>`, `bad glob "<pattern>": <error>`.
 
@@ -71,12 +98,21 @@ For `Bash` and `run_shell_command` when the command matches
 `\bgit\b[^\n|;&]*\b(commit|cherry-pick|revert|merge|rebase)\b`
 (`lifecycle::outcome::command_may_move_head`). This is a text pre-filter: it
 also matches commands that do not move `HEAD` (`git log --grep commit`) and
-misses commits made through aliases or scripts.
+misses commits made through aliases or scripts. It matches
+`git -c user.name=x commit` and `git -C dir commit`.
+
+The facts below exist only during such a call. A rule on one of them needs
+no `bash_command_matches` condition. Adding
+`{ "bash_command_matches": "git commit" }` limits the rule to commands with
+that exact text, so it no longer fires on a merge, rebase, cherry-pick or
+revert, or on `git -c user.name=x commit`.
 
 The change set is `git status --porcelain=v1 -z --untracked-files=all
 --no-renames` run in the project root. Untracked files are included; ignored
-files are not; paths under `.phronesis/` are dropped. A rename appears as a
-deletion plus an addition. Kind: `added` for an untracked entry or any status
+files are not; paths under `.phronesis/` are dropped. The whole working tree
+is reported, whatever is staged, and with no baseline other than `HEAD`: a
+file that was already modified before the feature was turned on is in the
+change set. A rename appears as a deletion plus an addition. Kind: `added` for an untracked entry or any status
 containing `A`; `deleted` for any status containing `D`; otherwise
 `modified`. If the project is not a Git work tree or `git` fails, none of the
 facts below are asserted and the call is not blocked for it.
@@ -86,7 +122,7 @@ facts below are asserted and the call is not blocked for it.
 | `changed_path(rel, kind)` | Each changed path. |
 | `change_under(dir, kind)` | Each ancestor directory of each changed path: `tests/unit/x.py` gives `tests/unit` and `tests`. |
 | `change_outside_scope(rel)` | Each changed path outside `write_scope`. |
-| `change_protected(rel)` | Each changed path matching `protected`. |
+| `change_protected(rel)` | Each changed path matching `protected`. Never a path under `.phronesis/`, since those are dropped from the change set. |
 | `change_untested` | There is at least one change and the last recorded test run did not pass on exactly this tree. |
 | `last_test_partial` | There is at least one change and the last recorded run passed but was not the declared `test_suite`. |
 | `change_unreadable(rel)` | A changed regular file over 1 MiB (1,048,576 bytes) or not valid UTF-8. |
@@ -148,11 +184,19 @@ Recorded by `post-check` for `Bash` and `run_shell_command`
 (`change_set::record_test_run`), only when all hold:
 
 - `.phronesis/scope.json` loads;
-- `.phronesis/confidence.json` exists, and a toolchain definition recognised
-  the command and produced `outcome:test_pass` or `outcome:test_fail`
-  (a run with a test count of zero produces neither);
+- `.phronesis/confidence.json` exists (the `confidence` pack writes it; that
+  pack is in `base`, so a plain `phr-mcp init` does);
+- a toolchain definition recognised the command and produced
+  `outcome:test_pass` or `outcome:test_fail` (a run with a test count of zero
+  produces neither);
+- the command text does not contain `git commit`;
 - `git status` succeeds;
 - `PHRONESIS_NO_JOURNEY` is not set.
+
+A toolchain definition is an entry that says how to recognise a build or
+test command (`matches`, a regular expression) and how to read its result.
+Built-in definitions and those in `.phronesis/toolchains.json` are listed by
+`phr-mcp toolchains`, with the `matches` pattern of each.
 
 The record in `.phronesis/change-set.json` under `last_test`:
 
@@ -168,6 +212,11 @@ passing one leaves no passing evidence. At a HEAD-moving call,
 `change_untested` holds unless `last_test.passed` and `last_test.tree` equals
 the digest of the current change set.
 
+A passing run that is not the suite still clears `change_untested`. It sets
+`last_test_partial` instead, which does nothing without a rule on it. With no
+`confidence.json`, nothing is recorded and `change_untested` holds at every
+HEAD-moving call that has changes.
+
 ## The governance pin
 
 Pinned files (`change_set::governance_files`), each recorded as the SHA-256
@@ -179,24 +228,37 @@ of its content or `absent`:
 .phronesis/scope.json        .phronesis/confidence.json   .phronesis/predicates/<every entry>
 ```
 
-- **Recorded**: at the first `pre-check` that judges a call while the scope
-  file has `"pin_governance": true` and no pins exist, in
-  `.phronesis/change-set.json` under `governance`.
+This is the whole list. `.mcp.json`, `.codex/` and `.gemini/` are not pinned,
+although the guard pack lists them as `protected`.
+
+- **Recorded**: by the first judged `pre-check` that runs while the scope
+  file has `"pin_governance": true` and no pins exist yet. The baseline is
+  the files as they are on disk at that moment. It is stored in
+  `.phronesis/change-set.json` under `governance`. `phr-mcp seal reset`
+  records it at once.
 - **Checked**: at every judged `pre-check`, before rules load, whenever pins
   exist, whatever the scope file now says and even when it is gone. A file
   whose digest differs, or a pinned file no longer present in the predicates
   directory, is a change.
-- **On a mismatch**: block with fail-closed stage `governance_pinned`:
+- **On a mismatch**: block. The stage is `governance_pinned`:
 
 ```text
 pinned governance files changed outside Phronesis: <paths>. A human must review them and run `phr-mcp seal reset` to accept them before any tool call is allowed
 ```
 
-- **Re-pinned automatically** after `rules_file::write_atomic` (MCP `add_rule`,
-  `remove_rule`, `extract_rules`, `save_rules` autosave) and
-  `predicate_provider::add` (`add_predicate_provider`). Not re-pinned by
-  `remove_predicate_provider`, by `phr-mcp init` (which rewrites `rules.json`
-  and hook settings when they change), or by any hand edit.
+- **Re-pinned automatically** after `rules_file::write_atomic` (the MCP tools
+  `add_rule`, `remove_rule`, `extract_rules` and `save_rules`) and
+  `predicate_provider::add` (the MCP tool `add_predicate_provider`).
+- **Not re-pinned**, so the next judged call is blocked:
+  - a hand edit of a pinned file;
+  - `phr-mcp init`, with or without `--rules-only` or `--hooks-only`, when it
+    creates or changes `rules.json`, the Claude Code settings, or another
+    pinned file;
+  - `phr-mcp migrate-rules` and `phr-mcp migrate-extracted-rules`;
+  - a graph rebuild that migrates predicate names in `rules.json`;
+  - the MCP tool `remove_predicate_provider`;
+  - a `git pull`, branch switch, merge, rebase or stash that changes a pinned
+    file Git tracks.
 - **Resolved** only by `phr-mcp seal reset`.
 
 Deleting `change-set.json` removes the pins; with `"pin_governance": true`
@@ -222,11 +284,23 @@ request a seal.
 **Location**: `$PHRONESIS_SEAL_DIR`, else `<state dir>/phronesis/seals`, where
 the state directory is the platform state directory, falling back to the
 local data directory (`dirs::state_dir()`, else `dirs::data_local_dir()`; the
-actual path depends on the platform). Set `PHRONESIS_SEAL_DIR` when you need
-to know or control where it is. The seal file is `<key>.json` and its lock
-`<key>.lock`, where `<key>` is the first 32 hex characters of the SHA-256 of
-the project's canonical path. Seal file fields: `version`, `root`, `files`,
-`tampered`.
+actual path depends on the platform). `phr-mcp seal status` prints the seal
+file's path. The seal file is `<key>.json` and its lock `<key>.lock`, where
+`<key>` is the first 32 hex characters of the SHA-256 of the project's
+canonical path. Seal file fields: `version`, `root`, `files`, `tampered`.
+
+**`PHRONESIS_SEAL_DIR`** is read by each `phr-mcp` process from its own
+environment. Hooks and the MCP server inherit it from the agent host; a
+person's `seal status` and `seal reset` read it from that person's shell.
+
+- If two of them use different values, each keeps its own seal. A log write
+  by one is then recorded as tampering by the other, and a `seal reset` run
+  with the wrong value does not clear the block.
+- Every process that holds the seal must be able to create the directory,
+  open `<key>.lock` for writing and rewrite `<key>.json`. If a hook cannot,
+  `pre-check` blocks every judged call with stage `runtime_state` and a
+  message such as `cannot open seal lock <path>: <error>`. A directory that
+  the hooks' user cannot write therefore does not work.
 
 **Locking**: an exclusive file lock on `<key>.lock`. A writer waits up to 30
 seconds, then fails with `another Phronesis process held the runtime-state
@@ -238,11 +312,11 @@ seal for 30s: <error>`. In `pre-check` that failure blocks with stage
 - For the whole run, resealed at process exit: `pre-check`, `post-check`,
   `claude-hook`, `codex-hook`, `session-context`, `interaction-context`,
   `kalpa`, `unit`, `signal`, `context`, when the directory is governed.
-- Per write (lock, check, write, reseal): every action-log append and
-  journey-journal append made outside such a run, which covers the MCP server
-  and `phr-mcp audit`, and the MCP `submit_suggestion` unit start as one
-  write. In this mode a lock or seal error prints a `phronesis: WARNING` and
-  the write goes ahead.
+- Per write: a process with no such run open takes the lock, checks, writes
+  and reseals for each append to the action log or the journey journal. The
+  MCP server and `phr-mcp audit` work this way. The MCP `submit_suggestion`
+  unit start counts as one write. If the lock or the seal fails here, a
+  `phronesis: WARNING` is printed and the write goes ahead.
 
 **Check**: on entry the current files are compared with the seal. Each
 difference is appended to `tampered` as `<path> (changed)`, `<path>
@@ -264,7 +338,9 @@ Phronesis runtime state changed outside Phronesis: <entries>. A human must revie
 ```
 
 `post-check` prints the same text after `phronesis: WARNING — ` and does not
-block.
+block. It is the first to see a tamper when the sealed files were changed
+while the tool call ran. The entry stays, so the next judged `pre-check`
+blocks.
 
 ### `phr-mcp seal status`
 
@@ -281,8 +357,9 @@ so a difference it finds is recorded. An error exits non-zero.
 
 ### `phr-mcp seal reset`
 
-Accepts the project as it is now. It reads the scope file first and fails if
-it cannot. Then, in order:
+Accepts the project as it is now. It reads the scope file first. A file that
+is present but unreadable or invalid makes it fail. An absent file is not an
+error: it means nothing is asked for. Then, in order:
 
 1. Governance pins: re-recorded when the scope asks for a pin
    (`governance files pinned as they are now`), dropped when it does not and
@@ -297,6 +374,14 @@ Exit 0 on success. This is the only way to accept a changed pinned file, to
 change a pinned scope file, or to switch the pin or the seal off. It is meant
 for a person who has reviewed the change.
 
+Nothing enforces that. The command does not check who runs it, and no
+guard-pack rule matches `phr-mcp seal reset`. While a pin or seal block is in
+force the agent's shell calls are blocked like any judged call; at other
+times the agent can run the command.
+
+To switch the feature off: delete `.phronesis/scope.json` (or set
+`pin_governance` and `seal_state` to `false`), then run `phr-mcp seal reset`.
+
 ## Changing or deleting the scope file
 
 Recorded pins are checked whatever `scope.json` says and when it is absent,
@@ -310,7 +395,18 @@ enabled when `seal_state` is removed or the file is deleted. Tests:
 
 ## The guard pack
 
-`phr-mcp init --packs guard`. Not in `base`. All five rules have phase `pre`.
+`phr-mcp init --packs guard`. Not in `base`; selecting it also selects
+`base`. All five rules have phase `pre`.
+
+When `.phronesis/rules.json` already exists, `init` leaves it unchanged
+unless `--rules-only` or `--force` is given, so the rules are not added; the
+scope file below is still written. `phr-mcp init --rules-only --packs guard`
+adds the five rules and keeps every rule already in the file. `--force`
+replaces the file with the selected packs only.
+
+The scope file turns the seal on. In a project that already has an action
+log or journal, the next judged call is blocked with the `runtime state with
+no seal` entry until a person runs `phr-mcp seal reset`.
 
 | Id | Priority | Level | Conditions | Message |
 |---|---|---|---|---|
@@ -321,6 +417,18 @@ enabled when `seal_state` is removed or the file is deleted. Tests:
 | `guard-warn-untested-commit` | 50 | warn | `bash_command_matches` commit pattern; `change_untested` | `No passing test run is recorded on exactly this change. Run the tests, then commit.` |
 
 Commit pattern: `(?:^|[;&|(\s])git\s+(?:-C\s+\S+\s+|-c\s+\S+\s+)*commit\b`.
+It matches `git commit`, `git -C dir commit` and `git -c key=value commit`.
+It does not match `git merge`, `git rebase`, `git cherry-pick` or
+`git revert`, so the two commit rules do not fire on those.
+
+`guard-commit-touches-governance-file` cannot fire for a path under
+`.phronesis/`: `change_protected` is never asserted there. It can fire for
+the other `protected` entries (`.claude/**`, `.mcp.json`, `.codex/**`,
+`.gemini/**`) when Git does not ignore the file. `guard-write-governance-file`
+covers all five entries, `.phronesis/**` included.
+
+`pre-check` does not judge MCP tool calls, so no guard rule applies to the
+MCP tools that write rules or providers.
 
 The shell-write pattern (`GUARD_SHELL_WRITE`) matches any of: a heredoc; an
 output redirect `>` or `>>`; `tee`, `cp`, `mv`, `rm`, `touch`, `truncate`,
@@ -389,10 +497,13 @@ inside the sealed session, so it does not itself count as tampering.
 - `codex-hook` does not assert the facts or act on the pin or seal.
 - Rule and provider writes through Phronesis's MCP tools re-pin. The pin does
   not guard against those.
-- When the agent runs as the same OS user as Phronesis, the seal shows
-  tampering that does not also find and rewrite the seal; it is not proof
-  against an agent that does. A deleted seal alone is caught (state with no
-  seal is recorded as tampered). Put `PHRONESIS_SEAL_DIR` where the agent
-  cannot write (another user, a read-only mount) to close that gap.
+- The change set is the whole working tree. The facts do not say which files
+  a commit will include.
+- The hooks must be able to write the seal directory, and usually run as the
+  same OS user as the agent. An agent that changes sealed files and then
+  rewrites the seal to match is not detected. An agent that only deletes the
+  seal is: state with no seal is recorded as tampered.
+- A person's own `git commit` in a terminal is not judged. Only tool calls
+  that reach the hooks are.
 - Python machinery reporting says a file reaches for the machinery, not that
   it loads something forbidden, and misses names assembled at run time.
