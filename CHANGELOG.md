@@ -33,8 +33,8 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   journey journal, and the change-set state outside the project
   (`$PHRONESIS_SEAL_DIR`, else the user's state directory). A difference from
   the recorded seal is recorded as tampered and blocks every tool call
-  (fail-closed) until a person runs `phr-mcp seal status` or `phr-mcp seal
-  reset`.
+  (fail-closed) until a person runs `phr-mcp seal reset`; `phr-mcp seal
+  status` reports what differs and changes nothing.
 - **`guard` pack ([#191](https://github.com/awaterma/phronesis/pull/191)).**
   `phr-mcp init --packs guard` scaffolds `.phronesis/scope.json` and five
   rules that protect Phronesis's own governance files: blocking a write or a
