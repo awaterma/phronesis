@@ -141,7 +141,20 @@ Three things to know first:
   that ignores the contents of `.phronesis/` apart from a few named files, and
   `scope.json` is not one of them. So the scope file is not committed, and a
   teammate's clone does not have the feature on unless they create the file
-  too. The pins and the seal are always per clone; they are never shared.
+  too. To share it, add `!.phronesis/scope.json` on a line after
+  `.phronesis/*` in `.gitignore` and commit the scope file. The pins and the
+  seal are always per clone; they are never shared.
+
+**Which route?** The two routes below protect different things.
+
+- The guard pack keeps the agent out of Phronesis's own files and the agent
+  host's settings.
+- A `write_scope` with a rule keeps the agent's commits inside the
+  directories you name. This is the example at the top of this page.
+
+Most projects want both. Run the guard pack first, then add `write_scope` and
+its rule by hand to the files the pack wrote. Those files are pinned, so run
+`phr-mcp seal reset` after you edit them.
 
 ### The guard pack
 
@@ -168,7 +181,8 @@ Why the two differ:
   still writes the scope file. You would get the pin and the seal but none of
   the five rules.
 - `--rules-only` adds the guard rules and keeps every rule already in the
-  file, including rules from packs you chose earlier. To also update those
+  file, including rules from packs you chose earlier. It writes the scope
+  file too, if the project has none. To also update those
   packs to their current versions, name them as well, for example
   `--packs rust,guard`. `--force` is different: it replaces `rules.json` with
   only the packs you name.
@@ -379,8 +393,8 @@ How a run is recorded:
 To check that your test command is recognised, run `phr-mcp toolchains`. It
 lists each active definition with the pattern it matches commands against.
 
-At a HEAD-moving command, `change_untested` is asserted unless the last
-recorded run passed on exactly the same change set. Change any file after
+At a HEAD-moving command with at least one change, `change_untested` is
+asserted unless the last recorded run passed on exactly the same change set. Change any file after
 the tests pass, even an unrelated untracked one, and the fact comes back.
 Without `confidence.json` no run is ever recorded, so `change_untested`
 holds at every HEAD-moving command that has changes.
@@ -573,7 +587,8 @@ A rule that refuses a commit importing a private module:
 A use of the machinery is not itself a violation, so a rule on
 `change_dynamic_load` is better as a `warn` that asks for review.
 
-Rhai predicate providers get the same view as `event.imports` and
+Rhai predicate providers (project scripts in `.phronesis/predicates/*.rhai`
+that emit facts of their own) get the same view as `event.imports` and
 `event.dynamic_loads`, at commit time and on ordinary file-tool calls.
 
 ## What you will see
