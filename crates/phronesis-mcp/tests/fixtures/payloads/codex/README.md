@@ -31,10 +31,14 @@ cat crates/phronesis-mcp/tests/fixtures/payloads/codex/pre-bash-unwrap.json \
 | `pre-bash-unwrap-with-deny.json` | PreToolUse | Bash | Command that should trigger `.unwrap()` block rule |
 | `pre-patch-unwrap.json` | PreToolUse | apply_patch | Patch introducing `.unwrap()` into `src/` |
 | `pre-patch-traversal.json` | PreToolUse | apply_patch | Patch targeting path traversal (`../../../`) |
+| `pre-patch-absolute-path.json` | PreToolUse | apply_patch | Patch naming an absolute path, denied like traversal |
+| `pre-patch-multi-file.json` | PreToolUse | apply_patch | Multi-file patch; batch `files` change-set handling |
+| `pre-bash-clean.json` | PreToolUse | Bash | Command with no violations; advisory allow path |
 | `post-bash-cargo-test.json` | PostToolUse | Bash | `cargo test` output for confidence capture |
 | `post-patch-response.json` | PostToolUse | apply_patch | Clean Add File patch for journey journaling |
 | `unsupported-tool.json` | PreToolUse | web_search | Safe no-op for unsupported tools |
-| `user-prompt-submit.json` | UserPromptSubmit | n/a | Turn-context injection |
+| `user-prompt-submit.json` | UserPromptSubmit | n/a | Interaction-context injection |
+| `interrupt.json` | Interrupt | n/a | Lifecycle interrupt record (field set pinned by SPEC-agent-lifecycle-events) |
 | `post-compact.json` | PostCompact | n/a | Context restoration after compaction |
 
 ## Adding new fixtures

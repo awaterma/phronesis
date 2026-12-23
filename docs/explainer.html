@@ -1692,10 +1692,12 @@
           to Codex's explicit <code>/hooks</code> trust review. The starter rules pack
           lives at <code>.phronesis/rules.json</code>, and entries are
           appended to <code>.gitignore</code> so phronesis's log and
-          backup files are not committed by accident. A wiki scaffold
-          at <code>.phronesis/wiki/decisions/</code> is created for
-          ADR-style decision pages — these are carved back out of
-          the gitignore so they travel with the repo.
+          backup files are not committed by accident. A decision-page
+          scaffold is created — <code>docs/decisions/</code> when that
+          directory already exists, otherwise the legacy
+          <code>.phronesis/wiki/decisions/</code> — and the legacy tree
+          is carved back out of the gitignore so it travels with the
+          repo.
         </p>
         <p>
           Re-running is idempotent. Existing configuration is
@@ -1770,8 +1772,19 @@
         <p>
           A JSON array. Composable starter packs ship with the binary:
           <code>llm</code> for behavior, <code>rust</code> for code shape,
-          plus <code>python</code>, <code>typescript</code>, <code>swift</code>.
-          Edit in place; rules are re-read from disk on every hook.
+          plus <code>rhai</code>, <code>python</code>,
+          <code>python-patterns</code>, <code>typescript</code>,
+          <code>swift</code>, <code>lua</code>, <code>java</code>,
+          <code>go</code>, and the evaluated-language packs
+          <code>cue</code>, <code>json</code>, <code>yaml</code>, and
+          <code>helm3</code>; the language-agnostic
+          <code>confidence</code>, <code>journey</code>,
+          <code>context</code>, and <code>structural</code> packs make up
+          the default base. <code>guard</code> adds the diff-anchored
+          governance scaffold — see
+          <a href="guides/diff-anchored-governance/">diff-anchored
+          governance</a>. Edit in place; rules are re-read from disk on
+          every hook.
         </p>
       </div>
     </div>
@@ -1887,7 +1900,7 @@ $ <span class="k">phr-mcp</span> decision new my-slug <span class="c"># scaffold
 
   <nav class="doc-web" aria-label="Documentation" style="margin: 3rem auto 0; text-align: center; font-size: 0.85rem; opacity: 0.85;">
     <a href="./index.html">Home</a> &middot; <span class="doc-web-here">Explainer</span> &middot; <a href="./catalogue.html">Catalogue</a> &middot; <a href="./guide.html">Guide</a> &middot; <a href="./changelog.html">Changelog</a> &middot; <a href="./docs/">Docs</a> &middot; <a href="https://github.com/awaterma/phronesis">GitHub</a>
-    <span class="doc-web-version" style="opacity: 0.6;">&nbsp;&middot;&nbsp;v 0.35.0</span>
+    <span class="doc-web-version" style="opacity: 0.6;">&nbsp;&middot;&nbsp;v 0.43.0</span>
   </nav>
   <footer>
     <div>
@@ -1902,7 +1915,7 @@ $ <span class="k">phr-mcp</span> decision new my-slug <span class="c"># scaffold
     </div>
     <div class="folio">
       ⁂
-      <small>End · Vol. 0.35.0</small>
+      <small>End · Vol. 0.43.0</small>
     </div>
   </footer>
 

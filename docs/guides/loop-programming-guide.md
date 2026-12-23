@@ -78,7 +78,7 @@ This is the layer the starter packs target. `phr-mcp init --packs rust`
 gives you a working set immediately: the `rust` pack blocks `.unwrap()` /
 `panic!()` / `todo!()` in `src/`, `Result<_, String>` returns, and more; the
 `llm` pack blocks blame-shifting and **unverified completion claims**, and warns
-on bare `git commit -m` to nudge end-to-end verification. (See the
+on `git commit` invocations to nudge end-to-end verification. (See the
 [Command Reference](../../crates/phronesis-mcp/CLAUDE.md) for the full pack
 contents.)
 
@@ -167,7 +167,7 @@ You can sanity-check the install at any time:
 
 ```sh
 $ phr-mcp --version
-phr-mcp 0.35.0
+phr-mcp 0.43.0
 ```
 
 Everything in the rest of this guide is drawn from the actual state of this
@@ -532,6 +532,9 @@ Phronesis exposes one consolidated drift surface with source filters:
   that no rule enforces. Decisions with explicit `enforces: [rule-id]`
   frontmatter resolve deterministically; others fall through to a token-overlap
   fallback.
+- **`phr-mcp drift --source code`** — bound code that has moved or gone stale,
+  read from the rule-to-code bindings of the structural graph (requires a fresh
+  `phr-mcp graph rebuild`).
 
 A snippet of real output from `drift --source wiki` on this repo:
 

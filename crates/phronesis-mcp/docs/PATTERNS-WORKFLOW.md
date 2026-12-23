@@ -2,7 +2,7 @@
 # Working with Patterns-Guide Rules
 
 The `extract_rules` MCP tool parses a markdown document (like
-`docs/RUST-PATTERNS-GUIDE.md`) into phronesis `Rule`s. Each extracted rule
+`crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md`) into phronesis `Rule`s. Each extracted rule
 has a condition of the form `markdown_rule(<source_file>, <section_name>)`
 and fires only when a matching fact is asserted.
 
@@ -25,12 +25,12 @@ that detection with brittle text scans, the extracted rules act as
 
 1. Extract once at session start (or load from disk if previously saved):
 
-       extract_rules { "file_path": "docs/RUST-PATTERNS-GUIDE.md" }
+       extract_rules { "file_path": "crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md" }
 
 2. Before editing files in a particular concern (say, error handling),
    declare your context:
 
-       set_section_context { "file": "docs/RUST-PATTERNS-GUIDE.md",
+       set_section_context { "file": "crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md",
                              "section": "Error Handling" }
 
 3. Fire the rules to see the reminders for that section:
@@ -46,7 +46,7 @@ that detection with brittle text scans, the extracted rules act as
 
 ## Sections currently extracted
 
-After running `extract_rules` against `docs/RUST-PATTERNS-GUIDE.md` you
+After running `extract_rules` against `crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md` you
 get rules tagged with these sections:
 
 - `Idioms` (4 rules)
@@ -97,9 +97,9 @@ This is a real enforcement rule — it blocks the edit, not just reminds.
   (`#[cfg(test)]` regions stripped before scanning)
 - `function_returns_result_string(file, name)` — Rust AST query
 
-Adding new values-aware predicates means writing a tree-sitter query in
-`src/values/rust.rs` and asserting the resulting facts in `assert_values_facts`
-in `src/hook.rs`.
+Adding new values-aware predicates means writing the tree-sitter
+extraction under `src/syntax/` and asserting the resulting facts in
+`assert_values_facts` in `src/hook_facts.rs`.
 
 ## Persistence model
 

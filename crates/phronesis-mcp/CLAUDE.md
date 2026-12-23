@@ -52,6 +52,10 @@ cargo run -- doctor --host claude # Read-only setup diagnostics; host trust rema
 cargo run -- doctor --probe --json # Isolated adapter allow/block evidence, not a real-host verdict
 cargo run -- state                # Classify authored/cache/history/sensitive .phronesis state
 cargo run -- clean --cache        # Remove only rebuildable graph cache files
+cargo run -- provision            # Write .phronesis/ state from the tracked presets in config/phronesis/
+cargo run -- pack validate <dir>  # Validate a starter language pack's manifest and bounded assets (also: pack install, pack remove, pack list --json)
+cargo run -- seal status          # Report whether the sealed runtime state is intact (opt-in: "seal_state": true in .phronesis/scope.json)
+cargo run -- seal reset           # Accept the runtime state and governance files as they are now
 cargo run -- migrate-rules <path>  # Convert a rules.json from the old (v1) shape to the v2 shape
 cargo run -- migrate-extracted-rules <path>  # Salvage pre-0.14.0 extract_rules output: strip prefixes, demote actions
 cargo run -- catalogue        # Regenerate docs/catalogue.html from the shipped packs (run from repo root)
@@ -390,6 +394,20 @@ themselves. `observed_effect` is different because a decision made in a
 server session rests on it. Value types and reply parsing live in
 `phronesis_governance::effect`.
 
+### Diff-anchored governance (opt-in)
+
+A hook ordinarily judges a tool call by what the call said. Diff-anchored
+governance additionally judges what a change did to the working tree — a
+shell redirect, a path assembled at run time, a helper script run inside
+scope — so a fault that never named itself in a call is still seen. It is
+opt-in through `.phronesis/scope.json` (`write_scope`, `protected`,
+`test_suite`, `pin_governance`); `"seal_state": true` seals the runtime state
+itself (`phr-mcp seal status|reset`) outside the project so tampering with
+the action log, journey journal, or change-set state is detected. The
+`guard` pack scaffolds it for Phronesis's own files. See the
+[diff-anchored governance guide](../../docs/guides/diff-anchored-governance.md)
+and [reference](../../docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
+
 The packs are composable and **independent**:
 - `llm` — LLM-behavior rules. Blocks the deflection family (disclaimers
   that shift blame to pre-existing code or to "the test environment")
@@ -545,6 +563,23 @@ The packs are composable and **independent**:
   `.phronesis/context.json`, `.phronesis/kernel.md`, and a
   `.phronesis/nudges/README.md` documenting the capsule schema. Ships no
   rules.
+- `lua` — warns on dynamic Lua code loading
+- `cue` — warns on CUE import diagnostics
+- `json` — audit-only: an unrecognized JSON Schema `$schema` dialect
+- `yaml` — blocks duplicate keys and invalid anchors/aliases; warns on legacy
+  `<<` merge keys
+- `helm3` — audit-only `tpl`/`lookup` diagnostics for Helm charts
+- `java` — no lexical starter rules; selecting it installs runner/toolchain
+  metadata, and the `structural` pack's Java support covers package import
+  cycles
+- `go` — bundled from `packs/go/rules.json`: a structural dot-import rule
+  (see *Go and contributor language packs* above)
+- `guard` — opt-in, not part of `base`. Five rules (`guard-write-governance-file`,
+  `guard-commit-touches-governance-file`, `guard-shell-write-to-governance`,
+  `guard-warn-write-outside-project`, `guard-warn-untested-commit`) that
+  protect Phronesis's own governance files, plus a scaffolded
+  `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`).
+  See *Diff-anchored governance* below.
 - `none` — empty rules array (hooks still wired)
 
 `base` is shorthand for every language-agnostic pack —
@@ -1104,7 +1139,8 @@ Semver, automated by **release-plz** (see `docs/contributing/RELEASING.md`). Ver
 bumps, git tags, and crates.io publishing are no longer done by hand:
 release-plz watches conventional commits on `main`, opens/updates a
 Release PR (the human approval gate), and merging that PR publishes all
-three crates via crates.io trusted publishing and tags `vX.Y.Z`.
+five crates via crates.io trusted publishing and tags each one
+`<package>-v<version>` (one shared version, per-package tags).
 
 We are pre-1.0, so:
 - **MINOR** (`0.X.0`) — new features (new subcommand, new pack, new hook
@@ -1141,12 +1177,14 @@ Follow patterns in `docs/RUST-PATTERNS-GUIDE.md`. Key points:
 
 ## Architecture
 
-- `src/main.rs` — CLI entry point (clap). Dispatches one `handle_<variant>` fn per subcommand: `serve`, `pre-check`, `post-check`, `session-context`, `interaction-context` (legacy alias: `turn-context`), `metrics`, `stats`, `confidence`, `signal`, `toolchains`, `journey`, `audit`, `trend`, `claude-md-drift`, `drift`, `migrate-durable`, `migrate-rules`, `migrate-extracted-rules`, `catalogue`, `memory-drift`, `wiki-drift`, `decision`, `context`, `graph`, `state`, `clean`, `init` (aliases: `setup`, `configure`), `install`, `uninstall`, `scrub-payload`, `codex-hook`, `claude-hook`, `kalpa`, `unit`, `coverage` (collect, import, select).
+- `src/main.rs` — CLI entry point (clap). Dispatches one `handle_<variant>` fn per subcommand: `serve`, `pre-check`, `post-check`, `session-context`, `interaction-context` (legacy alias: `turn-context`), `metrics`, `stats`, `confidence`, `signal`, `toolchains`, `journey`, `audit`, `trend`, `claude-md-drift`, `drift`, `migrate-durable`, `migrate-rules`, `migrate-extracted-rules`, `catalogue`, `memory-drift`, `wiki-drift`, `decision`, `context`, `graph`, `state`, `clean`, `provision`, `pack`, `doctor`, `init` (aliases: `setup`, `configure`), `install`, `uninstall`, `scrub-payload`, `codex-hook`, `claude-hook`, `kalpa`, `unit`, `coverage` (collect, import, select), `seal` (status, reset).
 - `src/server.rs` — `EpistemeMcp` with MCP tools via rmcp macros (rules, facts, observe_effect, fire/agenda, markdown extract/section context, save/load rules file, predicate-provider create/read/test/list/remove, emitted-capsule list/acknowledge/retract, graph query/status/rebuild, query_ownership_evidence, select_tests (the `coverage select --json` selection, capped by `limit`), get_action_log, set_property_status, get_stats, audit_codebase, get_debt_trend, get_drift, get_confidence, submit_suggestion — which takes optional `spec` / `bug_id` and records a `unit_start` through `lifecycle::unit_cli::start` — and get_journey, whose optional `include_lifecycle` (default `false`) switches the bare fact array for `{"facts": [...], "lifecycle": [...]}`; prompt text is never included)
 - `src/wiki.rs` — Page primitives: Decision struct, YAML-frontmatter parser, `walk_decisions` iterator. Shared by wiki_drift and future wiki-consuming modules.
 - `src/wiki_drift.rs` — Drift extractor: scores decisions vs rules.json, surfaces `Uncovered` ones; `enforces:` frontmatter shortcut beats Jaccard.
 - `src/clock_facts.rs` — Local-clock-derived facts (`business_hours_local`, `weekday_local`, `hour_local`) asserted at every hook invocation; lets rules condition on the wall clock.
 - `src/memory_drift.rs` — Walks the Claude Code auto-memory directory, classifies entries by `metadata.type`, and scores them against rules.json + durable.md.
+- `src/change_set.rs` — Opt-in diff-anchored governance (`.phronesis/scope.json`): asserts what a change did to the working tree (changed/protected/untested paths, Python import facts) rather than only what a tool call said.
+- `src/seal.rs` — Sealed runtime state (`"seal_state": true`): a lock and a seal kept outside the project detect tampering with the action log, journey journal, and change-set state; backs `phr-mcp seal status|reset`.
 - `src/hook/{mod,pre,post,journey_record,seq,lifecycle_wiring}.rs` — Pre/post hook subcommands; reads `.phronesis/rules.json`, fires rules, exits 0/1/2. Split: `pre`/`post` are the hook runners, `journey_record` stamps the journey journal, `seq` sequences the pre-check pipeline, `lifecycle_wiring` is the one place pre and post share for pushing/popping the in-flight entry, deriving Gemini's `invoke_agent` sub-agent pair, and recording commits.
 - `src/claude_hook.rs` — `phr-mcp claude-hook <Event>`, the Claude Code and Gemini CLI lifecycle adapter. Tool phases delegate to `pre-check`/`post-check` unchanged. Non-tool events fail open: a stdin read or parse failure prints `{}` and exits 0, because a `UserPromptSubmit` hook exiting 2 would discard the human's prompt. A *blocked* `Stop`/`SubagentStop` is not a stop — the turn stays open and the record is written when the turn really ends.
 - `src/lifecycle/` — Agent lifecycle events (SPEC-agent-lifecycle-events). `event.rs` is the single place that decides both on-disk shapes (`LifecycleEvent::to_journal_record` / `to_log_entry`, with a closed `extra` vocabulary that never carries message or transcript content); `state.rs` holds the locked correlation files and `classify_prompt`; `record.rs` is the only writer (bump seq, append journal, append log, update state; failures are swallowed onto stderr with event names and error kinds only); `outcome.rs` is `detect_commit`; `scrub.rs` is `scrub_prompt`; `inflight.rs` pairs a pre-check with its post-check; `kalpa_cli.rs`, `unit_cli.rs`, and `unit_report.rs` back `phr-mcp kalpa`, `phr-mcp unit start|end`, and `phr-mcp unit show`.
@@ -1168,6 +1206,7 @@ Follow patterns in `docs/RUST-PATTERNS-GUIDE.md`. Key points:
 - `src/security.rs` — Path canonicalization, size caps, input validators
 - `src/diff_extract.rs` — Regex-based diff facts (function_added, import_added, etc.)
 - `src/syntax/` — Tree-sitter AST predicates for Rust, Swift, Python, and TypeScript (e.g. function_returns_result_string, rust_governed_invocation, rust_governed_attribute, rust_trait_impl, rust_governed_match_arm, rust_primitive_id_field, rust_rc_refcell_type, swift_governed_construct, python_bare_except, ts_explicit_any, ts_console_log_call). The Rust analyzer is split across `src/syntax/rust/{mod,walk,derives,counts,signatures,docs,assertions,eval,hazards,invocations,attributes,impls,match_arms,types}.rs`.
+- `src/syntax/python_imports.rs` — What a Python change imports and its uses of the import machinery (`importlib`, `__import__`, `exec`, …), read from the syntax tree; feeds `change_imports`/`change_dynamic_load` under diff-anchored governance.
 - `src/outcomes/` — Confidence scoring (SPEC-confidence-scoring). Grounded
   `build_outcome`/`test_outcome`/`bug_check_outcome` facts behind declarative
   toolchain defs (built-in cargo def + `.phronesis/toolchains.json`, one
