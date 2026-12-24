@@ -6,13 +6,17 @@
 
 ## Quick Overview
 
-This is a Rust workspace with five crates:
+This is a Rust workspace with nine crates (listed in dependency order):
 
 - **`phronesis`** - Core RETE rules engine library
 - **`phronesis-governance`** - Embeddable policy compilation, ordered composition, isolated fact-snapshot evaluation, and structured decisions; facts and evaluators are caller-supplied.
-- **`phronesis-mcp`** - MCP server for LLM-agent governance (CLAUDE.md hook integration)
-- **`phronesis-metrics`** - Prometheus `/metrics` endpoint and `phr-mcp metrics` exporter, pulled in by the default `metrics` feature
 - **`phronesis-rhai`** - Sandboxed Rhai evaluator for `__script__` guard conditions and extensible predicate providers; enabled by default in the MCP binary
+- **`phronesis-metrics`** - Prometheus `/metrics` endpoint and `phr-mcp metrics` exporter, pulled in by the default `metrics` feature
+- **`phronesis-syntax`** - Tree-sitter parsing and AST fact extraction, plus `diff_extract`, `fact_id`, and `java_grammar`
+- **`phronesis-drift`** - ADR `wiki`, `decision_store`, the `claude_md`/`memory`/`wiki` drift detectors, and the consolidated `drift` report; the code source is supplied through `CodeDriftProbe`
+- **`phronesis-graph`** - Structural code graph (Rust, Python, TypeScript/JavaScript, Swift, Java, Lua and more): extraction, indexing, query, bindings, Rust ownership evidence; language packs are supplied through `PackGraphProvider`
+- **`phronesis-coverage`** - Coverage evidence store, region map, importers, collectors, and test selection; language packs are supplied through `PackSelectionProvider`; `go-grammar` is an optional default feature
+- **`phronesis-mcp`** - MCP server (`src/server/`) and CLI (`src/cli/`) for LLM-agent governance, hooks, language packs, and runtime outcomes/journey/lifecycle/context/seal/audit
 
 **Project type:** Rust workspace with MCP (Model Context Protocol) integration for AI agent governance.
 
@@ -280,7 +284,7 @@ value, and allowed values. Valid verbs and phases live in `ACTION_VERBS` /
 Project-defined predicates can be emitted by sandboxed Rhai providers under
 `.phronesis/predicates/*.rhai`. Multi-file operations expose batch
 `event.files`; per-file evaluation exposes `event.file_path`. Built-in AST
-predicates still live under `src/syntax/` and are asserted by the hook.
+predicates live in `crates/phronesis-syntax/src/` and are asserted by the hook.
 Providers may not emit host-owned predicates (`signal_*`, `journey_*`, `observed_effect`,
 `rule_overridden`, outcome/clock/coverage/graph/AST facts, …; see
 `reserved_predicates()` in `predicate_provider.rs`) — doing so fails the
@@ -373,8 +377,10 @@ See `crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md`:
 | `crates/phronesis/src/wme.rs` | `WorkingMemoryElement`, `WmeManager` |
 | `crates/phronesis/src/variable_binding.rs` | Variable substitution in actions |
 | `crates/phronesis-mcp/src/lib.rs` | Library root, module exports |
-| `crates/phronesis-mcp/src/server.rs` | `EpistemeMcp` struct, MCP tools (rmcp macros) |
-| `crates/phronesis-mcp/src/hook.rs` | `pre-check`/`post-check` hooks, rule evaluation |
+| `crates/phronesis-mcp/src/main.rs` | Thin binary entry point for `phr-mcp` |
+| `crates/phronesis-mcp/src/cli/` | CLI: clap arguments (`args.rs`, `coverage_args.rs`), dispatch (`mod.rs`), and per-area subcommand handlers |
+| `crates/phronesis-mcp/src/server/` | `EpistemeMcp` struct and MCP tools (rmcp macros): `mod.rs` plus per-area modules (rules, facts, execution, graph, history, work, packs, and others) |
+| `crates/phronesis-mcp/src/hook/` | `pre-check`/`post-check` hooks, rule evaluation (`mod.rs`, `pre.rs`, `post.rs`) |
 | `crates/phronesis-mcp/src/hook/lifecycle_wiring.rs` | Shared pre/post lifecycle wiring — in-flight push/pop, Gemini `invoke_agent` sub-agent derivation, commit recording |
 | `crates/phronesis-mcp/src/hook/edit_images.rs` | Whole pre-/post-edit file images for changed-region mapping (capped lossy disk read; applies the edit at pre-check, reverses it at post-check; whole-file / coarse `file:` region fallback) |
 | `crates/phronesis-mcp/src/claude_hook.rs` | `phr-mcp claude-hook <Event>` — Claude Code / Gemini lifecycle adapter |
@@ -387,17 +393,22 @@ See `crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md`:
 | `crates/phronesis-mcp/src/clock_facts.rs` | Wall-clock-derived facts asserted at every hook fire |
 | `crates/phronesis-mcp/src/rules_file.rs` | Disk format for `.phronesis/rules.json` |
 | `crates/phronesis-mcp/src/security.rs` | Path canonicalization, size caps, validators |
-| `crates/phronesis-mcp/src/diff_extract.rs` | Regex-based diff facts (function_added, import_added, etc.) |
+| `crates/phronesis-syntax/src/diff_extract.rs` | Regex-based diff facts (function_added, import_added, etc.) |
 | `crates/phronesis-mcp/src/change_set.rs` | Opt-in diff-anchored governance (`.phronesis/scope.json`): judges what changed on disk, not just what a tool call said |
 | `crates/phronesis-mcp/src/seal.rs` | Sealed runtime state outside the project, so the action log, journey journal, and change-set state can detect tampering |
-| `crates/phronesis-mcp/src/syntax/` | Tree-sitter AST predicates (rust, swift, python, typescript) |
-| `crates/phronesis-mcp/src/syntax/python_imports.rs` | What a Python change imports and its uses of the import machinery, read from the syntax tree |
-| `crates/phronesis-mcp/src/coverage/` | Coverage evidence store, importer, region mapping, demand-gated hydration, collector (`collect.rs`: llvm-cov JSON → per-test hits, validated against the region map) (SPEC-coverage-evidence.md) |
+| `crates/phronesis-syntax/src/` | Tree-sitter AST predicates (rust, swift, python, typescript), `parsed`, `fact_id`, `java_grammar` |
+| `crates/phronesis-syntax/src/python_imports.rs` | What a Python change imports and its uses of the import machinery, read from the syntax tree |
+| `crates/phronesis-coverage/src/` | Coverage evidence store, importers, region mapping, demand-gated hydration, test selection, collectors (`collect.rs`: llvm-cov JSON → per-test hits, validated against the region map) (SPEC-coverage-evidence.md) |
+| `crates/phronesis-mcp/src/coverage.rs` | Public paths for `phronesis-coverage`, bound to the installed language packs |
+| `crates/phronesis-graph/src/` | Structural code graph: extraction, `sync/`, `query`, `hydrate`, `bindings`, `ownership/` |
+| `crates/phronesis-mcp/src/graph.rs` | Public paths for `phronesis-graph`, bound to the installed language packs (`graph_audit.rs` holds the whole-tree structural audit) |
 | `crates/phronesis-mcp/src/outcomes/` | Confidence scoring — per-toolchain adapter (`cargo` first), per-subject signal derivation, gate-rule input |
 | `crates/phronesis-mcp/src/journey/` | Journey facts — append-only journal, project-defined taggers, rule-driven aggregator derivation |
 | `crates/phronesis-mcp/src/journey_cli.rs` | `phr-mcp journey` rendering glue (table + JSON + `--explain`) |
-| `crates/phronesis-mcp/src/{claude_md,memory,wiki}_drift.rs` | Three heuristic drift detectors (Jaccard overlap, no LLM call) |
-| `crates/phronesis-mcp/src/wiki.rs` | ADR page primitives shared by wiki_drift + decision scaffolding |
+| `crates/phronesis-drift/src/{claude_md,memory,wiki}_drift.rs` | Three heuristic drift detectors (Jaccard overlap, no LLM call) |
+| `crates/phronesis-drift/src/drift/` | Consolidated drift report across sources, including `CodeDriftProbe` |
+| `crates/phronesis-mcp/src/drift.rs` | Wires the code drift source to the structural graph |
+| `crates/phronesis-drift/src/wiki.rs` | ADR page primitives shared by wiki_drift + decision scaffolding (`decision_store.rs` beside it) |
 | `crates/phronesis-mcp/verification/` | Verus-verified harness for coverage-store invariants (standalone, outside main workspace) |
 
 ### Action Log (`.phronesis/log.jsonl`)
@@ -523,17 +534,16 @@ Current known hot paths (from May 2026 audit):
 ### 6. God-File Exemptions
 
 `init.rs` and `audit.rs` were decomposed on 2026-09-27 into `src/init/` and
-`src/audit/` (every module under 800 LOC; see the `SPEC-god-file-decomposition.md`
-status notes). Two files still exceed 800 LOC with intentional exemptions:
+`src/audit/`, and the CLI (`main.rs`) and MCP server (`server.rs`) were later
+split into `src/cli/` and `src/server/`. One file still has an intentional
+exemption:
 
 | File | Why Exempt | Decomposition Plan |
 |------|-----------|-------------------|
-| `server.rs` (~2450 LOC) | `rmcp` macro requires single `#[tool]` impl block | Delegation pattern: thin wrappers in server.rs, bodies in `server_handlers/` modules |
-| `network.rs` (~1340 LOC) | `ReteNetwork` is single coherent engine surface | Split `impl` blocks across `network/rules.rs`, `network/facts.rs`, `network/firing.rs`, `network/script.rs` |
+| `crates/phronesis/src/network.rs` (~1340 LOC) | `ReteNetwork` is single coherent engine surface | Split `impl` blocks across `network/rules.rs`, `network/facts.rs`, `network/firing.rs`, `network/script.rs` |
 
-**Note:** `phr-mcp audit --rule audit-file-loc-high` lists the remaining
-files over the threshold; none of them carries an exemption marker except
-the two above.
+**Note:** `phr-mcp audit --rule audit-file-loc-high` lists the files over the
+threshold; only the one above carries an exemption.
 
 ### 7. Rule Persistence Model
 
@@ -575,7 +585,7 @@ change-set state can't be rewritten undetected. See the
 #### 1. Coverage collection (cargo-llvm-cov, NOT tarpaulin)
 
 Function regions exist for the languages registered in
-`crates/phronesis-mcp/src/coverage/language.rs` (Rust, Python, Java, Swift,
+`crates/phronesis-coverage/src/language.rs` (Rust, Python, Java, Swift,
 TypeScript/JavaScript, and Lua today): each row owns function-site
 extraction, the production-source filter, the test-id namespace, the
 one-liner attribution rule, and the command `coverage select` renders; a
@@ -794,7 +804,7 @@ Current version: see `[workspace.package]` version in `Cargo.toml`
 
 Releases are automated by **release-plz** (see `docs/contributing/RELEASING.md`):
 conventional commits on `main` drive a Release PR; merging it publishes
-all five crates via crates.io trusted publishing and tags each one
+all nine crates via crates.io trusted publishing and tags each one
 `<package>-v<version>` (one shared version, per-package tags).
 Still manual: hand-written CHANGELOG.md entry, `phr-mcp catalogue`
 regeneration if pack rules changed, and conventional-commit-shaped PR

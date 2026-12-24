@@ -131,9 +131,13 @@ not proof that documentation or enforcement is wrong.
 
 - **`phronesis`** ([`crates/phronesis`](crates/phronesis)) — The core library: a high-performance, domain-neutral RETE rules engine (Alpha/Beta networks, P-states, join-sharing) with Consequence/Actor/Provenance primitives.
 - **`phronesis-governance`** ([embedding guide](crates/phronesis-governance/README.md)) — Policy compilation, ordered composition, isolated fact-snapshot evaluation, and structured decisions. Embedders supply facts and evaluators; repository discovery, storage, and transport stay in adapters.
-- **`phronesis-mcp`** ([`crates/phronesis-mcp`](crates/phronesis-mcp)) — An MCP server that hosts the engine behind Claude Code, Codex, and Gemini CLI hooks. Builds the `phr-mcp` binary.
 - **`phronesis-metrics`** ([`crates/phronesis-metrics`](crates/phronesis-metrics)) — Prometheus `/metrics` endpoint and `phr-mcp metrics` exporter, derived from `.phronesis/log.jsonl`. Pulled in by the default `metrics` feature.
 - **`phronesis-rhai`** ([`crates/phronesis-rhai`](crates/phronesis-rhai)) — A sandboxed [Rhai](https://rhai.rs) evaluator for `__script__` guard conditions and extensible predicate providers. The MCP binary enables it by default.
+- **`phronesis-syntax`** ([`crates/phronesis-syntax`](crates/phronesis-syntax)) — Source-code fact extraction: tree-sitter syntax facts and regex diff facts. Static and syntactic; it does not resolve names or types.
+- **`phronesis-drift`** ([`crates/phronesis-drift`](crates/phronesis-drift)) — Heuristic drift detection between written guidance (`CLAUDE.md`, memory, decision records) and enforcement rules.
+- **`phronesis-graph`** ([`crates/phronesis-graph`](crates/phronesis-graph)) — The structural code graph: extraction, incremental sync and freshness, queries, and hydration of edges into facts. Edges are static source evidence.
+- **`phronesis-coverage`** ([`crates/phronesis-coverage`](crates/phronesis-coverage)) — Per-test coverage evidence: collection, import, region mapping, and change-based test selection.
+- **`phronesis-mcp`** ([`crates/phronesis-mcp`](crates/phronesis-mcp)) — The MCP server and CLI that host these crates behind Claude Code, Codex, and Gemini CLI hooks. Builds the `phr-mcp` binary.
 
 ## Documentation
 

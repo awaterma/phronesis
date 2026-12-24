@@ -46,6 +46,9 @@ jobs:
       # it; this pass keeps the dependency-minimal build from bit-rotting.
       - run: cargo clippy -p phronesis-mcp --all-targets --no-default-features --features rhai -- -D warnings
       - run: cargo test -p phronesis-mcp --no-default-features --features rhai
+      # `go-grammar` is a default feature of the coverage crate; test it off
+      # too so the grammar-free build keeps working.
+      - run: cargo test -p phronesis-coverage --no-default-features
 
   language-pack-query-only:
     name: Query-only pack without Rhai (MSRV 1.90)

@@ -11,7 +11,7 @@ operator guide.
    conventional-commit shaped — `feat:`, `fix:`, `chore:`, ...).
 2. **release-plz opens/updates a Release PR** proposing the next version
    (pre-1.0 house rule: any user-visible feature bumps MINOR —
-   `features_always_increment_minor = true`). All five crates share one
+   `features_always_increment_minor = true`). All nine crates share one
    version (`version_group = "workspace"`).
 3. **A human reviews the Release PR** — this is the approval gate:
    - Hand-write the `CHANGELOG.md` entry (release-plz does not touch the
@@ -39,8 +39,8 @@ operator guide.
    existing crates at an unchanged workspace version are already present in
    the registry; a new crate is an exception and needs the bootstrap below). CI then:
    - publishes `phronesis`, `phronesis-governance`, `phronesis-rhai`,
-     `phronesis-metrics`, and
-     `phronesis-mcp` to
+     `phronesis-metrics`, `phronesis-syntax`, `phronesis-drift`,
+     `phronesis-graph`, `phronesis-coverage`, and `phronesis-mcp` to
      crates.io in dependency order via trusted publishing (OIDC — no
      `CARGO_REGISTRY_TOKEN`),
    - tags `<package>-vX.Y.Z` (one tag per crate; `vX.Y.Z` up to and
@@ -51,7 +51,7 @@ operator guide.
      reusable binary workflow verifies that the expected `phronesis-mcp` tag
      points at the release commit, then waits for its GitHub release before
      uploading, so ordinary pushes are no-ops and versions cannot diverge.
-6. **Verify against crates.io**, not the job status: check all five
+6. **Verify against crates.io**, not the job status: check all nine
    crates show the new version. A green release job does NOT guarantee
    a complete publish (see "Partial publish" below).
 7. **Locally**, after each release: `cargo install --path
@@ -62,7 +62,9 @@ operator guide.
 Done by a human, once:
 
 1. **crates.io trusted publishing** — for EACH of `phronesis`,
-   `phronesis-governance`, `phronesis-rhai`, `phronesis-metrics`, and `phronesis-mcp`: crate page →
+   `phronesis-governance`, `phronesis-rhai`, `phronesis-metrics`,
+   `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`,
+   `phronesis-coverage`, and `phronesis-mcp`: crate page →
    Settings → Trusted Publishing → Add GitHub:
    - owner: `awaterma`
    - repo: `phronesis`
@@ -112,6 +114,35 @@ crate. The next release-plz Release PR advances the shared version group and
 publishes dependent packages after the new crate is available in the registry.
 For example, `phronesis-governance` was bootstrapped at 0.40.0 before the
 shared 0.41.0 release; the MCP dependency on governance is mandatory.
+
+#### Pending: `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, `phronesis-coverage`
+
+These four crates were extracted from `phronesis-mcp` and must be
+bootstrapped by hand before the next workspace release. Publish them in this
+order, because each may depend on the ones before it:
+
+1. `phronesis-syntax` (needs `phronesis`)
+2. `phronesis-drift` (needs `phronesis`, `phronesis-governance`)
+3. `phronesis-graph` (needs `phronesis`, `phronesis-governance`,
+   `phronesis-syntax`, `phronesis-drift`)
+4. `phronesis-coverage` (needs `phronesis-syntax`, `phronesis-graph`)
+
+From a clean checkout of the merged commit on `main`, run the following for
+each crate in turn, with a short-lived token scoped to that crate:
+
+```bash
+CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-syntax
+CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-drift
+CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-graph
+CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-coverage
+```
+
+Then revoke the tokens and register trusted publishing for all four (steps
+3–5 above). Publishing requires the workspace versions of `phronesis` and
+`phronesis-governance` that these crates depend on to be on crates.io, with
+the APIs the new crates use. If either has changed since its last release, the
+publish verification build fails; in that case publish the changed dependency
+at a new shared version first rather than using `--no-verify`.
 
 Before merging a new crate, add its explicit `[[package]]` entry with
 `version_group = "workspace"` to `release-plz.toml`, update the crate lists
@@ -169,7 +200,7 @@ together. Do not merge both the superseded and replacement release PRs.
      sha that run checked out. Without the tag, release-plz checks
      crates.io per crate, skips the ones already published, publishes
      the remainder via OIDC, and recreates the tag.
-  3. Confirm all five crates show the new version on crates.io. The
+  3. Confirm all nine crates show the new version on crates.io. The
      log wording distinguishes the two paths: `already published` is a
      registry check; `Already published - Tag vX.Y.Z already exists` is
      the tag shortcut that hides the bug.
