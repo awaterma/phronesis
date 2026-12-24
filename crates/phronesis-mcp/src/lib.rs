@@ -16,6 +16,7 @@ pub mod durable_migrate;
 pub mod effect_observer;
 pub(crate) use phronesis_syntax::fact_id;
 pub mod graph;
+mod graph_audit;
 pub mod hook;
 pub(crate) mod hook_facts;
 pub(crate) mod hook_logged;

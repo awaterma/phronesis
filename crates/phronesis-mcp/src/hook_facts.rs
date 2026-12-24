@@ -80,7 +80,7 @@ pub(crate) async fn assert_language_pack_facts_with_registry(
         "helm3_cluster_lookup",
     ];
     let root = crate::security::project_root();
-    let rel = crate::graph::hydrate::repo_relative(&root, file_path)
+    let rel = phronesis_graph::mcp_support::repo_relative(&root, file_path)
         .unwrap_or_else(|| file_path.to_string());
     if pack_demanded
         && let Some(pack) = registry

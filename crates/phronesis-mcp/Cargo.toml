@@ -38,6 +38,7 @@ go-grammar = ["dep:tree-sitter-go"]
 [dependencies]
 phronesis-governance = { version = "0.43.0", path = "../phronesis-governance" }
 phronesis-drift = { version = "0.43.0", path = "../phronesis-drift" }
+phronesis-graph = { version = "0.43.0", path = "../phronesis-graph" }
 phr = { version = "0.43.0", path = "../phronesis", package = "phronesis", features = ["schemars"] }
 phronesis-rhai = { version = "0.43.0", path = "../phronesis-rhai", optional = true }
 phronesis-syntax = { version = "0.43.0", path = "../phronesis-syntax" }

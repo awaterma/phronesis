@@ -61,7 +61,7 @@ pub mod python {
 
     pub fn is_wanted_source(rel: &str) -> bool {
         let name = rel.rsplit('/').next().unwrap_or(rel);
-        name != "conftest.py" && crate::graph::python::classify_python_file(rel) != "test"
+        name != "conftest.py" && phronesis_graph::mcp_support::classify_python_file(rel) != "test"
     }
 
     /// Part F's contract: the `def` line is the body start exactly when the

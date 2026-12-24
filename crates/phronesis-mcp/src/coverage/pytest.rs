@@ -22,7 +22,7 @@ pub fn graph_test_id(namespace: &str, node_id: &str) -> Option<String> {
     let mut graph_parts = parts;
     let final_part = graph_parts.last_mut()?;
     *final_part = last;
-    Some(crate::graph::python::qualified_test_id(
+    Some(phronesis_graph::mcp_support::qualified_test_id(
         namespace,
         file,
         &graph_parts,

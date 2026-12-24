@@ -1033,7 +1033,8 @@ async fn assert_patch_content(
     let root = crate::security::project_root();
     let registry = crate::language_packs::load(&root)
         .map_err(|error| block_decision(format!("language-pack load failed: {error}")))?;
-    let rel = crate::graph::hydrate::repo_relative(&root, path).unwrap_or_else(|| path.to_string());
+    let rel = phronesis_graph::mcp_support::repo_relative(&root, path)
+        .unwrap_or_else(|| path.to_string());
     let predicates = crate::hook_facts::collect_rule_predicates(rules);
     crate::hook_facts::assert_language_pack_facts_with_registry(
         network,
@@ -1423,7 +1424,7 @@ fn codex_provider_event(
         phase: phase.to_string(),
         tool_name: call.tool_name.to_string(),
         file_path: call.file_path.to_string(),
-        file_rel: crate::graph::hydrate::repo_relative(
+        file_rel: phronesis_graph::mcp_support::repo_relative(
             &crate::security::project_root(),
             call.file_path,
         )

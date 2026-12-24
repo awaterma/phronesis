@@ -1,0 +1,36 @@
+[package]
+name = "phronesis-graph"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+description = "Structural code graph for phronesis: extraction, incremental sync, freshness, derived relations and hydration of architectural facts."
+license = "MIT"
+authors = ["Andrew Waterman"]
+repository = "https://github.com/awaterma/phronesis"
+homepage = "https://github.com/awaterma/phronesis"
+readme = "README.md"
+keywords = ["code-graph", "tree-sitter", "rules-engine", "llm"]
+categories = ["development-tools", "parsing"]
+
+[dependencies]
+phr = { version = "0.43.0", path = "../phronesis", package = "phronesis" }
+phronesis-governance = { version = "0.43.0", path = "../phronesis-governance" }
+phronesis-syntax = { version = "0.43.0", path = "../phronesis-syntax" }
+phronesis-drift = { version = "0.43.0", path = "../phronesis-drift" }
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+serde_norway = "0.9"
+roxmltree = "0.20"
+ignore = "0.4"
+regex = "1"
+globset = "0.4"
+tracing = "0.1"
+tree-sitter = "0.25"
+tree-sitter-rust = "0.24"
+tree-sitter-python = "0.25.0"
+tempfile = "3"
+
+[dev-dependencies]
+tempfile = "3"

@@ -189,7 +189,7 @@ pub fn is_wanted_source(rel: &str) -> bool {
     if rel.ends_with(".d.ts") {
         return false;
     }
-    if crate::graph::typescript::file_type(rel) == "test" {
+    if phronesis_graph::mcp_support::typescript_file_type(rel) == "test" {
         return false;
     }
     let name = rel.rsplit('/').next().unwrap_or(rel);

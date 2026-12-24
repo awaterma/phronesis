@@ -183,7 +183,7 @@ impl EpistemeMcp {
                 .keys()
                 .filter(|file| {
                     file.as_str() != store::GRAPH_REL_PATH
-                        && !file.starts_with(sync::BUILTIN_PACK_KEY_PREFIX)
+                        && !file.starts_with(phronesis_graph::mcp_support::BUILTIN_PACK_KEY_PREFIX)
                 })
                 .count(),
             "drifted_files": drifted_files,
@@ -572,7 +572,7 @@ impl EpistemeMcp {
             // Derived, not supplied: the test surface must relativize exactly
             // as the real hook does, or a script that joins graph facts would
             // pass here and silently never fire in production.
-            file_rel: crate::graph::hydrate::repo_relative(
+            file_rel: phronesis_graph::mcp_support::repo_relative(
                 &crate::security::project_root(),
                 &params.event.file_path,
             )

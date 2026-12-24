@@ -150,7 +150,7 @@ pub fn is_wanted_source(rel: &str) -> bool {
     if !rel.ends_with(".lua") {
         return false;
     }
-    if crate::graph::lua::file_type(rel) != "production" {
+    if phronesis_graph::mcp_support::lua_file_type(rel) != "production" {
         return false;
     }
     !rel.split('/')

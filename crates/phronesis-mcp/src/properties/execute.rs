@@ -68,7 +68,7 @@ pub enum ExecutionError {
 
 /// The artifact's SHA-256 as lowercase hex — the S3 allowlist key.
 pub fn artifact_sha256(bytes: &[u8]) -> String {
-    crate::graph::ownership::extract::hex(&crate::graph::ownership::extract::sha256(bytes))
+    phronesis_graph::mcp_support::sha256_hex(bytes)
 }
 
 /// Where the instantiation declares its verifier environment (S9 Tier 1).

@@ -15,6 +15,7 @@ pub mod facts;
 pub mod fixtures;
 pub mod grammar;
 pub mod graph;
+pub(crate) mod graph_provider;
 pub mod install;
 pub mod integration;
 pub mod manifest;
