@@ -30,9 +30,8 @@ pub(crate) fn resolve_safe_path(user_path: &str, project_root: &Path) -> io::Res
         return Err(refused("path contains '..' traversal"));
     }
     let canonical = project_root.join(user_path).canonicalize()?;
-    let canonical_root = project_root
-        .canonicalize()
-        .unwrap_or_else(|_| project_root.to_path_buf());
+    // Fail closed: an uncanonicalized root is no containment boundary.
+    let canonical_root = project_root.canonicalize()?;
     if !canonical.starts_with(&canonical_root) {
         return Err(refused("path is outside project root"));
     }
@@ -70,6 +69,16 @@ mod tests {
             std::os::unix::fs::symlink(&outside, root.join("link.rs")).expect("link");
             assert!(resolve_safe_path("link.rs", &root).is_err());
         }
+    }
+
+    #[test]
+    fn resolve_fails_closed_when_the_root_cannot_be_canonicalized() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let file = dir.path().join("in.rs");
+        std::fs::write(&file, "x").expect("write");
+        // An empty root cannot be canonicalized, and every path starts with it.
+        let result = resolve_safe_path(file.to_str().expect("utf8"), Path::new(""));
+        assert!(result.is_err(), "{result:?}");
     }
 
     #[test]

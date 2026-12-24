@@ -439,6 +439,27 @@ fn cargo_fixture() -> TempDir {
 }
 
 mod graph {
+    /// Every `pub` item `bindings`, `hydrate` and `sync` offered before the
+    /// extraction. Compiling this is the assertion.
+    #[allow(unused_imports)]
+    mod facade_parity {
+        use phronesis_mcp::graph::bindings::{
+            BINDINGS_REL_PATH, BINDINGS_VERSION, Binding, BindingSet, BindingState, ReconcileStamp,
+            bindings_path, extract, load, load_recovering, reconcile, reconcile_with, rule_hash,
+            stale_rules, store_atomic,
+        };
+        use phronesis_mcp::graph::hydrate::{
+            EDITED_FILE, GRAPH_RELATIONS, Hydration, graph_rule_ids, hydrate, needed_relations,
+        };
+        use phronesis_mcp::graph::sync::{
+            Freshness, GRAPH_FORMAT, INDEX_REL_PATH, Index, PerFileResolution,
+            RESOLUTION_STATS_REL_PATH, SaveOutcome, TRACKED_EXTENSIONS, check_freshness,
+            deprecated_graph_rule_predicates, graph_file_unverified, hash_bytes, hash_content,
+            index_path, load_index, load_resolution_stats, on_save, rebuild, reconcile_rules,
+            record_from_disk, resolution_stats_path, save_index, save_resolution_stats,
+        };
+    }
+
     use phronesis_mcp::graph::bindings::{self, BindingSet, BindingState};
     use phronesis_mcp::graph::hydrate::GRAPH_RELATIONS;
     use phronesis_mcp::graph::model::{Edge, parse_jsonl, to_jsonl};

@@ -12,11 +12,10 @@
 //! the audit (or vice versa) is worse than no audit at all. Reusing the real
 //! network makes disagreement impossible by construction.
 
-use crate::graph::hydrate::{EDITED_FILE, GRAPH_RELATIONS};
-use crate::graph::model::Edge;
-use crate::graph::ownership;
-use crate::graph::store;
 use phr::{Fact, Rule};
+use phronesis_graph::hydrate::{EDITED_FILE, GRAPH_RELATIONS};
+use phronesis_graph::model::Edge;
+use phronesis_graph::{ownership, store};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -201,7 +200,7 @@ pub async fn audit_graph_rules(root: &Path, rules: &[Rule]) -> Vec<GraphHit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graph::sync;
+    use crate::language_packs::graph_provider::LanguagePackGraphProvider;
     use phr::{Action, Condition};
     use tempfile::TempDir;
 
@@ -280,7 +279,8 @@ mod tests {
         )
         .expect("two");
         std::fs::write(d.path().join("src/clean.rs"), "pub fn ok() -> u32 { 1 }\n").expect("clean");
-        sync::rebuild(d.path()).expect("rebuild");
+        phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
+            .expect("rebuild");
         d
     }
 
