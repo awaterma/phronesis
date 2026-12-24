@@ -42,8 +42,14 @@ pub mod server_params;
 pub(crate) mod server_persistence;
 pub mod state;
 pub mod stats;
+/// Syntax-aware fact extraction, re-exported from `phronesis-syntax`. Only the
+/// names listed here are part of this crate's public surface.
+pub mod syntax {
+    pub use phronesis_syntax::{
+        SyntaxFacts, extract, facts, parsed, python, python_imports, rust, swift, typescript,
+    };
+}
 pub mod wiki;
 pub mod wiki_drift;
 
-pub use phronesis_syntax as syntax;
 pub use phronesis_syntax::diff_extract;

@@ -25,16 +25,26 @@ static JAVA_LANG: LazyLock<tree_sitter::Language> = LazyLock::new(crate::java_gr
 static LUA_LANG: LazyLock<tree_sitter::Language> =
     LazyLock::new(|| tree_sitter_lua::LANGUAGE.into());
 
+/// A parsed source file, tagged by language. Each variant owns the tree-sitter
+/// tree and the source text it was parsed from.
 pub enum ParsedFile {
+    /// Parsed with the Rust grammar.
     Rust { tree: Tree, source: String },
+    /// Parsed with the Swift grammar.
     Swift { tree: Tree, source: String },
+    /// Parsed with the Python grammar.
     Python { tree: Tree, source: String },
+    /// Parsed with the TypeScript or TSX grammar.
     TypeScript { tree: Tree, source: String },
+    /// Parsed with the Java grammar.
     Java { tree: Tree, source: String },
+    /// Parsed with the Lua grammar.
     Lua { tree: Tree, source: String },
 }
 
 impl ParsedFile {
+    /// Parses `source` as Rust. Returns `None` if the grammar fails to load or
+    /// the parser yields no tree; syntax errors still produce a tree.
     pub fn parse_rust(source: &str) -> Option<Self> {
         let mut parser = Parser::new();
         parser.set_language(&RUST_LANG).ok()?;
