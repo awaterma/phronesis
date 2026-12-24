@@ -204,8 +204,8 @@ fn capture_node<'t>(
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::SyntaxFacts;
-    use crate::syntax::rust::extract;
+    use crate::SyntaxFacts;
+    use crate::rust::extract;
 
     #[test]
     fn detects_result_string_return() {

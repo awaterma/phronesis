@@ -54,7 +54,7 @@ fn walk(cursor: &mut tree_sitter::TreeCursor, source: &[u8], out: &mut GovernedT
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn extracts_primitive_id_fields_and_rc_refcell_shapes() {

@@ -31,7 +31,7 @@ fn escape_into(out: &mut String, s: &str) {
 
 /// `predicate:part1:part2…`, each component escaped so distinct
 /// `(predicate, parts)` inputs never share an id.
-pub(crate) fn fact_id(predicate: &str, parts: &[&str]) -> String {
+pub fn fact_id(predicate: &str, parts: &[&str]) -> String {
     let mut out =
         String::with_capacity(predicate.len() + parts.iter().map(|p| p.len() + 1).sum::<usize>());
     escape_into(&mut out, predicate);

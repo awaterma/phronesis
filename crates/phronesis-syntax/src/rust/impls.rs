@@ -128,7 +128,7 @@ fn collect_panicking_constructs(
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn extracts_qualified_and_plain_trait_impls() {

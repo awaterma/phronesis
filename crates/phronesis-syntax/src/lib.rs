@@ -1,10 +1,13 @@
-//! Syntax-aware fact extraction. Unlike `diff_extract` (regex-based, surfaces
-//! function names and imports), this module parses source files with
-//! tree-sitter and produces facts about *structural properties* — return
+//! Syntax-aware fact extraction. Unlike [`diff_extract`] (regex-based, surfaces
+//! function names and imports), the per-language modules parse source files with
+//! tree-sitter and produce facts about *structural properties* — return
 //! types, parameter types, function bodies. The hook asserts these facts so
 //! rules can reason about the AST shape, not just text patterns.
 
+pub mod diff_extract;
+pub mod fact_id;
 pub mod facts;
+pub mod java_grammar;
 pub mod parsed;
 pub mod python;
 pub mod python_imports;

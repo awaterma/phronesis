@@ -20,8 +20,7 @@ static TYPESCRIPT_LANG: LazyLock<tree_sitter::Language> =
 static TSX_LANG: LazyLock<tree_sitter::Language> =
     LazyLock::new(|| tree_sitter_typescript::LANGUAGE_TSX.into());
 
-static JAVA_LANG: LazyLock<tree_sitter::Language> =
-    LazyLock::new(crate::graph::java::grammar::language);
+static JAVA_LANG: LazyLock<tree_sitter::Language> = LazyLock::new(crate::java_grammar::language);
 
 static LUA_LANG: LazyLock<tree_sitter::Language> =
     LazyLock::new(|| tree_sitter_lua::LANGUAGE.into());

@@ -115,7 +115,7 @@ fn free_call_construct(node: tree_sitter::Node, source: &[u8]) -> Option<&'stati
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn finds_governed_methods_and_macros_across_formatting_variants() {

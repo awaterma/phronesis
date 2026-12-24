@@ -90,7 +90,7 @@ fn is_inside_trait_impl(state: tree_sitter::Node) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn pub_fn_with_doc_comment_is_not_flagged() {
