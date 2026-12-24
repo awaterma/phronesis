@@ -1282,6 +1282,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "phronesis-coverage"
+version = "0.43.0"
+dependencies = [
+ "anyhow",
+ "fs2",
+ "phronesis-graph",
+ "phronesis-syntax",
+ "regex",
+ "roxmltree",
+ "rustc-demangle",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-go",
+ "tree-sitter-rust",
+]
+
+[[package]]
 name = "phronesis-drift"
 version = "0.43.0"
 dependencies = [
@@ -1347,6 +1366,7 @@ dependencies = [
  "ignore",
  "libc",
  "phronesis",
+ "phronesis-coverage",
  "phronesis-drift",
  "phronesis-governance",
  "phronesis-graph",
@@ -1357,8 +1377,6 @@ dependencies = [
  "rand",
  "regex",
  "rmcp",
- "roxmltree",
- "rustc-demangle",
  "schemars",
  "serde",
  "serde_json",

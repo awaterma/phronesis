@@ -3,15 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::{PackError, PackRegistry, TestCommand, extract, file_context, graph_records};
-use crate::coverage::region_map::function_region_id;
-use crate::coverage::select::FileDiff;
+use phronesis_coverage::region_map::function_region_id;
+use phronesis_coverage::select::FileDiff;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PackChangedSymbol {
-    pub file: String,
-    pub symbol: String,
-    pub region: String,
-}
+pub use phronesis_coverage::PackChangedSymbol;
 
 /// Compare old and new declaration spans, not merely function names. Removed
 /// symbols are returned but must be joined against live graph declarations.
@@ -82,7 +77,7 @@ pub fn changed_pack_symbols(
             region: function_region_id(
                 &file,
                 &if file.ends_with(".go") {
-                    crate::coverage::language::go::region_item(&symbol)
+                    phronesis_coverage::language::go::region_item(&symbol)
                 } else {
                     symbol.clone()
                 },

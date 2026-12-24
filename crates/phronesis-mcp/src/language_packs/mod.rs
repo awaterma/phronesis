@@ -23,6 +23,7 @@ pub mod records;
 pub mod registry;
 pub mod repair;
 pub mod selection;
+pub(crate) mod selection_provider;
 pub mod templates;
 
 pub use assets::{MANIFEST_FILE, PackAssets, digest_assets, read_assets};

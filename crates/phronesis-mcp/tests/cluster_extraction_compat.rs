@@ -738,3 +738,137 @@ mod coverage {
         assert!(select::render_table(&selection).contains("divides"));
     }
 }
+
+/// Every public item `phronesis_mcp::coverage` exposed before the extraction.
+#[allow(unused_imports)]
+mod coverage_facade_parity {
+
+    mod collect_surface {
+        use phronesis_mcp::coverage::collect::{
+            LlvmCovDocument, check_clean_tree, collect_from_documents, dirty_tracked_paths,
+            leaf_ident, list_tests, read_document, repo_rel, run_isolated, write_export,
+        };
+    }
+
+    mod collect_java_surface {
+        use phronesis_mcp::coverage::collect_java::{
+            JavaRunner, collection_script, default_output, detect_runner, read_runner_arg,
+            require_project,
+        };
+    }
+
+    mod collect_js_surface {
+        use phronesis_mcp::coverage::collect_js::{JsRunner, collection_script, detect_runner};
+    }
+
+    mod collect_lua_surface {
+        use phronesis_mcp::coverage::collect_lua::{TOOL_LUACOV_BUSTED, collection_script};
+    }
+
+    mod collect_swift_surface {
+        use phronesis_mcp::coverage::collect_swift::{
+            CollectEntry, collection_entries, collection_script,
+        };
+    }
+
+    mod hydrate_surface {
+        use phronesis_mcp::coverage::hydrate::{
+            CoverageFact, EditedFile, Hydration, HydrationInput, RELATIONS, facts_for_event,
+            hydrate,
+        };
+    }
+
+    mod import_surface {
+        use phronesis_mcp::coverage::import::{
+            ImportSummary, import_export, import_records, validate_record,
+        };
+    }
+
+    mod jacoco_surface {
+        use phronesis_mcp::coverage::jacoco::{
+            JacocoSummary, TestSources, jacoco_to_sources, read_jacoco_dir,
+        };
+    }
+
+    mod language_surface {
+        use phronesis_mcp::coverage::language::{
+            CoverageLanguage, FunctionSitesForPath, LANGUAGES, RenderCommandWithTool, go, java,
+            language_for_path, language_for_test_id, lua, python, rust, swift, typescript,
+        };
+    }
+
+    mod lcov_surface {
+        use phronesis_mcp::coverage::lcov::{
+            LcovDirSummary, LcovFile, LcovOptions, LcovSource, Manifest, Relativized, hit_sites,
+            manifest_source_path, parse_lcov, records_from_lcov_dir,
+            records_from_lcov_dir_with_options, records_from_sources, relativize, report_paths,
+        };
+    }
+
+    mod pytest_surface {
+        use phronesis_mcp::coverage::pytest::{
+            collection_script, file_stem_for, graph_test_id, parse_collect_only,
+        };
+    }
+
+    mod region_map_surface {
+        use phronesis_mcp::coverage::region_map::{
+            BranchSite, ChangedRegions, FunctionSite, MAX_REGION_ID_BYTES, REGION_MAP_MAX_BYTES,
+            branch_region_id, changed_regions, changed_regions_in, extract_branch_sites,
+            extract_function_sites, extract_function_sites_for, extract_function_sites_in,
+            file_region_id, file_segment, function_region_id, is_qualified_region_id,
+            python_function_sites, reference_matches, repo_relative_path,
+        };
+    }
+
+    mod select_surface {
+        use phronesis_mcp::coverage::select::{
+            FileDiff, SelectedTest, Selection, changed_regions_from_diffs, render_json,
+            render_table, select, to_json, working_tree_diffs,
+        };
+    }
+
+    mod store_surface {
+        use phronesis_mcp::coverage::store::{
+            COVERAGE_FORMAT, CoverageIndex, HitRecord, RECOLLECT_HINT, StoreCorruption, StoreState,
+            is_stale, load_hits, load_index, load_store, store_paths, validate_record, write_store,
+        };
+    }
+
+    mod language_surface_nested {
+        use phronesis_mcp::coverage::language::go::{LANGUAGE, function_sites, region_item};
+        use phronesis_mcp::coverage::language::java::{
+            is_one_liner, is_wanted_source, java_function_sites, render_command,
+            render_command_with_tool,
+        };
+        use phronesis_mcp::coverage::language::lua::{lua_function_sites, runner_name};
+        use phronesis_mcp::coverage::language::swift::{
+            runner_native_name, selector_from_test_id, swift_function_sites,
+        };
+        use phronesis_mcp::coverage::language::typescript::{
+            function_sites_for_path, typescript_function_sites,
+        };
+    }
+
+    mod root_surface {
+        use phronesis_mcp::coverage::{COVERAGE_FORMAT, CoverageIndex, HitRecord};
+    }
+
+    #[test]
+    fn default_wired_region_mapping_sees_the_built_in_go_pack() {
+        let root = tempfile::tempdir().expect("root");
+        std::fs::write(root.path().join("go.mod"), "module example.invalid/m\n").expect("go.mod");
+        let changed = phronesis_mcp::coverage::region_map::changed_regions_in(
+            root.path(),
+            "a.go",
+            "",
+            "package m\n\nfunc F() int {\n    return 1\n}\n",
+        )
+        .expect("the facade supplies the Go pack");
+        assert!(
+            changed.functions[0].ends_with("::F"),
+            "{:?}",
+            changed.functions
+        );
+    }
+}
