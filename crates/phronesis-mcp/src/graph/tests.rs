@@ -1,7 +1,9 @@
 //! Graph behaviour that depends on host types: embedded language packs, the
 //! rules writer, coverage command rendering and the audit's relation list.
 
-use super::{Edge, audit, extract, ownership, store, sync, typescript, unit};
+#[cfg(all(feature = "go-grammar", feature = "rhai"))]
+use super::{Edge, store};
+use super::{audit, extract, ownership, sync, typescript, unit};
 use std::collections::BTreeMap;
 use std::path::Path;
 use tempfile::TempDir;
@@ -20,6 +22,7 @@ fn write(root: &Path, rel: &str, body: &str) {
     std::fs::write(p, body).expect("write");
 }
 
+#[cfg(all(feature = "go-grammar", feature = "rhai"))]
 fn edges(root: &Path) -> Vec<Edge> {
     store::load(&store::graph_path(root)).expect("load")
 }
