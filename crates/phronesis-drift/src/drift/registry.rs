@@ -40,6 +40,49 @@ fn apply_suggest(mut items: Vec<DriftItem>, suggest: bool) -> Vec<DriftItem> {
     items
 }
 
+/// What a host's code graph says about rule-to-code bindings.
+pub enum CodeDriftStatus {
+    /// No structural graph has been built.
+    NoGraph,
+    /// The graph no longer matches the working tree.
+    StaleGraph,
+    /// The bindings belong to a different graph generation.
+    GenerationMismatch,
+    /// The graph or the bindings could not be read.
+    Unreadable(String),
+    /// `scanned` bindings were examined. A project with none reports zero.
+    Bindings {
+        scanned: usize,
+        drifted: Vec<BindingDrift>,
+    },
+}
+
+/// One rule binding that no longer points where it was bound.
+pub struct BindingDrift {
+    pub rule: String,
+    /// The symbol still resolves, elsewhere. `false` means it is gone.
+    pub moved: bool,
+    pub symbol: String,
+    pub bound_to: Vec<String>,
+    pub relocated: Vec<String>,
+    pub bound_at: i64,
+    pub stale_at: Option<i64>,
+}
+
+/// The code source's only view of the code graph.
+pub trait CodeDriftProbe {
+    fn probe(&self, project_root: &Path) -> CodeDriftStatus;
+}
+
+/// For callers with no code graph: the code source is always `Missing`.
+pub struct NoGraphProbe;
+
+impl CodeDriftProbe for NoGraphProbe {
+    fn probe(&self, _project_root: &Path) -> CodeDriftStatus {
+        CodeDriftStatus::NoGraph
+    }
+}
+
 pub fn clamp_limit(requested: usize) -> usize {
     requested.clamp(1, MAX_LIMIT)
 }
@@ -68,88 +111,76 @@ pub fn apply_limit(mut items: Vec<DriftItem>, limit: usize) -> (Vec<DriftItem>, 
     (items, truncated)
 }
 
-/// Run one source. Never returns Err: an absent corpus is reported as
-/// `Missing`, an unreadable one as `Errored`.
+/// Run one source without a code graph. Never returns Err: an absent corpus
+/// is reported as `Missing`, an unreadable one as `Errored`.
 pub fn run_source(source: Source, inputs: &SourceInputs<'_>) -> DriftReport {
+    run_source_with_probe(source, inputs, &NoGraphProbe)
+}
+
+/// [`run_source`], reading code bindings through `probe`.
+pub fn run_source_with_probe(
+    source: Source,
+    inputs: &SourceInputs<'_>,
+    probe: &dyn CodeDriftProbe,
+) -> DriftReport {
     match source {
         Source::ClaudeMd => run_claude_md(inputs),
         Source::Memory => run_memory(inputs),
         Source::Wiki => run_wiki(inputs),
-        Source::Code => run_code(inputs),
+        Source::Code => run_code(inputs, probe),
     }
 }
 
-fn run_code(inputs: &SourceInputs<'_>) -> DriftReport {
+fn run_code(inputs: &SourceInputs<'_>, probe: &dyn CodeDriftProbe) -> DriftReport {
     use crate::drift::{Evidence, Verdict};
-    use crate::graph::bindings::{BindingState, bindings_path};
 
-    if !crate::graph::store::graph_path(inputs.project_root).is_file() {
-        return DriftReport::missing(Source::Code, MissingReason::NoGraph);
-    }
-    let index = match crate::graph::sync::load_index(&crate::graph::sync::index_path(
-        inputs.project_root,
-    )) {
-        Ok(index) => index,
-        Err(error) => return DriftReport::errored(Source::Code, error.to_string()),
-    };
-    if crate::graph::sync::check_freshness(inputs.project_root, &index)
-        != crate::graph::sync::Freshness::Fresh
-    {
-        return DriftReport::errored(
-            Source::Code,
-            "code drift skipped because the structural graph is stale; run `phr-mcp graph rebuild`"
-                .to_string(),
-        );
-    }
-    let set = match crate::graph::bindings::load(&bindings_path(inputs.project_root)) {
-        Ok(Some(set)) => set,
-        Ok(None) => {
-            return DriftReport {
-                source: Source::Code,
-                availability: Availability::Present { scanned: 0 },
-                uncovered_count: 0,
-                items: Vec::new(),
-            };
+    let (scanned, drifted) = match probe.probe(inputs.project_root) {
+        CodeDriftStatus::NoGraph => {
+            return DriftReport::missing(Source::Code, MissingReason::NoGraph);
         }
-        Err(error) => return DriftReport::errored(Source::Code, error.to_string()),
+        CodeDriftStatus::StaleGraph => {
+            return DriftReport::errored(
+                Source::Code,
+                "code drift skipped because the structural graph is stale; run `phr-mcp graph rebuild`"
+                    .to_string(),
+            );
+        }
+        CodeDriftStatus::GenerationMismatch => {
+            return DriftReport::errored(
+                Source::Code,
+                "code drift skipped because rule bindings do not match the current graph generation; run `phr-mcp graph rebuild`"
+                    .to_string(),
+            );
+        }
+        CodeDriftStatus::Unreadable(message) => {
+            return DriftReport::errored(Source::Code, message);
+        }
+        CodeDriftStatus::Bindings { scanned, drifted } => (scanned, drifted),
     };
-    if set.generation != index.generation {
-        return DriftReport::errored(
-            Source::Code,
-            "code drift skipped because rule bindings do not match the current graph generation; run `phr-mcp graph rebuild`"
-                .to_string(),
-        );
-    }
-    let items: Vec<DriftItem> = set
-        .bindings
-        .iter()
-        .filter_map(|binding| {
-            let verdict = match binding.state {
-                BindingState::Bound => return None,
-                BindingState::Moved => Verdict::Moved,
-                BindingState::Stale => Verdict::Stale,
-            };
-            Some(DriftItem {
-                subject: binding.rule.clone(),
-                verdict,
-                category: None,
-                suggestion: None,
-                evidence: Evidence::Structural {
-                    symbol: binding.symbol.clone(),
-                    bound_to: binding.bound_to.clone(),
-                    resolves: binding.state == BindingState::Moved,
-                    relocated: binding.relocated.clone(),
-                    bound_at: Some(binding.bound_at),
-                    stale_at: binding.stale_at,
-                },
-            })
+    let items: Vec<DriftItem> = drifted
+        .into_iter()
+        .map(|binding| DriftItem {
+            subject: binding.rule,
+            verdict: if binding.moved {
+                Verdict::Moved
+            } else {
+                Verdict::Stale
+            },
+            category: None,
+            suggestion: None,
+            evidence: Evidence::Structural {
+                symbol: binding.symbol,
+                bound_to: binding.bound_to,
+                resolves: binding.moved,
+                relocated: binding.relocated,
+                bound_at: Some(binding.bound_at),
+                stale_at: binding.stale_at,
+            },
         })
         .collect();
     DriftReport {
         source: Source::Code,
-        availability: Availability::Present {
-            scanned: set.bindings.len(),
-        },
+        availability: Availability::Present { scanned },
         uncovered_count: uncovered_count(&items),
         items,
     }
@@ -229,15 +260,26 @@ fn run_wiki(inputs: &SourceInputs<'_>) -> DriftReport {
     }
 }
 
-/// Run several sources. One source failing never suppresses the others.
+/// Run several sources without a code graph. One source failing never
+/// suppresses the others.
 pub fn run_all(sources: &[Source], inputs: &SourceInputs<'_>, limit: usize) -> AggregateReport {
+    run_all_with_probe(sources, inputs, limit, &NoGraphProbe)
+}
+
+/// [`run_all`], reading code bindings through `probe`.
+pub fn run_all_with_probe(
+    sources: &[Source],
+    inputs: &SourceInputs<'_>,
+    limit: usize,
+    probe: &dyn CodeDriftProbe,
+) -> AggregateReport {
     let limit = clamp_limit(limit);
     let mut totals = Totals::default();
     let mut truncated_any = false;
     let mut reports = Vec::with_capacity(sources.len());
 
     for &source in sources {
-        let mut report = run_source(source, inputs);
+        let mut report = run_source_with_probe(source, inputs, probe);
         match report.availability {
             Availability::Present { .. } => totals.sources_present += 1,
             Availability::Missing { .. } => totals.sources_missing += 1,
@@ -445,8 +487,31 @@ mod tests {
         );
     }
 
+    /// Stands in for a host's code graph.
+    struct MockProbe(std::cell::RefCell<Option<CodeDriftStatus>>);
+
+    impl CodeDriftProbe for MockProbe {
+        fn probe(&self, _project_root: &std::path::Path) -> CodeDriftStatus {
+            self.0.borrow_mut().take().expect("probed once")
+        }
+    }
+
+    fn code_report(status: CodeDriftStatus) -> DriftReport {
+        let d = tempfile::tempdir().expect("tempdir");
+        let paths = absent_paths(d.path());
+        let probe = MockProbe(std::cell::RefCell::new(Some(status)));
+        run_source_with_probe(Source::Code, &empty_inputs(d.path(), &paths), &probe)
+    }
+
+    fn errored_message(report: DriftReport) -> String {
+        match report.availability {
+            Availability::Errored { detail } => detail,
+            other => panic!("expected an errored source, got {other:?}"),
+        }
+    }
+
     #[test]
-    fn code_source_is_missing_when_the_graph_has_not_been_built() {
+    fn code_source_is_missing_without_a_graph_probe() {
         let d = tempfile::tempdir().expect("tempdir");
         let paths = absent_paths(d.path());
         let report = run_source(Source::Code, &empty_inputs(d.path(), &paths));
@@ -459,36 +524,68 @@ mod tests {
     }
 
     #[test]
-    fn code_source_reports_stale_bindings() {
-        let d = tempfile::tempdir().expect("tempdir");
-        let paths = absent_paths(d.path());
-        crate::graph::sync::rebuild(d.path()).expect("graph");
-        crate::graph::bindings::store_atomic(
-            &crate::graph::bindings::bindings_path(d.path()),
-            &crate::graph::bindings::BindingSet {
-                version: crate::graph::bindings::BINDINGS_VERSION,
-                generation: 1,
-                bindings: vec![crate::graph::bindings::Binding {
-                    rule: "stale-rule".to_string(),
-                    rule_hash: "hash".to_string(),
-                    symbol: "old_fn".to_string(),
-                    bound_to: vec!["crate::old_fn".to_string()],
-                    surviving: Vec::new(),
-                    relocated: Vec::new(),
-                    bound_at: 10,
-                    stale_at: Some(20),
-                    state: crate::graph::bindings::BindingState::Stale,
-                }],
-            },
-        )
-        .expect("bindings");
-        let report = run_source(Source::Code, &empty_inputs(d.path(), &paths));
+    fn a_stale_graph_and_mismatched_bindings_are_errored() {
+        assert_eq!(
+            errored_message(code_report(CodeDriftStatus::StaleGraph)),
+            "code drift skipped because the structural graph is stale; run `phr-mcp graph rebuild`"
+        );
+        assert_eq!(
+            errored_message(code_report(CodeDriftStatus::GenerationMismatch)),
+            "code drift skipped because rule bindings do not match the current graph generation; run `phr-mcp graph rebuild`"
+        );
+        assert_eq!(
+            errored_message(code_report(CodeDriftStatus::Unreadable("boom".to_string()))),
+            "boom"
+        );
+    }
+
+    #[test]
+    fn drifted_bindings_become_structural_items() {
+        let drifted = |rule: &str, moved: bool| BindingDrift {
+            rule: rule.to_string(),
+            moved,
+            symbol: "old_fn".to_string(),
+            bound_to: vec!["crate::old_fn".to_string()],
+            relocated: Vec::new(),
+            bound_at: 10,
+            stale_at: Some(20),
+        };
+        let report = code_report(CodeDriftStatus::Bindings {
+            scanned: 3,
+            drifted: vec![drifted("gone", false), drifted("moved", true)],
+        });
         assert!(matches!(
             report.availability,
-            Availability::Present { scanned: 1 }
+            Availability::Present { scanned: 3 }
         ));
-        assert_eq!(report.items.len(), 1);
-        assert_eq!(report.items[0].verdict, crate::drift::Verdict::Stale);
+        let verdicts: Vec<_> = report.items.iter().map(|i| i.verdict).collect();
+        assert_eq!(
+            verdicts,
+            [crate::drift::Verdict::Stale, crate::drift::Verdict::Moved]
+        );
+        assert_eq!(report.items[0].subject, "gone");
+        assert!(matches!(
+            &report.items[1].evidence,
+            crate::drift::Evidence::Structural {
+                resolves: true,
+                bound_at: Some(10),
+                stale_at: Some(20),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn run_all_with_probe_counts_the_probed_code_source() {
+        let d = tempfile::tempdir().expect("tempdir");
+        let paths = absent_paths(d.path());
+        let probe = MockProbe(std::cell::RefCell::new(Some(CodeDriftStatus::Bindings {
+            scanned: 0,
+            drifted: Vec::new(),
+        })));
+        let agg = run_all_with_probe(Source::ALL, &empty_inputs(d.path(), &paths), 5, &probe);
+        assert_eq!(agg.totals.sources_present, 1);
+        assert_eq!(agg.totals.sources_missing, 3);
     }
 
     #[test]

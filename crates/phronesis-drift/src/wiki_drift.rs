@@ -7,7 +7,7 @@ use std::path::Path;
 use phr::RuleId;
 use thiserror::Error;
 
-use crate::rules_file::{self, DiskRule};
+use crate::rules::{self, DiskRule};
 use crate::wiki::{self, Decision, DecisionConflict, DecisionStatus};
 
 const COVERAGE_THRESHOLD: f32 = 0.15;
@@ -101,14 +101,14 @@ fn run_resolved(
             wiki::legacy_decisions_dir(project_root)
         }
     });
-    let rules_path = rules_file::default_path(project_root);
-    let rules = rules_file::read(&rules_path).map_err(|e| DriftError::RulesIo(e.to_string()))?;
+    let rules_path = rules::default_path(project_root);
+    let rules = rules::read(&rules_path).map_err(|e| DriftError::RulesIo(e.to_string()))?;
     let rule_id_set: std::collections::HashSet<&str> = rules
         .rules
         .iter()
         // `read()` unfolds OR clauses into `base#orN` child ids; decisions
         // name the logical rule, so match on the base id.
-        .map(|r| rules_file::base_rule_id(&r.id))
+        .map(|r| rules::base_rule_id(&r.id))
         .collect();
 
     let items = set
@@ -146,7 +146,7 @@ fn score_decision(
     //    any `#orN` expansion of it name the same logical rule.
     let enforces = decision.frontmatter.enforces.clone();
     for rid in &enforces {
-        let rid = rules_file::base_rule_id(rid.as_str());
+        let rid = rules::base_rule_id(rid.as_str());
         if rule_id_set.contains(rid) {
             return DriftItem {
                 decision,
@@ -190,7 +190,7 @@ fn score_decision(
             decision_tokens.iter().chain(rule_tokens.iter()).collect();
         let jaccard = shared.len() as f32 / union.len() as f32;
         // Report the logical base id, never an `#orN` expansion.
-        let rule_id: RuleId = rules_file::base_rule_id(&rule.id).to_string().into();
+        let rule_id: RuleId = rules::base_rule_id(&rule.id).to_string().into();
         match &best {
             None => best = Some((jaccard, rule_id, shared)),
             Some((cur, _, _)) if jaccard > *cur => best = Some((jaccard, rule_id, shared)),
@@ -507,7 +507,7 @@ mod tests {
     #[test]
     fn decision_enforcing_or_expanded_rule_base_id_is_covered() {
         let (dir, dec_dir) = fixture_project(&[]);
-        // One OR-clause rule: `rules_file::read()` unfolds it into
+        // One OR-clause rule: `rules::read()` unfolds it into
         // `compound#or0` / `compound#or1`; the decision names the base id.
         fs::write(
             dir.path().join(".phronesis/rules.json"),

@@ -11,7 +11,7 @@
 //! Heuristic by design: no LLM call, no AST. The output is a starting point
 //! for a human to triage, not an authoritative gap list.
 
-use crate::rules_file::{self, DiskRule, RulesFile};
+use crate::rules::{self, DiskRule, RulesFile};
 use phr::RuleId;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -146,8 +146,8 @@ fn run_with_guidance_files(
     project_root: &Path,
     guidance_files: &[PathBuf],
 ) -> Result<DriftReport, DriftError> {
-    let rules_path = rules_file::default_path(project_root);
-    let rules = rules_file::read(&rules_path).map_err(|e| DriftError::RulesIo(e.to_string()))?;
+    let rules_path = rules::default_path(project_root);
+    let rules = rules::read(&rules_path).map_err(|e| DriftError::RulesIo(e.to_string()))?;
 
     let mut indexed = HashMap::<String, usize>::new();
     let mut imperatives = Vec::<(String, Vec<String>)>::new();
@@ -495,7 +495,8 @@ pub fn into_items(report: &DriftReport) -> Vec<crate::drift::DriftItem> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules_file::{DiskAction, DiskCondition, DiskRule, RulesFile};
+    use crate::rules::{DiskRule, RulesFile};
+    use phronesis_governance::policy::{DiskAction, DiskCondition};
 
     /// A `- ` bullet with extra spaces before the trigger word must NOT be
     /// extracted. The old (v0.16.2) loop ran the trigger `starts_with` check on

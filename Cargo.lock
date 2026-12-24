@@ -1282,6 +1282,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "phronesis-drift"
+version = "0.43.0"
+dependencies = [
+ "dirs",
+ "phronesis",
+ "phronesis-governance",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "tempfile",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "phronesis-governance"
 version = "0.43.0"
 dependencies = [
@@ -1308,6 +1323,7 @@ dependencies = [
  "ignore",
  "libc",
  "phronesis",
+ "phronesis-drift",
  "phronesis-governance",
  "phronesis-metrics",
  "phronesis-rhai",

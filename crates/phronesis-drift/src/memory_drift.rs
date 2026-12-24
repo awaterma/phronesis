@@ -25,7 +25,7 @@
 //! Heuristic by design — no LLM call. The output is a triage list, not
 //! authoritative ground truth.
 
-use crate::rules_file::{self, DiskRule, RulesFile};
+use crate::rules::{self, DiskRule, RulesFile};
 use phr::RuleId;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -152,8 +152,8 @@ pub fn run_with_dir(project_root: &Path, memory_dir: &Path) -> Result<DriftRepor
     }
 
     let entries = read_memory_dir(memory_dir)?;
-    let rules_path = rules_file::default_path(project_root);
-    let rules = rules_file::read(&rules_path).map_err(|e| DriftError::RulesIo(e.to_string()))?;
+    let rules_path = rules::default_path(project_root);
+    let rules = rules::read(&rules_path).map_err(|e| DriftError::RulesIo(e.to_string()))?;
     let durable_md_path = project_root.join(".phronesis").join("durable.md");
     let durable_md = std::fs::read_to_string(&durable_md_path).unwrap_or_default();
 
@@ -717,7 +717,7 @@ mod tests {
     }
 
     fn empty_rules_path(project_root: &Path) {
-        // Create an empty rules.json so rules_file::read succeeds.
+        // Create an empty rules.json so rules::read succeeds.
         let phr_dir = project_root.join(".phronesis");
         fs::create_dir_all(&phr_dir).expect("create .phronesis");
         fs::write(phr_dir.join("rules.json"), r#"{"rules":[]}"#).expect("write rules.json");
