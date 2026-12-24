@@ -1327,6 +1327,7 @@ dependencies = [
  "phronesis-governance",
  "phronesis-metrics",
  "phronesis-rhai",
+ "phronesis-syntax",
  "proc-macro2",
  "rand",
  "regex",
@@ -1347,7 +1348,6 @@ dependencies = [
  "tracing-subscriber",
  "tree-sitter",
  "tree-sitter-go",
- "tree-sitter-java-orchard",
  "tree-sitter-lua",
  "tree-sitter-python",
  "tree-sitter-rust",
@@ -1380,6 +1380,25 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tokio",
+]
+
+[[package]]
+name = "phronesis-syntax"
+version = "0.43.0"
+dependencies = [
+ "anyhow",
+ "phronesis",
+ "regex",
+ "serde",
+ "serde_json",
+ "streaming-iterator",
+ "tree-sitter",
+ "tree-sitter-java-orchard",
+ "tree-sitter-lua",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-swift",
+ "tree-sitter-typescript",
 ]
 
 [[package]]

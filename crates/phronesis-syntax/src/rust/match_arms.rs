@@ -77,7 +77,7 @@ fn classify_arm(node: tree_sitter::Node, source: &[u8]) -> Option<&'static str> 
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn classifies_empty_and_return_err_arms_across_formatting() {

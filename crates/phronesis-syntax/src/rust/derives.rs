@@ -115,7 +115,7 @@ fn push_token_tree_idents(
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn extracts_single_derive() {

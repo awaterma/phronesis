@@ -10,12 +10,11 @@ pub mod clock_facts;
 pub mod codex_hook;
 pub mod context;
 pub mod coverage;
-pub mod diff_extract;
 pub mod doctor;
 pub mod drift;
 pub mod durable_migrate;
 pub mod effect_observer;
-pub(crate) mod fact_id;
+pub(crate) use phronesis_syntax::fact_id;
 pub mod graph;
 pub mod hook;
 pub(crate) mod hook_facts;
@@ -42,4 +41,12 @@ pub mod server_params;
 pub(crate) mod server_persistence;
 pub mod state;
 pub mod stats;
-pub mod syntax;
+/// Syntax-aware fact extraction, re-exported from `phronesis-syntax`. Only the
+/// names listed here are part of this crate's public surface.
+pub mod syntax {
+    pub use phronesis_syntax::{
+        SyntaxFacts, extract, facts, parsed, python, python_imports, rust, swift, typescript,
+    };
+}
+
+pub use phronesis_syntax::diff_extract;

@@ -38,7 +38,7 @@ fn walk(cursor: &mut tree_sitter::TreeCursor, source: &[u8], out: &mut Vec<Strin
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn detects_deny_warnings_across_whitespace() {

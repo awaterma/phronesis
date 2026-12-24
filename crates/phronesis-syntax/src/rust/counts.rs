@@ -207,7 +207,7 @@ pub(super) fn extract_function_let_mut_counts_high(parsed: &ParsedFile) -> Vec<(
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn counts_single_clone_call() {

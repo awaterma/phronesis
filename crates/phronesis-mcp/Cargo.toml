@@ -40,6 +40,7 @@ phronesis-governance = { version = "0.43.0", path = "../phronesis-governance" }
 phronesis-drift = { version = "0.43.0", path = "../phronesis-drift" }
 phr = { version = "0.43.0", path = "../phronesis", package = "phronesis", features = ["schemars"] }
 phronesis-rhai = { version = "0.43.0", path = "../phronesis-rhai", optional = true }
+phronesis-syntax = { version = "0.43.0", path = "../phronesis-syntax" }
 phronesis-metrics = { version = "0.43.0", path = "../phronesis-metrics", optional = true }
 rmcp = { version = "2.1", features = ["server", "macros", "transport-io", "schemars"] }
 rustc-demangle = "0.1"
@@ -69,8 +70,6 @@ tree-sitter-typescript = "0.23.2"
 tree-sitter-lua = "0.5.0"
 # Go grammar for the starter language pack; optional for minimal builds.
 tree-sitter-go = { version = "0.25", optional = true }
-# 0.5.9–0.5.15 reject U+212A in string literals; covered by parser regression.
-tree-sitter-java-orchard = "=0.5.8"
 roxmltree = "0.20"
 # S5 rendered-body validation lexes with a real Rust lexer (byte spans for the
 # interpolation check) and fail-closed parses; both already in the lock file.

@@ -99,7 +99,7 @@ fn has_assertion_or_exception(state: tree_sitter::Node, source: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn empty_test_body_is_flagged() {

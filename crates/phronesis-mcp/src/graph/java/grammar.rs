@@ -1,6 +1,3 @@
-//! Java grammar supplied by the maintained Orchard dependency.
+//! Java grammar, shared with the syntax extractors through `phronesis-syntax`.
 
-/// Load the published grammar, including qualified record pattern support.
-pub fn language() -> tree_sitter::Language {
-    tree_sitter_java_orchard::LANGUAGE.into()
-}
+pub use phronesis_syntax::java_grammar::language;

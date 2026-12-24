@@ -90,7 +90,7 @@ fn call_is_eval_with_string_literal(state: tree_sitter::Node, source: &[u8]) -> 
 
 #[cfg(test)]
 mod tests {
-    use crate::syntax::rust::extract;
+    use crate::rust::extract;
 
     #[test]
     fn engine_eval_string_literal_is_flagged() {
