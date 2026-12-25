@@ -858,17 +858,30 @@ mod coverage_facade_parity {
     fn default_wired_region_mapping_sees_the_built_in_go_pack() {
         let root = tempfile::tempdir().expect("root");
         std::fs::write(root.path().join("go.mod"), "module example.invalid/m\n").expect("go.mod");
-        let changed = phronesis_mcp::coverage::region_map::changed_regions_in(
+        let res = phronesis_mcp::coverage::region_map::changed_regions_in(
             root.path(),
             "a.go",
             "",
             "package m\n\nfunc F() int {\n    return 1\n}\n",
-        )
-        .expect("the facade supplies the Go pack");
-        assert!(
-            changed.functions[0].ends_with("::F"),
-            "{:?}",
-            changed.functions
         );
+        #[cfg(feature = "go-grammar")]
+        {
+            let changed = res.expect("the facade supplies the Go pack");
+            assert!(
+                changed.functions[0].ends_with("::F"),
+                "{:?}",
+                changed.functions
+            );
+        }
+        #[cfg(not(feature = "go-grammar"))]
+        {
+            let Err(err) = res else {
+                panic!("without go-grammar, Go coverage must report unavailable");
+            };
+            assert!(
+                err.to_string().contains("go-grammar"),
+                "unexpected error without go-grammar: {err}"
+            );
+        }
     }
 }
