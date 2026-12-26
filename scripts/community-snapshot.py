@@ -12,12 +12,18 @@ import urllib.parse
 import urllib.request
 
 REPOSITORY = "awaterma/phronesis"
+# Crates currently published on crates.io. Move the four extracted workspace
+# crates below into CRATES once their initial crates.io bootstrap completes.
 CRATES = (
     "phronesis",
     "phronesis-mcp",
     "phronesis-governance",
     "phronesis-rhai",
     "phronesis-metrics",
+)
+# All workspace crates, so reverse-dependency labeling never miscounts companion
+# crates as external dependents before or after bootstrap.
+COMPANION_CRATES = CRATES + (
     "phronesis-syntax",
     "phronesis-drift",
     "phronesis-graph",
@@ -85,7 +91,7 @@ def collect(get=fetch):
                lambda d: {k: d["crate"].get(k) for k in ("downloads", "recent_downloads", "max_version")})
         source(f"dependents:{crate}", f"https://crates.io/api/v1/crates/{crate}/reverse_dependencies?page=1&per_page={LIMIT}",
                lambda d: {"total": d["meta"]["total"], "limit": LIMIT, "truncated": d["meta"]["total"] > LIMIT,
-                          "crates": [{"crate": v["crate"], "version": v["num"], "companion": v["crate"] in CRATES}
+                          "crates": [{"crate": v["crate"], "version": v["num"], "companion": v["crate"] in COMPANION_CRATES}
                                      for v in d["versions"]]})
     source("github:repository", f"https://api.github.com/repos/{REPOSITORY}",
            lambda d: {k: d[k] for k in ("stargazers_count", "forks_count", "subscribers_count")})

@@ -20,7 +20,7 @@ and candidate URLs; no historical comparison is fabricated on the first run.
 
 Collected sources:
 
-- Downloads, recent downloads, and current versions for all nine crates.
+- Downloads, recent downloads, and current versions for the published workspace crates.
 - Published reverse dependencies, with companion crates labeled separately.
 - Public GitHub star/fork/watch counts and fork URLs.
 - Public GitHub code and issue/PR searches for `awaterma/phronesis`, `phr-mcp`, and
