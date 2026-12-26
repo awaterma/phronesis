@@ -756,17 +756,13 @@ the facts are never asserted, so those rules never fire.
   guard pack or your own rules, turning it on changes no verdict.
 - **It does not judge people.** Only tool calls that reach the hooks are
   judged.
-- **The Codex adapter does not run it.** The scope checks, the pin check and
-  the commit-time facts run in `phr-mcp pre-check` (and in `claude-hook`,
-  which delegates to it). `phr-mcp codex-hook` takes the seal while it runs,
-  so its own log writes do not read as tampering. It does not assert these
-  facts, and it does not block on a pin or a tampered seal.
 - **The pin accepts changes made through Phronesis.** The MCP tools
   `add_rule`, `remove_rule`, `extract_rules`, `save_rules` and
   `add_predicate_provider` re-pin. `pre-check` does not judge MCP tool calls,
   so no rule here stops the agent from calling them.
 - **The pin and the seal do not stop reads or MCP tools.** They block judged
-  calls: file tools, shell tools and `invoke_agent`.
+  calls: file tools, shell tools and `invoke_agent` on the direct/Claude path;
+  `Bash` and `apply_patch` on Codex.
 - **The seal is as strong as the place it is kept.** The hooks must be able
   to write the seal directory, and they usually run as the same user as the
   agent. An agent that rewrites the log and then rewrites the seal file to

@@ -457,3 +457,358 @@ fn a_provider_sees_the_imports_a_change_adds() {
     assert_eq!(code, 2, "{err}");
     assert!(err.contains("provider saw app.other"), "{err}");
 }
+
+#[derive(Clone, Copy, Debug)]
+enum Adapter {
+    Direct,
+    Claude,
+    Codex,
+}
+const ADAPTERS: [Adapter; 3] = [Adapter::Direct, Adapter::Claude, Adapter::Codex];
+
+struct ParityProject {
+    dir: tempfile::TempDir,
+    seals: tempfile::TempDir,
+    adapter: Adapter,
+}
+
+impl ParityProject {
+    fn new(adapter: Adapter, scope: &str) -> Self {
+        Self {
+            dir: project(scope),
+            seals: tempfile::tempdir().expect("isolated seal"),
+            adapter,
+        }
+    }
+
+    fn root(&self) -> &Path {
+        self.dir.path()
+    }
+
+    // Same project, rules and simulated host payloads for all paths. Only the
+    // envelope and decision transport differ.
+    fn tool(
+        &self,
+        pre: bool,
+        tool: &str,
+        input: serde_json::Value,
+        response: Option<serde_json::Value>,
+    ) -> (bool, String) {
+        let event = if pre { "PreToolUse" } else { "PostToolUse" };
+        let args = match self.adapter {
+            Adapter::Direct => vec![if pre { "pre-check" } else { "post-check" }],
+            Adapter::Claude => vec!["claude-hook", event],
+            Adapter::Codex => vec!["codex-hook", event],
+        };
+        let payload = serde_json::json!({
+            "session_id":"parity", "tool_use_id":"parity-call", "cwd":self.root(),
+            "hook_event_name":event, "tool_name":tool, "tool_input":input
+        });
+        let mut payload = payload;
+        if let Some(response) = response {
+            payload["tool_response"] = response;
+        }
+        let mut child = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
+            .args(args)
+            .current_dir(self.root())
+            .env("PHRONESIS_PROJECT_ROOT", self.root())
+            .env("PHRONESIS_SEAL_DIR", self.seals.path())
+            .env_remove("PHRONESIS_NO_ACTION_LOG")
+            .env_remove("PHRONESIS_NO_JOURNEY")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn adapter");
+        child
+            .stdin
+            .take()
+            .expect("stdin")
+            .write_all(payload.to_string().as_bytes())
+            .expect("payload");
+        let result = child.wait_with_output().expect("adapter result");
+        let stderr = String::from_utf8_lossy(&result.stderr).to_string();
+        if matches!(self.adapter, Adapter::Codex) {
+            assert_eq!(
+                result.status.code(),
+                Some(0),
+                "Codex consumes JSON: {stderr}"
+            );
+            let json: serde_json::Value =
+                serde_json::from_slice(&result.stdout).expect("structured decision");
+            let hso = &json["hookSpecificOutput"];
+            let blocked = hso["permissionDecision"] == "deny";
+            let key = if blocked {
+                "permissionDecisionReason"
+            } else {
+                "additionalContext"
+            };
+            return (blocked, hso[key].as_str().unwrap_or_default().to_owned());
+        }
+        let code = result.status.code().expect("direct hook exit code");
+        assert!(
+            matches!(code, 0..=2) && (pre || code != 2),
+            "{:?}: unexpected exit {code}: {stderr}",
+            self.adapter
+        );
+        (pre && code == 2, stderr)
+    }
+
+    fn pre(&self, command: &str) -> (bool, String) {
+        self.tool(true, "Bash", serde_json::json!({"command":command}), None)
+    }
+
+    fn suite(&self) {
+        let command = "python -m pytest -q tests";
+        assert!(!self.pre(command).0, "{:?}", self.adapter);
+        self.tool(false, "Bash", serde_json::json!({"command":command}),
+            Some(serde_json::json!({"stdout":"1 passed in 0.01s\n", "stderr":"", "exit_code":0, "interrupted":false})));
+        let receipt: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(self.root().join(".phronesis/change-set.json"))
+                .expect("test receipt even with only pre rules"),
+        )
+        .expect("receipt JSON");
+        assert_eq!(
+            receipt["last_test"]["passed"], true,
+            "{:?}: {receipt}",
+            self.adapter
+        );
+        assert_eq!(
+            receipt["last_test"]["suite"], true,
+            "{:?}: {receipt}",
+            self.adapter
+        );
+    }
+
+    fn last_block(&self) -> serde_json::Value {
+        let log =
+            std::fs::read_to_string(self.root().join(".phronesis/log.jsonl")).expect("action log");
+        log.lines()
+            .rev()
+            .find_map(|line| {
+                let entry: serde_json::Value = serde_json::from_str(line).ok()?;
+                (entry["exit"] == 2 && entry["phase"] == "pre").then_some(entry)
+            })
+            .expect("logged pre block")
+    }
+
+    fn check_stage(&self, stage: &str) {
+        let entry = self.last_block();
+        assert_eq!(
+            entry["blocked_by"][0]["kind"], "fail_closed",
+            "{:?}: {entry}",
+            self.adapter
+        );
+        assert_eq!(
+            entry["blocked_by"][0]["stage"], stage,
+            "{:?}: {entry}",
+            self.adapter
+        );
+    }
+}
+
+#[test]
+fn parity_out_of_scope_staged_path_cannot_commit() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        edit(
+            p.root(),
+            "src/app/core/engine.py",
+            "# out-of-scope change\n",
+        );
+        git(p.root(), &["add", "src/app/core/engine.py"]);
+        let (blocked, message) = p.pre("git commit -q -m work");
+        assert!(
+            blocked && message.contains("outside scope: src/app/core/engine.py"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
+
+#[test]
+fn parity_stale_test_receipt_cannot_commit() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        edit(p.root(), "src/app/feature/thing.py", "# tested change\n");
+        p.suite();
+        edit(
+            p.root(),
+            "src/app/feature/thing.py",
+            "# later untested change\n",
+        );
+        let (blocked, message) = p.pre("git commit -q -m work");
+        assert!(
+            blocked && message.contains("the tree changed since the last passing test run"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
+
+#[test]
+fn parity_tested_in_scope_staged_path_can_commit() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        edit(p.root(), "src/app/feature/thing.py", "# tested change\n");
+        git(p.root(), &["add", "src/app/feature/thing.py"]);
+        p.suite();
+        let (blocked, message) = p.pre("git commit -q -m work");
+        assert!(!blocked && message.is_empty(), "{adapter:?}: {message}");
+    }
+}
+
+#[test]
+fn parity_changed_pinned_policy_blocks_even_with_empty_rules() {
+    let pinned = SCOPE.replace(
+        "\"version\": 1,",
+        "\"version\": 1, \"pin_governance\": true,",
+    );
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, &pinned);
+        assert!(!p.pre("git status").0);
+        std::fs::write(p.root().join(".phronesis/rules.json"), r#"{"rules": []}"#)
+            .expect("simulate changed pin");
+        let (blocked, message) = p.pre("echo hi");
+        assert!(
+            blocked && message.contains("pinned governance files changed"),
+            "{adapter:?}: {message}"
+        );
+        assert!(
+            message.contains(".phronesis/rules.json"),
+            "{adapter:?}: {message}"
+        );
+        p.check_stage("governance_pinned");
+    }
+}
+
+#[test]
+fn parity_invalid_scope_denies_before_rules() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, r#"{"version": 99}"#);
+        let (blocked, message) = p.pre("echo hi");
+        assert!(
+            blocked && message.contains("unsupported version 99"),
+            "{adapter:?}: {message}"
+        );
+        p.check_stage("scope");
+    }
+}
+
+#[test]
+fn parity_tamper_is_advisory_post_and_denied_next_pre() {
+    let sealed = SCOPE.replace("\"version\": 1,", "\"version\": 1, \"seal_state\": true,");
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, &sealed);
+        assert!(!p.pre("echo hi").0);
+        std::fs::write(p.root().join(".phronesis/log.jsonl"), "").expect("simulate runtime tamper");
+        let (blocked, message) = p.tool(
+            false,
+            "Bash",
+            serde_json::json!({"command":"echo hi"}),
+            Some(serde_json::json!({"stdout":"hi\n", "exit_code":0})),
+        );
+        assert!(
+            !blocked && message.contains("runtime state"),
+            "{adapter:?}: {message}"
+        );
+        let (blocked, message) = p.pre("echo again");
+        assert!(
+            blocked && message.contains("runtime state"),
+            "{adapter:?}: {message}"
+        );
+        p.check_stage("runtime_state");
+    }
+}
+
+#[test]
+fn parity_file_scope_blocks_patch_destination_before_write() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let (tool, input) = if matches!(adapter, Adapter::Codex) {
+            (
+                "apply_patch",
+                serde_json::json!({"command":"*** Begin Patch\n*** Update File: src/app/feature/thing.py\n*** Move to: src/app/core/new.py\n*** End Patch\n"}),
+            )
+        } else {
+            (
+                "Write",
+                serde_json::json!({"file_path":"src/app/core/new.py", "content":"X = 1\n"}),
+            )
+        };
+        let (blocked, message) = p.tool(true, tool, input, None);
+        assert!(
+            blocked && message.contains("write outside scope: src/app/core/new.py"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn parity_redirected_test_evidence_needs_a_fresh_matched_call() {
+    use std::time::{Duration, UNIX_EPOCH};
+    let command = "python -m pytest -q tests > .phronesis/run.log";
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let log = p.root().join(".phronesis/run.log");
+        std::fs::write(&log, "1 passed in 0.01s\n").expect("old test output");
+        std::fs::File::open(&log)
+            .expect("old log open")
+            .set_modified(UNIX_EPOCH + Duration::from_secs(1))
+            .expect("old mtime");
+        assert!(!p.pre(command).0);
+        p.tool(
+            false,
+            "Bash",
+            serde_json::json!({"command":command}),
+            Some(serde_json::json!({"stdout":"", "stderr":"", "exit_code":0})),
+        );
+        assert!(
+            !p.root().join(".phronesis/change-set.json").exists(),
+            "{adapter:?}: stale file credited"
+        );
+        assert!(!p.pre(command).0);
+        std::fs::write(&log, "1 passed in 0.02s\n").expect("fresh test output");
+        p.tool(
+            false,
+            "Bash",
+            serde_json::json!({"command":command}),
+            Some(serde_json::json!({"stdout":"", "stderr":"", "exit_code":0})),
+        );
+        let receipt: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(p.root().join(".phronesis/change-set.json")).expect("fresh receipt"),
+        )
+        .expect("receipt JSON");
+        assert_eq!(
+            receipt["last_test"]["passed"], true,
+            "{adapter:?}: {receipt}"
+        );
+        // This command is not the scope's declared full suite (it has a redirect).
+        assert_eq!(
+            receipt["last_test"]["suite"], false,
+            "{adapter:?}: {receipt}"
+        );
+    }
+}
+
+#[test]
+fn parity_empty_new_file_must_still_be_scoped() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let (tool, input) = if matches!(adapter, Adapter::Codex) {
+            (
+                "apply_patch",
+                serde_json::json!({"command":"*** Begin Patch\n*** Add File: src/app/core/new.py\n*** End Patch\n"}),
+            )
+        } else {
+            (
+                "Write",
+                serde_json::json!({"file_path":"src/app/core/new.py", "content":""}),
+            )
+        };
+        let (blocked, message) = p.tool(true, tool, input, None);
+        assert!(
+            blocked && message.contains("write outside scope: src/app/core/new.py"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
