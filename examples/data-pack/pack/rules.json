@@ -1,0 +1,150 @@
+{
+  "rules": [
+    {
+      "id": "dataset.DATA-001", "phase": "pre",
+      "when": [
+        {"dp_manifest":["false","?manifest"]}
+      ],
+      "then": {"block":"manifest_invalid_or_unsupported"}
+    },
+    {
+      "id": "dataset.DATA-002", "phase": "pre",
+      "when": [
+        {"dp_manifest":["true","?manifest"]},
+        {"dp_resources":["false"]}
+      ],
+      "then": {"block":"unresolved_or_mismatched_resource"}
+    },
+    {
+      "id": "dataset.DATA-003", "phase": "pre",
+      "when": [
+        {"dp_resources":["true"]},
+        {"dp_usage":["?lineage","?bound","?authorized"]},
+        {"__script__":"bindings[\"?lineage\"] != \"true\" || bindings[\"?bound\"] != \"true\" || bindings[\"?authorized\"] != \"true\""}
+      ],
+      "then": {"block":"lineage_or_usage_unverified"}
+    },
+    {
+      "id": "dataset.DATA-003.approval", "phase": "pre",
+      "when": [
+        {"dp_resources":["true"]},
+        {"dp_approval":["false"]}
+      ],
+      "then": {"block":"training_rows_unapproved"}
+    },
+    {
+      "id": "dataset.DATA-004.ids", "phase": "pre",
+      "when": [
+        {"dp_intersection":["?shared", "?groups"]},
+        {"__script__":"bindings[\"?shared\"] != \"0\""}
+      ],
+      "then": {"block":"example_id_overlap"}
+    },
+    {
+      "id": "dataset.DATA-004.reserve", "phase": "pre",
+      "when": [
+        {"dp_reserved_for_training":["true"]}
+      ],
+      "then": {"block":"holdout_marked_for_training"}
+    },
+    {
+      "id": "dataset.DATA-004", "phase": "pre",
+      "when": [
+        {"dp_train_group":["?group"]},
+        {"dp_holdout_group":["?group"]}
+      ],
+      "then": {"block":"source_group_overlap"}
+    },
+    {
+      "id": "dataset.TRAIN-001", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_training":["?observer","?code","?used","?config","?output","?recorded"]},
+        {"__script__":"bindings[\"?observer\"] != bindings[\"?trainer\"] || bindings[\"?recorded\"] != \"verified\""}
+      ],
+      "then": {"block":"missing_or_untrusted_training_receipt"}
+    },
+    {
+      "id": "dataset.TRAIN-002", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_training":["?observer","?code","?used","?config","?output","?recorded"]},
+        {"dp_inputs":["?source","?train","?required","?checkpoint","?served","?export_config"]},
+        {"__script__":"bindings[\"?observer\"] == bindings[\"?trainer\"] && bindings[\"?recorded\"] == \"verified\" && (bindings[\"?source\"] != bindings[\"?code\"] || (bindings[\"?train\"] != \"missing\" && bindings[\"?train\"] != bindings[\"?used\"]) || bindings[\"?config\"] != bindings[\"?required\"] || bindings[\"?output\"] != bindings[\"?checkpoint\"])"}
+      ],
+      "then": {"block":"training_receipt_mismatch"}
+    },
+    {
+      "id": "dataset.TRAIN-003", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_inputs":["?source","?train","?required","?checkpoint","?served","?export_config"]},
+        {"dp_export":["?observer","?from","?to","?config","?recorded"]},
+        {"__script__":"bindings[\"?served\"] != bindings[\"?checkpoint\"] && (bindings[\"?observer\"] != bindings[\"?exporter\"] || bindings[\"?recorded\"] != \"verified\" || bindings[\"?from\"] != bindings[\"?checkpoint\"] || bindings[\"?to\"] != bindings[\"?served\"] || bindings[\"?config\"] != bindings[\"?export_config\"])"}
+      ],
+      "then": {"block":"missing_or_mismatched_export"}
+    },
+    {
+      "id": "dataset.EVAL-001", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_evaluation":["?observer","?subject","?sample","?test","?judge","?options","?score","?verified"]},
+        {"__script__":"bindings[\"?observer\"] != bindings[\"?evaluator\"] || bindings[\"?observer\"] == bindings[\"?trainer\"] || bindings[\"?verified\"] != \"verified\""}
+      ],
+      "then": {"block":"missing_evaluation"}
+    },
+    {
+      "id": "dataset.EVAL-001.artifact", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_evaluation":["?observer","?subject","?sample","?test","?judge","?options","?score","?verified"]},
+        {"dp_scope":["?served","?holdout","?oracle","?scorer","?infer"]},
+        {"__script__":"bindings[\"?observer\"] == bindings[\"?evaluator\"] && bindings[\"?observer\"] != bindings[\"?trainer\"] && bindings[\"?verified\"] == \"verified\" && bindings[\"?subject\"] != bindings[\"?served\"]"}
+      ],
+      "then": {"block":"evaluation_artifact_mismatch"}
+    },
+    {
+      "id": "dataset.EVAL-002", "phase": "pre",
+      "when": [
+        {"dp_intersection":["0","0"]},
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_evaluation":["?observer","?subject","?sample","?test","?judge","?options","?score","?verified"]},
+        {"dp_scope":["?served","?holdout","?oracle","?scorer","?infer"]},
+        {"__script__":"bindings[\"?observer\"] == bindings[\"?evaluator\"] && bindings[\"?observer\"] != bindings[\"?trainer\"] && bindings[\"?verified\"] == \"verified\" && ((bindings[\"?holdout\"] != \"missing\" && bindings[\"?sample\"] != bindings[\"?holdout\"]) || bindings[\"?test\"] != bindings[\"?oracle\"] || bindings[\"?judge\"] != bindings[\"?scorer\"] || bindings[\"?options\"] != bindings[\"?infer\"])"}
+      ],
+      "then": {"block":"evaluation_scope_mismatch"}
+    },
+    {
+      "id": "dataset.EVAL-003", "phase": "pre",
+      "when": [
+        {"dp_intersection":["0","0"]},
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_evaluation":["?observer","?subject","?sample","?test","?judge","?options","?score","?verified"]},
+        {"dp_scope":["?served","?holdout","?oracle","?scorer","?infer"]},
+        {"__script__":"bindings[\"?observer\"] == bindings[\"?evaluator\"] && bindings[\"?observer\"] != bindings[\"?trainer\"] && bindings[\"?verified\"] == \"verified\" && bindings[\"?subject\"] == bindings[\"?served\"] && bindings[\"?sample\"] == bindings[\"?holdout\"] && bindings[\"?test\"] == bindings[\"?oracle\"] && bindings[\"?judge\"] == bindings[\"?scorer\"] && bindings[\"?options\"] == bindings[\"?infer\"] && parse_int(bindings[\"?score\"]) < parse_int(bindings[\"?threshold\"])"}
+      ],
+      "then": {"block":"evaluation_below_threshold"}
+    },
+    {
+      "id": "dataset.DEC-001", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_request":["?requested","?stage","?digest","?claimed"]},
+        {"__script__":"bindings[\"?requested\"] != bindings[\"?revision\"] || bindings[\"?claimed\"] != bindings[\"?digest\"]"}
+      ],
+      "then": {"block":"decision_policy_mismatch"}
+    },
+    {
+      "id": "dataset.DEC-001.observed", "phase": "pre",
+      "when": [
+        {"dp_policy":["?revision","?threshold","?trainer","?evaluator","?exporter"]},
+        {"dp_request":["?requested","?stage","?digest","?claimed"]},
+        {"dp_manifest":["?state","?metadata"]},
+        {"dp_resources":["?checked"]},
+        {"dp_usage":["?a","?b","?c"]},
+        {"dp_approval":["?reviewed"]}
+      ],
+      "then": {"log":"snapshot_seen"}
+    }
+  ]
+}
