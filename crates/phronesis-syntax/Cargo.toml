@@ -13,7 +13,7 @@ keywords = ["tree-sitter", "ast", "rules-engine", "llm"]
 categories = ["development-tools", "parsing"]
 
 [dependencies]
-phr = { version = "0.43.0", path = "../phronesis", package = "phronesis" }
+phr = { version = "0.44.0", path = "../phronesis", package = "phronesis" }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

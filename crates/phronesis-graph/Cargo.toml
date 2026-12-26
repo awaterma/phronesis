@@ -13,10 +13,10 @@ keywords = ["code-graph", "tree-sitter", "rules-engine", "llm"]
 categories = ["development-tools", "parsing"]
 
 [dependencies]
-phr = { version = "0.43.0", path = "../phronesis", package = "phronesis" }
-phronesis-governance = { version = "0.43.0", path = "../phronesis-governance" }
-phronesis-syntax = { version = "0.43.0", path = "../phronesis-syntax" }
-phronesis-drift = { version = "0.43.0", path = "../phronesis-drift" }
+phr = { version = "0.44.0", path = "../phronesis", package = "phronesis" }
+phronesis-governance = { version = "0.44.0", path = "../phronesis-governance" }
+phronesis-syntax = { version = "0.44.0", path = "../phronesis-syntax" }
+phronesis-drift = { version = "0.44.0", path = "../phronesis-drift" }
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
