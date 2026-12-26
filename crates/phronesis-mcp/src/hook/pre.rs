@@ -75,45 +75,15 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         _ => super::exit_ok(),
     };
 
-    // Diff-anchored governance (opt-in via .phronesis/scope.json). The pin is
-    // checked before rules load: an emptied rules file must not switch the
-    // check off along with every rule.
-    let scope = match crate::change_set::load_scope(&root) {
+    // Pins are checked before rules load: emptying the policy cannot disable
+    // a check that has already been established.
+    let scope = match crate::change_set::check_preflight(&root, &sealed) {
         Ok(scope) => scope,
-        Err(message) => {
-            eprintln!("phronesis: BLOCKED — {message}");
-            fail_closed_exit(&root, &inflight_key, &payload, "scope", &message);
+        Err(error) => {
+            eprintln!("phronesis: BLOCKED — {}", error.message);
+            fail_closed_exit(&root, &inflight_key, &payload, error.stage, &error.message);
         }
     };
-    // Sealed runtime state is checked first: the pins below live in
-    // change-set.json, which the seal covers. Neither check asks what the
-    // scope file says now. A seal or a pin that was recorded stays in force
-    // when the file is rewritten or deleted (`crate::seal::enabled`,
-    // `crate::change_set::pinned_changes`).
-    let problem = match &sealed {
-        Ok(Some(tampered)) if !tampered.is_empty() => Some(crate::seal::tamper_message(tampered)),
-        Ok(_) => None,
-        Err(message) => Some(message.clone()),
-    };
-    if let Some(message) = problem {
-        eprintln!("phronesis: BLOCKED — {message}");
-        fail_closed_exit(&root, &inflight_key, &payload, "runtime_state", &message);
-    }
-    let pinned = crate::change_set::pinned_changes(&root, scope.as_ref());
-    if !pinned.is_empty() {
-        let message = format!(
-            "pinned governance files changed outside Phronesis: {}. A human must review them and run `phr-mcp seal reset` to accept them before any tool call is allowed",
-            pinned.join(", ")
-        );
-        eprintln!("phronesis: BLOCKED — {message}");
-        fail_closed_exit(
-            &root,
-            &inflight_key,
-            &payload,
-            "governance_pinned",
-            &message,
-        );
-    }
 
     let (rules, override_facts, registry, content_patterns, bash_command_patterns, rule_predicates) = {
         let loaded = match super::load_rules("pre", &super::extract_file_path(&payload)) {

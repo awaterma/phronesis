@@ -100,6 +100,8 @@ struct CodexDecision {
     block_messages: Vec<String>,
     warn_messages: Vec<String>,
     additional_context: String,
+    /// Stage of a pre-hook failure that occurred before a rule verdict.
+    failure_stage: Option<&'static str>,
     /// Paths touched by the tool call; journaled once post-hook wiring lands.
     #[expect(
         dead_code,
@@ -112,6 +114,7 @@ struct CodexDecision {
 // Entry point
 // ---------------------------------------------------------------------------
 
+/// Dispatch a Codex hook payload and emit the host-specific JSON decision.
 pub async fn run(event: &str) -> ! {
     let discovery = security::discover_project_root();
     let parsed = parse_payload(event);
@@ -172,6 +175,7 @@ fn invalid_payload_decision(event: &str, error: &anyhow::Error) -> CodexDecision
             block_messages: vec![message],
             warn_messages: Vec::new(),
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         }
     } else if matches!(event, "PostToolUse" | "post-tool-use") {
@@ -179,6 +183,7 @@ fn invalid_payload_decision(event: &str, error: &anyhow::Error) -> CodexDecision
             block_messages: Vec::new(),
             warn_messages: vec![message],
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         }
     } else {
@@ -365,6 +370,7 @@ fn empty_decision() -> CodexDecision {
         block_messages: Vec::new(),
         warn_messages: Vec::new(),
         additional_context: String::new(),
+        failure_stage: None,
         files: Vec::new(),
     }
 }
@@ -500,6 +506,7 @@ fn make_completion_decision(root: &Path) -> CodexDecision {
         block_messages,
         warn_messages,
         additional_context: String::new(),
+        failure_stage: None,
         files: Vec::new(),
     }
 }
@@ -539,7 +546,15 @@ fn block_decision(message: String) -> CodexDecision {
         block_messages: vec![message],
         warn_messages: Vec::new(),
         additional_context: String::new(),
+        failure_stage: None,
         files: Vec::new(),
+    }
+}
+
+fn diff_gate_block(stage: &'static str, message: String) -> CodexDecision {
+    CodexDecision {
+        failure_stage: Some(stage),
+        ..block_decision(message)
     }
 }
 
@@ -548,6 +563,7 @@ fn warn_decision(message: String) -> CodexDecision {
         block_messages: Vec::new(),
         warn_messages: vec![message],
         additional_context: String::new(),
+        failure_stage: None,
         files: Vec::new(),
     }
 }
@@ -614,24 +630,41 @@ impl Verdict {
                 .filter(|m| !self.logged.iter().any(|c| &c.message == *m))
                 .map(|m| hook::BlockReason::fail_closed(None, m.clone())),
         );
-        log_event("pre", call, exit, &self.logged, &blocked_by);
+        log_event(
+            "pre",
+            call,
+            LogOutcome {
+                exit,
+                logged: &self.logged,
+                blocked_by: &blocked_by,
+            },
+        );
         CodexDecision {
             block_messages: self.block_msgs,
             warn_messages: self.warn_msgs,
             additional_context: String::new(),
+            failure_stage: None,
             files,
         }
     }
 
     /// Report a post-hook verdict (everything is advisory after the fact),
     /// log it, journal the edit, and turn it into a decision.
-    async fn finish_post(self, call: &ToolCall<'_>) -> CodexDecision {
+    async fn finish_post(self, call: &ToolCall<'_>, inflight_ts: Option<u64>) -> CodexDecision {
         let flagged = !self.block_msgs.is_empty() || !self.warn_msgs.is_empty();
         for v in self.block_msgs.iter().chain(&self.warn_msgs) {
             eprintln!("phronesis: WARNING — {}", v);
         }
-        log_event("post", call, i32::from(flagged), &self.logged, &[]);
-        journal_supported_post(call.payload, call.file_path).await;
+        log_event(
+            "post",
+            call,
+            LogOutcome {
+                exit: i32::from(flagged),
+                logged: &self.logged,
+                blocked_by: &[],
+            },
+        );
+        journal_supported_post(call.payload, call.file_path, inflight_ts).await;
         if !flagged {
             return empty_decision();
         }
@@ -639,6 +672,7 @@ impl Verdict {
             block_messages: self.block_msgs,
             warn_messages: self.warn_msgs,
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         }
     }
@@ -683,8 +717,9 @@ async fn handle_pre(payload: &CodexPayload, root: &Path) -> CodexDecision {
     // are this adapter's own (spec §"Host adapters / Codex CLI"). The push
     // happens before the supported-tool allowlist, so a tool Phronesis does not
     // govern still makes the next prompt a `correction`.
+    let sealed = crate::seal::enter(root);
     let key = pre_push_inflight(root, payload);
-    let decision = match evaluate_pre(payload, root).await {
+    let decision = match evaluate_pre(payload, root, &sealed).await {
         Ok(decision) => decision,
         Err(blocked) => {
             let file_path = extract_file_path(payload.tool_input.as_ref());
@@ -729,7 +764,7 @@ fn pre_push_inflight(root: &Path, payload: &CodexPayload) -> String {
 
 /// Pop the entry this call pushed and, for a shell call that may have moved
 /// HEAD, record a `commit`.
-fn post_pop_and_detect(root: &Path, payload: &CodexPayload) {
+fn post_pop_and_detect(root: &Path, payload: &CodexPayload) -> Option<state::Inflight> {
     let tool = payload.tool_name.clone().unwrap_or_default();
     let command = extract_bash_command(payload);
     inflight::pop_and_detect(
@@ -737,13 +772,17 @@ fn post_pop_and_detect(root: &Path, payload: &CodexPayload) {
         &inflight_call(payload, &tool, &command),
         extract_command_exit(payload),
         |kind| lifecycle_event(payload, kind),
-    );
+    )
 }
 
 /// Evaluate a PreToolUse call. `Ok` is a decision already logged (or one that
 /// needs no entry); `Err` is a fail-closed block the hook imposed without a
 /// rule verdict, which the caller logs.
-async fn evaluate_pre(payload: &CodexPayload, root: &Path) -> Result<CodexDecision, CodexDecision> {
+async fn evaluate_pre(
+    payload: &CodexPayload,
+    root: &Path,
+    sealed: &Result<Option<Vec<String>>, String>,
+) -> Result<CodexDecision, CodexDecision> {
     let file_path = extract_file_path(payload.tool_input.as_ref());
     let call = ToolCall::from_payload(payload, &file_path);
 
@@ -751,8 +790,12 @@ async fn evaluate_pre(payload: &CodexPayload, root: &Path) -> Result<CodexDecisi
         return Ok(empty_decision());
     }
 
+    // Shared scope, sticky pin and seal gate, before the rule loader.
+    let scope = crate::change_set::check_preflight(root, sealed)
+        .map_err(|error| diff_gate_block(error.stage, error.message))?;
+
     if call.tool_name == "apply_patch" {
-        return handle_pre_patch(payload).await;
+        return handle_pre_patch(payload, root, scope.as_ref()).await;
     }
 
     // --- Bash ---
@@ -795,6 +838,17 @@ async fn evaluate_pre(payload: &CodexPayload, root: &Path) -> Result<CodexDecisi
 
     // Cargo workspace scanner (sync-safe)
     crate::hook::assert_cargo_workspace_facts(&network, &command).await;
+    if let Some(scope) = scope.as_ref() {
+        let pre_call = crate::change_set::PreCall {
+            tool_name: call.tool_name,
+            file_path: call.file_path,
+            command: &command,
+            phase: "pre",
+        };
+        crate::change_set::assert_pre_facts(&network, root, scope, &pre_call)
+            .await
+            .map_err(|message| diff_gate_block("change_set", message))?;
+    }
     if let Err(error) = crate::predicate_provider::assert_facts(
         &network,
         root,
@@ -883,15 +937,18 @@ fn reject_unsafe_patch_paths(files: &[PatchFile], root: &Path) -> Option<CodexDe
     None
 }
 
-async fn handle_pre_patch(payload: &CodexPayload) -> Result<CodexDecision, CodexDecision> {
-    let root = security::project_root();
+async fn handle_pre_patch(
+    payload: &CodexPayload,
+    root: &Path,
+    scope: Option<&crate::change_set::Scope>,
+) -> Result<CodexDecision, CodexDecision> {
     let files = codex_patch::parse_patch(extract_patch_text(payload));
     if files.is_empty() {
         return Err(block_decision(
             "malformed apply_patch input: no file blocks".to_string(),
         ));
     }
-    if let Some(decision) = reject_unsafe_patch_paths(&files, &root) {
+    if let Some(decision) = reject_unsafe_patch_paths(&files, root) {
         return Err(decision);
     }
     let paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
@@ -903,6 +960,7 @@ async fn handle_pre_patch(payload: &CodexPayload) -> Result<CodexDecision, Codex
                 block_messages: Vec::new(),
                 warn_messages: Vec::new(),
                 additional_context: String::new(),
+                failure_stage: None,
                 files: paths,
             });
         }
@@ -911,7 +969,7 @@ async fn handle_pre_patch(payload: &CodexPayload) -> Result<CodexDecision, Codex
         // Deleting the rules file is not a repair: it turns governance off.
         Err(e)
             if files.iter().all(|f| {
-                !f.deleted && crate::rule_layers::is_repair_target(&root, &e.failing_file, &f.path)
+                !f.deleted && crate::rule_layers::is_repair_target(root, &e.failing_file, &f.path)
             }) =>
         {
             return Err(warn_decision(format!(
@@ -927,15 +985,19 @@ async fn handle_pre_patch(payload: &CodexPayload) -> Result<CodexDecision, Codex
     };
 
     // Providers get one batch-level view before the per-file views.
-    let mut verdict = evaluate_patch_batch(&call, &loaded, &paths, &root).await?;
+    let mut verdict = evaluate_patch_batch(&call, &loaded, &paths, root).await?;
 
     // Evaluate each file with its own network, mirroring the single-file
     // contract of the Claude hook: file_path facts (and their per-segment
     // file_path_matches derivatives) are scoped to one file at a time.
+    let evaluation = PatchEvaluation {
+        loaded: &loaded,
+        root,
+        scope,
+    };
     for pf in &files {
-        match evaluate_patch_file(&call, &loaded, pf, &root).await {
-            Ok(Some(file_verdict)) => verdict.extend(file_verdict),
-            Ok(None) => {}
+        match evaluate_patch_file(&call, pf, &evaluation).await {
+            Ok(file_verdict) => verdict.extend(file_verdict),
             Err(decision) => return Err(decision),
         }
     }
@@ -966,20 +1028,29 @@ async fn evaluate_patch_batch(
         .map_err(block_decision)
 }
 
-/// Evaluate one patched file. `Ok(None)` means the file was skipped because
-/// it has no added lines and cannot be read safely from disk.
+struct PatchEvaluation<'a> {
+    loaded: &'a LoadedRules,
+    root: &'a Path,
+    scope: Option<&'a crate::change_set::Scope>,
+}
+
+/// Evaluate one patched file, including scope-only operations without added
+/// lines (empty additions and pure moves).
 async fn evaluate_patch_file(
     call: &ToolCall<'_>,
-    loaded: &LoadedRules,
     pf: &PatchFile,
-    root: &Path,
-) -> Result<Option<Verdict>, CodexDecision> {
+    evaluation: &PatchEvaluation<'_>,
+) -> Result<Verdict, CodexDecision> {
+    let PatchEvaluation {
+        loaded,
+        root,
+        scope,
+    } = *evaluation;
     // Prefer the patch's own added lines (the file may not exist on disk
     // yet for Add File), falling back to the current on-disk content. A
     // missing file is fine — Add File targets legitimately don't exist yet —
-    // but any other read error (permissions, a dangling symlink, I/O) must
-    // fail closed rather than silently evaluating content rules against
-    // empty text, which would let real content slip past every rule.
+    // but an I/O failure resolving or reading an existing file must fail
+    // closed rather than silently skipping the path and its rules.
     let content = if pf.added.is_empty() {
         match security::resolve_safe_path(&pf.path, root) {
             Ok(safe) => match tokio::fs::read_to_string(&safe).await {
@@ -989,7 +1060,13 @@ async fn evaluate_patch_file(
                     return Err(block_decision(format!("failed to read {}: {}", pf.path, e)));
                 }
             },
-            Err(_) => return Ok(None),
+            Err(security::SecurityError::PathNotFound(_)) => String::new(),
+            Err(error) => {
+                return Err(block_decision(format!(
+                    "failed to resolve {}: {error}",
+                    pf.path
+                )));
+            }
         }
     } else {
         pf.added.clone()
@@ -999,6 +1076,18 @@ async fn evaluate_patch_file(
         build_pre_network(&loaded.rules, &loaded.override_facts, &pf.path, root).await?;
     if !content.is_empty() {
         assert_patch_content(&network, &loaded.rules, &pf.path, &content).await?;
+    }
+    // Judge each patch path, including deletes and both sides of a move.
+    if let Some(scope) = scope {
+        let pre_call = crate::change_set::PreCall {
+            tool_name: call.tool_name,
+            file_path: &pf.path,
+            command: "",
+            phase: "pre",
+        };
+        crate::change_set::assert_pre_facts(&network, root, scope, &pre_call)
+            .await
+            .map_err(|message| diff_gate_block("change_set", message))?;
     }
     crate::predicate_provider::assert_facts(
         &network,
@@ -1010,7 +1099,7 @@ async fn evaluate_patch_file(
 
     let mut verdict = fire_verdict(&network, root).await.map_err(block_decision)?;
     verdict.demote_stale(&stale_graph_rules);
-    Ok(Some(verdict))
+    Ok(verdict)
 }
 
 /// Assert a patched file's content facts: the raw content, the derived
@@ -1053,9 +1142,24 @@ async fn assert_patch_content(
 // ---------------------------------------------------------------------------
 
 async fn handle_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
+    let warning = match crate::seal::enter(root) {
+        Ok(Some(tampered)) if !tampered.is_empty() => Some(crate::seal::tamper_message(&tampered)),
+        Err(message) => Some(message),
+        _ => None,
+    };
+    let mut decision = evaluate_post(payload, root).await;
+    // PostToolUse is advisory: the host has already performed the action.
+    if let Some(message) = warning {
+        eprintln!("phronesis: WARNING — {message}");
+        decision.warn_messages.push(message);
+    }
+    decision
+}
+
+async fn evaluate_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
     // Before the allowlist, mirroring the push in `handle_pre`: every entry
     // that phase created is popped here, governed tool or not.
-    post_pop_and_detect(root, payload);
+    let inflight_ts = post_pop_and_detect(root, payload).map(|entry| entry.ts);
 
     let file_path = extract_file_path(payload.tool_input.as_ref());
     let call = ToolCall::from_payload(payload, &file_path);
@@ -1069,12 +1173,20 @@ async fn handle_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
     let loaded = match load_rules("post") {
         Ok(Some(r)) => r,
         Ok(None) => {
-            log_event("post", &call, 0, &[], &[]);
-            journal_supported_post(payload, &file_path).await;
+            log_event(
+                "post",
+                &call,
+                LogOutcome {
+                    exit: 0,
+                    logged: &[],
+                    blocked_by: &[],
+                },
+            );
+            journal_supported_post(payload, &file_path, inflight_ts).await;
             return empty_decision();
         }
         Err(e) => {
-            journal_supported_post(payload, &file_path).await;
+            journal_supported_post(payload, &file_path, inflight_ts).await;
             return warn_decision(format!("rules error: {}", e));
         }
     };
@@ -1085,7 +1197,7 @@ async fn handle_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
             Err(message) => {
                 // Advisory, as `post-check` warns: the tool already ran.
                 eprintln!("phronesis: WARNING — {message}");
-                journal_supported_post(payload, &file_path).await;
+                journal_supported_post(payload, &file_path, inflight_ts).await;
                 return warn_decision(message);
             }
         };
@@ -1098,7 +1210,7 @@ async fn handle_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
     if let Err(error) = check_post_bash_command(&call, &network, &loaded.rules, &command).await {
         let message = error.to_string();
         eprintln!("phronesis: WARNING — {message}");
-        journal_supported_post(payload, &file_path).await;
+        journal_supported_post(payload, &file_path, inflight_ts).await;
         return warn_decision(message);
     }
     if let Err(error) = crate::predicate_provider::assert_facts(
@@ -1108,14 +1220,14 @@ async fn handle_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
     )
     .await
     {
-        journal_supported_post(payload, &file_path).await;
+        journal_supported_post(payload, &file_path, inflight_ts).await;
         return warn_decision(error.to_string());
     }
 
     match fire_verdict(&network, root).await {
-        Ok(verdict) => verdict.finish_post(&call).await,
+        Ok(verdict) => verdict.finish_post(&call, inflight_ts).await,
         Err(message) => {
-            journal_supported_post(payload, &file_path).await;
+            journal_supported_post(payload, &file_path, inflight_ts).await;
             warn_decision(message)
         }
     }
@@ -1209,6 +1321,7 @@ async fn make_ctx_decision(root: &Path, kind: ContextKind) -> CodexDecision {
         block_messages: Vec::new(),
         warn_messages: Vec::new(),
         additional_context: build_context_body(root, kind).await,
+        failure_stage: None,
         files: Vec::new(),
     }
 }
@@ -1219,6 +1332,7 @@ fn make_compact_decision(root: &Path, _pre: bool) -> CodexDecision {
         block_messages: Vec::new(),
         warn_messages: Vec::new(),
         additional_context: durable,
+        failure_stage: None,
         files: Vec::new(),
     }
 }
@@ -1464,18 +1578,31 @@ fn log_unverdicted_block(call: &ToolCall<'_>, decision: &CodexDecision) {
     let reasons: Vec<hook::BlockReason> = decision
         .block_messages
         .iter()
-        .map(|m| hook::BlockReason::fail_closed(None, m.clone()))
+        .map(|m| hook::BlockReason::fail_closed(decision.failure_stage, m.clone()))
         .collect();
-    log_event("pre", call, 2, &[], &reasons);
+    log_event(
+        "pre",
+        call,
+        LogOutcome {
+            exit: 2,
+            logged: &[],
+            blocked_by: &reasons,
+        },
+    );
 }
 
-fn log_event(
-    phase: &str,
-    call: &ToolCall<'_>,
+struct LogOutcome<'a> {
     exit: i32,
-    logged: &[crate::hook_logged::LoggedConsequence],
-    blocked_by: &[hook::BlockReason],
-) {
+    logged: &'a [crate::hook_logged::LoggedConsequence],
+    blocked_by: &'a [hook::BlockReason],
+}
+
+fn log_event(phase: &str, call: &ToolCall<'_>, outcome: LogOutcome<'_>) {
+    let LogOutcome {
+        exit,
+        logged,
+        blocked_by,
+    } = outcome;
     let ToolCall {
         payload,
         tool_name,
@@ -1541,19 +1668,19 @@ fn log_event(
     let _ = action_log::append(&path, &entry);
 }
 
-async fn journal_supported_post(payload: &CodexPayload, file_path: &str) {
+async fn journal_supported_post(payload: &CodexPayload, file_path: &str, inflight_ts: Option<u64>) {
     if payload.tool_name.as_deref() == Some("apply_patch") {
         let patch = extract_bash_command(payload);
         let files = codex_patch::parse_patch(&patch);
         for file in files {
-            journal_post(payload, &file.path).await;
+            journal_post(payload, &file.path, inflight_ts).await;
         }
     } else {
-        journal_post(payload, file_path).await;
+        journal_post(payload, file_path, inflight_ts).await;
     }
 }
 
-async fn journal_post(payload: &CodexPayload, file_path: &str) {
+async fn journal_post(payload: &CodexPayload, file_path: &str, inflight_ts: Option<u64>) {
     if std::env::var("PHRONESIS_NO_JOURNEY").is_ok() {
         return;
     }
@@ -1567,7 +1694,12 @@ async fn journal_post(payload: &CodexPayload, file_path: &str) {
             Default::default()
         }
     };
-    let (outcome_tags, subject, command_exit) = extract_post_outcomes(payload, &root, tool);
+    let (outcome_tags, subject, command_exit) =
+        extract_post_outcomes(payload, &root, tool, inflight_ts);
+    if tool == "Bash" {
+        let command = extract_bash_command(payload);
+        crate::change_set::record_test_run(&root, &command, &outcome_tags);
+    }
     let record = journey::journal::JournalRecord {
         // Tool records and lifecycle records share one schema version.
         v: journey::journal::JOURNAL_V,
@@ -1630,6 +1762,7 @@ fn extract_post_outcomes(
     payload: &CodexPayload,
     root: &Path,
     tool: &str,
+    inflight_ts: Option<u64>,
 ) -> (Vec<String>, Option<String>, Option<i32>) {
     let command = extract_bash_command(payload);
     let output = extract_tool_output_text(payload);
@@ -1641,7 +1774,7 @@ fn extract_post_outcomes(
             command: Some(&command),
             output: &output,
             command_exit,
-            not_before: None,
+            not_before: inflight_ts,
         });
     (outcome_tags, subject, command_exit)
 }
@@ -1959,7 +2092,12 @@ mod tests {
             deleted: false,
         };
 
-        let result = evaluate_patch_file(&call, &loaded, &pf, root).await;
+        let evaluation = super::PatchEvaluation {
+            loaded: &loaded,
+            root,
+            scope: None,
+        };
+        let result = evaluate_patch_file(&call, &pf, &evaluation).await;
 
         // Restore permissions so the tempdir can be cleaned up regardless of
         // the assertion outcome below.

@@ -16,7 +16,7 @@ Implementation: `crates/phronesis-mcp/src/change_set.rs`, `seal.rs`,
 | Term | Meaning |
 |---|---|
 | Governed directory | A project whose `.phronesis/` holds `rules.json`, `loader.json` or a non-empty `packs/` directory. A `scope.json` alone does not make a project governed. |
-| Judged call | A tool call `pre-check` acts on: `Edit`, `Write`, `MultiEdit`, `Bash`, `replace`, `write_file`, `run_shell_command` or `invoke_agent`. |
+| Judged call | A tool call `pre-check` acts on: `Edit`, `Write`, `MultiEdit`, `Bash`, `replace`, `write_file`, `run_shell_command` or `invoke_agent`; Codex judges `Bash` and `apply_patch`. |
 | Change set | The paths `git status` reports as different from `HEAD` in the whole working tree, staged or not, untracked files included. |
 | Change-set state | The file `.phronesis/change-set.json`: the governance pins and the last recorded test run. |
 | Fail-closed stage | The `stage` value in the action-log entry of a block that no rule made. It names the check that blocked. See [Action-log entries](#action-log-entries). |
@@ -28,10 +28,11 @@ Implementation: `crates/phronesis-mcp/src/change_set.rs`, `seal.rs`,
 |---|---|---|---|
 | `phr-mcp pre-check`, `claude-hook PreToolUse` | yes | yes | — |
 | `phr-mcp post-check`, `claude-hook PostToolUse` | seal tamper warns only | — | yes |
-| `phr-mcp codex-hook` | holds the seal; never blocks on scope, pin or seal | no | no |
+| `phr-mcp codex-hook PreToolUse` | yes | yes (each `apply_patch` path, including move destinations) | — |
+| `phr-mcp codex-hook PostToolUse` | seal tamper warns only | — | yes |
 | MCP server, `phr-mcp audit` | each log or journal write is sealed | — | — |
 
-`pre-check` skips all of this in two cases, and allows the call:
+`pre-check` and Codex `PreToolUse` skip these checks in two cases, and allow the call:
 
 - The directory is not governed. Nothing is checked or written.
 - The call is not a judged call (a read or an MCP tool, for example). The
@@ -41,7 +42,8 @@ Implementation: `crates/phronesis-mcp/src/change_set.rs`, `seal.rs`,
 `pre-check` loads only rules with `"phase": "pre"`, so a rule on one of these
 facts must have that phase.
 A rule block exits 2. A rule warning from `pre-check` exits 1 and
-does not block the call.
+does not block the call. Codex exits 0 and renders a block as a structured
+`permissionDecision: "deny"`; warnings are advisory context.
 
 ## The scope file: `.phronesis/scope.json`
 
@@ -83,8 +85,9 @@ separators.
 ### File-tool calls
 
 For `Edit`, `Write`, `MultiEdit`, `replace` and `write_file` with a non-empty
-path. The path is joined to the root, normalised lexically, and its existing
-prefix is canonicalised (symlinks resolved).
+path, and every path named by Codex `apply_patch` (including move source and
+destination). The path is joined to the root, normalised lexically, and its
+existing prefix is canonicalised (symlinks resolved).
 
 | Fact | When |
 |---|---|
@@ -494,7 +497,6 @@ inside the sealed session, so it does not itself count as tampering.
   Git work tree are not seen.
 - Facts do not block on their own. Only the scope, pin and seal checks block
   without a rule.
-- `codex-hook` does not assert the facts or act on the pin or seal.
 - Rule and provider writes through Phronesis's MCP tools re-pin. The pin does
   not guard against those.
 - The change set is the whole working tree. The facts do not say which files

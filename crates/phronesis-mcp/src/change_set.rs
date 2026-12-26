@@ -348,6 +348,47 @@ pub fn repin(root: &Path) {
     }
 }
 
+/// Failure to establish diff-anchored governance inputs. Both host
+/// adapters log this stage and message rather than a fabricated rule hit.
+pub(crate) struct PreflightFailure {
+    pub(crate) stage: &'static str,
+    pub(crate) message: String,
+}
+
+/// Check scope, the runtime seal, and governance pins before loading rules.
+/// Existing pins and seals remain in force even when scope was removed.
+pub(crate) fn check_preflight(
+    root: &Path,
+    sealed: &Result<Option<Vec<String>>, String>,
+) -> Result<Option<Scope>, PreflightFailure> {
+    let scope = load_scope(root).map_err(|message| PreflightFailure {
+        stage: "scope",
+        message,
+    })?;
+    let problem = match sealed {
+        Ok(Some(tampered)) if !tampered.is_empty() => Some(crate::seal::tamper_message(tampered)),
+        Ok(_) => None,
+        Err(message) => Some(message.clone()),
+    };
+    if let Some(message) = problem {
+        return Err(PreflightFailure {
+            stage: "runtime_state",
+            message,
+        });
+    }
+    let pinned = pinned_changes(root, scope.as_ref());
+    if !pinned.is_empty() {
+        return Err(PreflightFailure {
+            stage: "governance_pinned",
+            message: format!(
+                "pinned governance files changed outside Phronesis: {}. A human must review them and run `phr-mcp seal reset` to accept them before any tool call is allowed",
+                pinned.join(", ")
+            ),
+        });
+    }
+    Ok(scope)
+}
+
 /// What a pre-check needs to know about the call.
 pub struct PreCall<'a> {
     pub tool_name: &'a str,
@@ -359,7 +400,7 @@ pub struct PreCall<'a> {
 fn is_file_tool(tool: &str) -> bool {
     matches!(
         tool,
-        "Edit" | "Write" | "MultiEdit" | "replace" | "write_file"
+        "Edit" | "Write" | "MultiEdit" | "replace" | "write_file" | "apply_patch"
     )
 }
 

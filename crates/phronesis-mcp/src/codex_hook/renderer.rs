@@ -253,10 +253,12 @@ mod tests {
             block_messages: vec!["Found .unwrap() in src/".to_string()],
             warn_messages: Vec::new(),
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         };
         let json = render_codex_response("pre-tool-use", &d);
-        let val: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let val: serde_json::Value =
+            serde_json::from_str(&json).expect("renderer must produce valid JSON");
         assert_eq!(val["hookSpecificOutput"]["permissionDecision"], "deny");
     }
 
@@ -266,6 +268,7 @@ mod tests {
             block_messages: Vec::new(),
             warn_messages: Vec::new(),
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         };
         let json = render_codex_response("pre-tool-use", &d);
@@ -278,6 +281,7 @@ mod tests {
             block_messages: Vec::new(),
             warn_messages: Vec::new(),
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         };
         let json = render_codex_response("post-tool-use", &d);
@@ -290,10 +294,12 @@ mod tests {
             block_messages: Vec::new(),
             warn_messages: vec!["Consider using ?".to_string()],
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         };
         let json = render_codex_response("post-tool-use", &d);
-        let val: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let val: serde_json::Value =
+            serde_json::from_str(&json).expect("renderer must produce valid JSON");
         assert!(val["systemMessage"].is_string());
         assert_eq!(val["hookSpecificOutput"]["hookEventName"], "PostToolUse");
     }
@@ -304,10 +310,12 @@ mod tests {
             block_messages: Vec::new(),
             warn_messages: Vec::new(),
             additional_context: "## Rules\n- rule-a".to_string(),
+            failure_stage: None,
             files: Vec::new(),
         };
         let json = render_codex_response("session-start", &d);
-        let val: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let val: serde_json::Value =
+            serde_json::from_str(&json).expect("renderer must produce valid JSON");
         assert_eq!(val["hookSpecificOutput"]["hookEventName"], "SessionStart");
         assert!(val["hookSpecificOutput"]["additionalContext"].is_string());
     }
@@ -318,6 +326,7 @@ mod tests {
             block_messages: Vec::new(),
             warn_messages: Vec::new(),
             additional_context: String::new(),
+            failure_stage: None,
             files: Vec::new(),
         };
         let json = render_codex_response("some-unknown-event", &d);
@@ -376,6 +385,7 @@ mod tests {
             block_messages: block.iter().map(|s| s.to_string()).collect(),
             warn_messages: warn.iter().map(|s| s.to_string()).collect(),
             additional_context: context.to_string(),
+            failure_stage: None,
             files: Vec::new(),
         }
     }
