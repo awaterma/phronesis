@@ -6,15 +6,13 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
-### Changed
+## [0.44.0] - 2026-12-25
 
-- **Nine-crate workspace decomposition and `phronesis-mcp` module split.**
-  Extracted `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, and
-  `phronesis-coverage` out of `phronesis-mcp` behind explicit seam traits
-  (`CodeDriftProbe`, `PackGraphProvider`, `PackSelectionProvider`), and split
-  `phronesis-mcp`'s `main.rs` and `server.rs` monoliths into `src/cli/` and
-  `src/server/` submodules. Public `phronesis_mcp::*` module paths, CLI
-  `--help`, and MCP `tools/list` wire contracts remain backward-compatible.
+All nine workspace crates advance from 0.43.0 to 0.44.0 together. This release
+adds opt-in diff-anchored governance, sealed runtime state, Python import
+reporting, and the `guard` pack, refreshes documentation against the code, and
+decomposes `phronesis-mcp` into a nine-crate workspace with `cli/` and
+`server/` submodules.
 
 ### Added
 
@@ -51,6 +49,19 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   commit that touches a protected path, blocking a shell command that writes
   `.phronesis`/`.claude`/`phr-mcp` state, and warning on a path outside the
   project or an untested commit. Not part of `base`.
+
+### Changed
+
+- **Nine-crate workspace decomposition and `phronesis-mcp` module split ([#197](https://github.com/awaterma/phronesis/pull/197)).**
+  Extracted `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, and
+  `phronesis-coverage` out of `phronesis-mcp` behind explicit seam traits
+  (`CodeDriftProbe`, `PackGraphProvider`, `PackSelectionProvider`), and split
+  `phronesis-mcp`'s `main.rs` and `server.rs` monoliths into `src/cli/` and
+  `src/server/` submodules. Public `phronesis_mcp::*` module paths, CLI
+  `--help`, and MCP `tools/list` wire contracts remain backward-compatible.
+- **Documentation refresh ([#195](https://github.com/awaterma/phronesis/pull/195)).**
+  Refreshed entry docs, guides, tutorials, and crate READMEs against the code
+  and added guide and reference documentation for diff-anchored governance.
 
 ## [0.43.0] - 2026-12-12
 
