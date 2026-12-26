@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 
 from evidence import PACK, collect, dependencies, facts, policy
 from local_files import canonical, digest, identity
-from mcp_client import Client
+from mcp_client import Client, isolated_env
 
 
 # Display guidance only. Reasons and evidence IDs come from fired rules.
@@ -188,9 +188,17 @@ def _native(evidence, binary, root):
 
 def _direct(report, path):
     data = dict(rules=(PACK / "rules.json").read_text(), facts=report["mcp"]["facts"])
-    raw = subprocess.run(
-        [str(Path(path).resolve())], input=canonical(data), capture_output=True, timeout=30, check=True
-    )
+    binary = Path(path).resolve()
+    with TemporaryDirectory(prefix="local-evidence-direct-") as temp:
+        raw = subprocess.run(
+            [str(binary)],
+            cwd=temp,
+            env=isolated_env(temp),
+            input=canonical(data),
+            capture_output=True,
+            timeout=30,
+            check=True,
+        )
     decision = json.loads(raw.stdout)
     expected = "deny" if report["decision"]["outcome"] == "hold" else "allow"
     native = sorted(r["rule"] for r in report["decision"]["reasons"])

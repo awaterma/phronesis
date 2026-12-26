@@ -9,15 +9,39 @@ from pathlib import Path
 from time import monotonic
 
 
+def isolated_env(root):
+    """Run local evaluators without inheriting caller credentials or settings."""
+    root = Path(root).resolve()
+    home = root / ".local-home"
+    tmp = root / ".local-tmp"
+    paths = {
+        "HOME": home,
+        "TMPDIR": tmp,
+        "XDG_CONFIG_HOME": home / "config",
+        "XDG_DATA_HOME": home / "data",
+        "XDG_CACHE_HOME": home / "cache",
+        "XDG_STATE_HOME": home / "state",
+        "XDG_RUNTIME_DIR": home / "run",
+    }
+    for path in paths.values():
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return {
+        "PATH": os.defpath,
+        "LANG": "C",
+        "LC_ALL": "C",
+        "RUST_LOG": "error",
+        **{name: str(path) for name, path in paths.items()},
+    }
+
+
 class Client:
     def __init__(self, binary, root):
         executable = shutil.which(str(binary))
         if not executable:
             raise FileNotFoundError("supply a local phr-mcp binary")
         self.binary = Path(executable).resolve()
-        self.root = Path(root)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("PHRONESIS_")}
-        self.env.update(HOME=str(self.root), RUST_LOG="error")
+        self.root = Path(root).resolve()
+        self.env = isolated_env(self.root)
         self.seq = 0
         self.transcript = []
 
