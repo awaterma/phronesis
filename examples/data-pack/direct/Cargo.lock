@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -298,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-governance"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "anyhow",
  "phronesis",
@@ -309,7 +309,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-rhai"
-version = "0.43.0"
+version = "0.44.0"
 dependencies = [
  "phronesis",
  "regex",
