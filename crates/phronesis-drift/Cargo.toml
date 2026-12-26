@@ -11,8 +11,8 @@ homepage = "https://github.com/awaterma/phronesis"
 readme = "README.md"
 
 [dependencies]
-phronesis-governance = { version = "0.43.0", path = "../phronesis-governance" }
-phr = { package = "phronesis", version = "0.43.0", path = "../phronesis" }
+phronesis-governance = { version = "0.44.0", path = "../phronesis-governance" }
+phr = { package = "phronesis", version = "0.44.0", path = "../phronesis" }
 dirs = "5"
 regex = "1"
 serde = { version = "1", features = ["derive"] }

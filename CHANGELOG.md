@@ -6,15 +6,14 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
-### Changed
+## [0.44.0] - 2026-12-25
 
-- **Nine-crate workspace decomposition and `phronesis-mcp` module split.**
-  Extracted `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, and
-  `phronesis-coverage` out of `phronesis-mcp` behind explicit seam traits
-  (`CodeDriftProbe`, `PackGraphProvider`, `PackSelectionProvider`), and split
-  `phronesis-mcp`'s `main.rs` and `server.rs` monoliths into `src/cli/` and
-  `src/server/` submodules. Public `phronesis_mcp::*` module paths, CLI
-  `--help`, and MCP `tools/list` wire contracts remain backward-compatible.
+All nine workspace crates advance from 0.43.0 to 0.44.0 together. This release
+adds opt-in diff-anchored governance with Codex hook parity, sealed runtime
+state, Python import reporting, the `guard` pack, and a local Croissant data
+pack shadow example, refreshes documentation against the code, and decomposes
+`phronesis-mcp` into a nine-crate workspace with `cli/` and `server/`
+submodules.
 
 ### Added
 
@@ -32,6 +31,13 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   `test_suite`. With `pin_governance`, the governance files are pinned at the
   first hook call, and a later change made outside Phronesis blocks every
   call until a person resolves it.
+- **Codex diff-anchored governance parity ([#198](https://github.com/awaterma/phronesis/pull/198)).**
+  Shares `change_set::check_preflight` between the direct and Codex hook
+  adapters so malformed scope, sticky runtime seals, and pinned governance
+  changes fail closed before rule loading with logged stages. Wires commit-time
+  change-set facts for Codex Bash calls, path-scope evaluation for all
+  `apply_patch` targets (including empty additions, deletions, and pure moves),
+  and tree-bound post-hook test receipts.
 - **Python import reporting ([#191](https://github.com/awaterma/phronesis/pull/191)).**
   A changed Python file's imports and uses of the import machinery
   (`importlib`, `__import__`, `exec`, …) are read from the syntax tree and
@@ -51,6 +57,24 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   commit that touches a protected path, blocking a shell command that writes
   `.phronesis`/`.claude`/`phr-mcp` state, and warning on a path outside the
   project or an untested commit. Not part of `base`.
+- **Local Croissant data pack shadow example ([#196](https://github.com/awaterma/phronesis/pull/196)).**
+  Adds `examples/data-pack/`, a shadow-mode Croissant 1.1 adapter, acceptance
+  suite, embedded Rust evaluator, and isolated subprocess harness demonstrating
+  dataset/artifact provenance and stale-green evaluation detection over
+  Phronesis rules and graph queries.
+
+### Changed
+
+- **Nine-crate workspace decomposition and `phronesis-mcp` module split ([#197](https://github.com/awaterma/phronesis/pull/197)).**
+  Extracted `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, and
+  `phronesis-coverage` out of `phronesis-mcp` behind explicit seam traits
+  (`CodeDriftProbe`, `PackGraphProvider`, `PackSelectionProvider`), and split
+  `phronesis-mcp`'s `main.rs` and `server.rs` monoliths into `src/cli/` and
+  `src/server/` submodules. Public `phronesis_mcp::*` module paths, CLI
+  `--help`, and MCP `tools/list` wire contracts remain backward-compatible.
+- **Documentation refresh ([#195](https://github.com/awaterma/phronesis/pull/195)).**
+  Refreshed entry docs, guides, tutorials, and crate READMEs against the code
+  and added guide and reference documentation for diff-anchored governance.
 
 ## [0.43.0] - 2026-12-12
 
