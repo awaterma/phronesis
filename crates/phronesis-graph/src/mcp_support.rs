@@ -1,5 +1,7 @@
-//! Helpers the `phronesis-mcp` host shares with the graph. Not a stable API:
-//! wrappers keep each module's own public surface unchanged.
+//! Helpers the `phronesis-mcp` host and `phronesis-coverage` share with the
+//! graph. Hidden from user-facing rustdoc (`#[doc(hidden)]`), but signatures
+//! here are patch-stable (additive-only within a minor series) so caret
+//! dependencies from sibling workspace crates never break unlocked installs.
 
 use std::path::Path;
 

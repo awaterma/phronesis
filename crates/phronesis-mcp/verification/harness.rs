@@ -3,13 +3,13 @@
 // Verus-verified harness for coverage-store invariants.
 //
 // This module formally verifies three properties of the coverage-evidence
-// code in `crates/phronesis-mcp/src/coverage/`:
+// code in `crates/phronesis-coverage/src/`:
 //
 //   1. valid_identifier_char — mirrors the charset rule from
-//      `validate_identifier_field` in `coverage/store.rs`:
+//      `validate_identifier_field` in `crates/phronesis-coverage/src/store.rs`:
 //      A-Za-z0-9 and `_ : . / -` are the only allowed characters.
 //
-//   2. fnv1a_64_determinism — the FNV-1a hash in `coverage/region_map.rs`
+//   2. fnv1a_64_determinism — the FNV-1a hash in `crates/phronesis-coverage/src/region_map.rs`
 //      is a pure function: same input bytes always produce the same output.
 //
 //   3. line_ordering — `validate_record` requires start_line <= end_line;
@@ -18,7 +18,7 @@
 // and one property of the code graph's query surface:
 //
 //   4. boundary_suffix_match — the bare-name arm of `arg_matches` in
-//      `graph/query.rs` matches only at a `:` boundary, finds every ID of
+//      `crates/phronesis-graph/src/query.rs` matches only at a `:` boundary, finds every ID of
 //      the form `<prefix ending in ':'><name>`, and narrows as a name is
 //      qualified.
 //

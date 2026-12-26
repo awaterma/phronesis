@@ -12,7 +12,17 @@ import urllib.parse
 import urllib.request
 
 REPOSITORY = "awaterma/phronesis"
-CRATES = ("phronesis", "phronesis-mcp", "phronesis-governance", "phronesis-rhai", "phronesis-metrics")
+CRATES = (
+    "phronesis",
+    "phronesis-mcp",
+    "phronesis-governance",
+    "phronesis-rhai",
+    "phronesis-metrics",
+    "phronesis-syntax",
+    "phronesis-drift",
+    "phronesis-graph",
+    "phronesis-coverage",
+)
 TERMS = ('"awaterma/phronesis"', '"phr-mcp"', '"phronesis-mcp"')
 LIMIT = 100
 

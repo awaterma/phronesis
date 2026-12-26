@@ -1331,7 +1331,6 @@ dependencies = [
 name = "phronesis-graph"
 version = "0.43.0"
 dependencies = [
- "anyhow",
  "globset",
  "ignore",
  "phronesis",
@@ -1380,7 +1379,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "serde_norway",
  "sha2",
  "streaming-iterator",
  "syn",

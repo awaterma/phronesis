@@ -55,7 +55,10 @@ impl PackSelectionSnapshot for Snapshot {
         let context = super::file_context(root, file, pack)?;
         let extraction = super::extract(pack, &context, source)?;
         if !extraction.diagnostics.is_empty() {
-            bail!("Go coverage extraction reported adapter diagnostics");
+            bail!(
+                "{} coverage extraction reported adapter diagnostics",
+                pack.assets.manifest.id
+            );
         }
         Ok(Some(super::graph_records(pack, &context, &extraction)?))
     }

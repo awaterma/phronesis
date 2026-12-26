@@ -3,7 +3,15 @@
 
 use std::path::Path;
 
-pub use phronesis_drift::drift::*;
+use phronesis_drift::drift::registry::{
+    BindingDrift, CodeDriftProbe, CodeDriftStatus, run_all_with_probe, run_source_with_probe,
+};
+pub use phronesis_drift::drift::registry::{DEFAULT_LIMIT, MAX_LIMIT, SourceInputs};
+pub use phronesis_drift::drift::render::{self, render_json, render_table};
+pub use phronesis_drift::drift::types::{
+    self, AggregateReport, Availability, Category, DriftItem, DriftReport, Evidence, Family,
+    MissingReason, Source, Totals, Verdict, uncovered_count,
+};
 
 use crate::graph::{bindings, store, sync};
 
@@ -75,7 +83,9 @@ pub fn run_all(sources: &[Source], inputs: &SourceInputs<'_>, limit: usize) -> A
 /// Keeps the `drift::registry::run_*` paths graph-backed too.
 pub mod registry {
     pub use super::{run_all, run_source};
-    pub use phronesis_drift::drift::registry::*;
+    pub use phronesis_drift::drift::registry::{
+        DEFAULT_LIMIT, MAX_LIMIT, SourceInputs, apply_limit, clamp_limit,
+    };
 }
 
 #[cfg(test)]

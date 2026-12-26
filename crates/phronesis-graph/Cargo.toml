@@ -17,7 +17,6 @@ phr = { version = "0.43.0", path = "../phronesis", package = "phronesis" }
 phronesis-governance = { version = "0.43.0", path = "../phronesis-governance" }
 phronesis-syntax = { version = "0.43.0", path = "../phronesis-syntax" }
 phronesis-drift = { version = "0.43.0", path = "../phronesis-drift" }
-anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
@@ -30,7 +29,4 @@ tracing = "0.1"
 tree-sitter = "0.25"
 tree-sitter-rust = "0.24"
 tree-sitter-python = "0.25.0"
-tempfile = "3"
-
-[dev-dependencies]
 tempfile = "3"

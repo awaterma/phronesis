@@ -864,7 +864,7 @@ mod coverage_facade_parity {
             "",
             "package m\n\nfunc F() int {\n    return 1\n}\n",
         );
-        #[cfg(feature = "go-grammar")]
+        #[cfg(all(feature = "go-grammar", feature = "rhai"))]
         {
             let changed = res.expect("the facade supplies the Go pack");
             assert!(
@@ -873,14 +873,17 @@ mod coverage_facade_parity {
                 changed.functions
             );
         }
-        #[cfg(not(feature = "go-grammar"))]
+        #[cfg(not(all(feature = "go-grammar", feature = "rhai")))]
         {
             let Err(err) = res else {
-                panic!("without go-grammar, Go coverage must report unavailable");
+                panic!(
+                    "without both go-grammar and rhai, Go coverage must report unavailable or unsupported"
+                );
             };
+            let msg = err.to_string();
             assert!(
-                err.to_string().contains("go-grammar"),
-                "unexpected error without go-grammar: {err}"
+                msg.contains("go-grammar") || msg.contains("rhai") || msg.contains("unsupported"),
+                "unexpected error without go-grammar + rhai: {msg}"
             );
         }
     }
