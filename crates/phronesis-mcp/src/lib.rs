@@ -1,22 +1,22 @@
+pub use phronesis_drift::{claude_md_drift, decision_store, memory_drift, wiki, wiki_drift};
+
 pub mod action_log;
 pub mod audit;
 pub mod capsule;
 pub mod catalogue;
 pub mod change_set;
 pub mod claude_hook;
-pub mod claude_md_drift;
 pub mod clock_facts;
 pub mod codex_hook;
 pub mod context;
 pub mod coverage;
-pub mod decision_store;
-pub mod diff_extract;
 pub mod doctor;
 pub mod drift;
 pub mod durable_migrate;
 pub mod effect_observer;
-pub(crate) mod fact_id;
+pub(crate) use phronesis_syntax::fact_id;
 pub mod graph;
+mod graph_audit;
 pub mod hook;
 pub(crate) mod hook_facts;
 pub(crate) mod hook_logged;
@@ -26,7 +26,6 @@ pub mod journey_cli;
 pub mod language_packs;
 pub mod lifecycle;
 pub mod local_state;
-pub mod memory_drift;
 pub mod migrate_extracted;
 pub mod net;
 pub mod outcomes;
@@ -43,6 +42,12 @@ pub mod server_params;
 pub(crate) mod server_persistence;
 pub mod state;
 pub mod stats;
-pub mod syntax;
-pub mod wiki;
-pub mod wiki_drift;
+/// Syntax-aware fact extraction, re-exported from `phronesis-syntax`. Only the
+/// names listed here are part of this crate's public surface.
+pub mod syntax {
+    pub use phronesis_syntax::{
+        SyntaxFacts, extract, facts, parsed, python, python_imports, rust, swift, typescript,
+    };
+}
+
+pub use phronesis_syntax::diff_extract;

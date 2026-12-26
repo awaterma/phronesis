@@ -46,7 +46,7 @@ invariant 5 was added, 15 before invariant 6).
 ### 1. Identifier charset invariant (`valid_identifier_char`)
 
 - **Spec:** `is_valid_identifier_byte(b: u8) -> bool` — characterises the exact
-  byte set accepted by `validate_identifier_field` in `coverage/store.rs`:
+  byte set accepted by `validate_identifier_field` in `crates/phronesis-coverage/src/store.rs`:
   `A-Z`, `a-z`, `0-9`, `_`, `:`, `.`, `/`, `-`.
 - **Exec:** `valid_identifier_char(b: u8) -> bool` — an if-chain mirroring the
   spec.
@@ -64,7 +64,7 @@ invariant 5 was added, 15 before invariant 6).
 
 - **Spec:** `spec_fnv1a_64(data: Seq<u8>) -> u64` — a pure mathematical
   recursive definition of FNV-1a 64-bit, mirroring `fnv1a_64` in
-  `coverage/region_map.rs`.
+  `crates/phronesis-coverage/src/region_map.rs`.
 - **Exec:** `fnv1a_64(data: &[u8]) -> u64` — iterative implementation
   matching the production code.
 - **Proven (correctness):** `ensures hash == spec_fnv1a_64(data@)` — the
@@ -86,7 +86,7 @@ invariant 5 was added, 15 before invariant 6).
 
 `graph query` and `graph ownership` let a literal argument match a fully
 qualified node ID by suffix, but only when the suffix starts right after a
-`:`. This mirrors the suffix arm of `arg_matches` in `src/graph/query.rs`:
+`:`. This mirrors the suffix arm of `arg_matches` in `crates/phronesis-graph/src/query.rs`:
 `got.strip_suffix(want).is_some_and(|prefix| want.starts_with(':') || prefix.ends_with(':'))`.
 
 - **Spec:** `spec_boundary_suffix_match(want, got)` — `got` ends with `want`,
@@ -106,7 +106,7 @@ qualified node ID by suffix, but only when the suffix starts right after a
   makes Verus reject it (`postcondition not satisfied`).
 - **Bridge to production:** the harness verifies a reimplementation, so
   `literal_matching_agrees_with_the_verified_spec_exhaustively` in
-  `src/graph/query.rs` checks production `arg_matches` against the same
+  `crates/phronesis-graph/src/query.rs` checks production `arg_matches` against the same
   rule for every pair of strings of up to five bytes over `{a, b, :}`.
 
 ### 6. Graded toolchain outcome (`outcome` + 14 proofs)
@@ -167,8 +167,8 @@ qualified node ID by suffix, but only when the suffix starts right after a
 
 ## What Was Not Proven
 
-- The production code in `coverage/store.rs`, `coverage/import.rs`, and
-  `coverage/region_map.rs` itself is not directly verified — the harness
+- The production code in `crates/phronesis-coverage/src/store.rs`, `crates/phronesis-coverage/src/import.rs`, and
+  `crates/phronesis-coverage/src/region_map.rs` itself is not directly verified — the harness
   contains verified *reimplementations* of the invariants, not verus
   annotations on the production source. Bridging the two (e.g. via
   `#[verifier(external_body)]` wrappers or extracting the functions) is

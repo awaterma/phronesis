@@ -5,7 +5,7 @@
 //! way `journey_cli_integration.rs` does. They close the binary-to-library
 //! hop of the §13.2 identity requirement: the CLI must print exactly what
 //! `graph::ownership::query` renders, adding nothing of its own. The
-//! library-to-MCP hop is pinned by `server.rs::ownership_evidence_tool_tests`,
+//! library-to-MCP hop is pinned by `server/graph.rs::ownership_evidence_tool_tests`,
 //! which compares the MCP payload against the same rendered document.
 //!
 //! Together those two assertions are the whole chain: CLI == library == MCP.

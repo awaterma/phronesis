@@ -115,14 +115,14 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "go-grammar")]
+    #[cfg(all(feature = "go-grammar", feature = "rhai"))]
     fn go_builtin_pack_compiles_when_the_grammar_feature_is_enabled() {
-        let packs = builtin_packs().expect("go pack compiles with go-grammar");
+        let packs = builtin_packs().expect("go pack compiles with go-grammar and rhai");
         assert_eq!(packs.len(), 1);
     }
 
     #[test]
-    #[cfg(not(feature = "go-grammar"))]
+    #[cfg(not(all(feature = "go-grammar", feature = "rhai")))]
     fn go_builtin_pack_reports_unsupported_without_the_grammar_feature() {
         let err = builtin_packs().unwrap_err();
         assert_eq!(err.stage(), "unsupported", "{err}");

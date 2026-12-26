@@ -1,0 +1,29 @@
+[package]
+name = "phronesis-syntax"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+description = "Tree-sitter syntax facts and regex diff facts for phronesis: structural predicates over Rust, Swift, Python and TypeScript source."
+license = "MIT"
+authors = ["Andrew Waterman"]
+repository = "https://github.com/awaterma/phronesis"
+homepage = "https://github.com/awaterma/phronesis"
+readme = "README.md"
+keywords = ["tree-sitter", "ast", "rules-engine", "llm"]
+categories = ["development-tools", "parsing"]
+
+[dependencies]
+phr = { version = "0.43.0", path = "../phronesis", package = "phronesis" }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+streaming-iterator = "0.1"
+tree-sitter = "0.25"
+tree-sitter-rust = "0.24"
+tree-sitter-swift = "0.7"
+tree-sitter-python = "0.25.0"
+tree-sitter-typescript = "0.23.2"
+tree-sitter-lua = "0.5.0"
+# 0.5.9–0.5.15 reject U+212A in string literals; covered by parser regression.
+tree-sitter-java-orchard = "=0.5.8"

@@ -458,7 +458,7 @@ async fn assert_post_content_facts(
         false
     } else {
         let root = security::project_root();
-        let rel = crate::graph::hydrate::repo_relative(&root, file_path)
+        let rel = phronesis_graph::mcp_support::repo_relative(&root, file_path)
             .unwrap_or_else(|| file_path.to_string());
         registry.structural_facts_demanded(&rel, rule_predicates)
     };

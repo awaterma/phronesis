@@ -1,7 +1,7 @@
 //! Persistence helpers for `EpistemeMcp`: autoload on startup and
 //! autosave after mutating tool calls.
 //!
-//! Lives in a separate `impl EpistemeMcp { ... }` block so `server.rs`
+//! Lives in a separate `impl EpistemeMcp { ... }` block so `server/mod.rs`
 //! stays focused on the MCP tool surface itself. The split is purely
 //! organizational — these methods could be in either file; we put them
 //! here so the file-LOC audit isn't dominated by serialization plumbing.

@@ -6,6 +6,16 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Nine-crate workspace decomposition and `phronesis-mcp` module split.**
+  Extracted `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, and
+  `phronesis-coverage` out of `phronesis-mcp` behind explicit seam traits
+  (`CodeDriftProbe`, `PackGraphProvider`, `PackSelectionProvider`), and split
+  `phronesis-mcp`'s `main.rs` and `server.rs` monoliths into `src/cli/` and
+  `src/server/` submodules. Public `phronesis_mcp::*` module paths, CLI
+  `--help`, and MCP `tools/list` wire contracts remain backward-compatible.
+
 ### Added
 
 - **Diff-anchored governance, opt-in ([#191](https://github.com/awaterma/phronesis/pull/191)).**

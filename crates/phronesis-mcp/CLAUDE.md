@@ -76,7 +76,7 @@ cargo run -- coverage select [--change <id>] [--json]  # Select tests relevant t
 ```
 
 Function regions exist for the languages registered in
-`crates/phronesis-mcp/src/coverage/language.rs` (Rust, Python, Java, Swift,
+`crates/phronesis-coverage/src/language.rs` (Rust, Python, Java, Swift,
 TypeScript/JavaScript, and Lua today):
 each row owns function-site extraction, the production-source filter, the
 test-id namespace, the one-liner attribution rule, and the command
@@ -506,7 +506,7 @@ The packs are composable and **independent**:
   signals) passes clean — neither band blocks the Git command
   (SPEC-structural-rule-migration §"Confidence gate severity"). The
   `bash_command_matches` pattern is built from the shared
-  `git_subcommand_gate`/`git_invocation_prefix` helpers in `init.rs`, so it
+  `git_subcommand_gate`/`git_invocation_prefix` helpers in `src/init/rules_core.rs`, so it
   recognizes the subcommand past global options (`-C <dir>`, `-c <k=v>`,
   `--git-dir=…`, `--no-pager`, …), an absolute path to the `git` binary, a
   backslash-escaped binary name, and `command`/`env FOO=bar` wrappers —
@@ -1139,7 +1139,7 @@ Semver, automated by **release-plz** (see `docs/contributing/RELEASING.md`). Ver
 bumps, git tags, and crates.io publishing are no longer done by hand:
 release-plz watches conventional commits on `main`, opens/updates a
 Release PR (the human approval gate), and merging that PR publishes all
-five crates via crates.io trusted publishing and tags each one
+nine crates via crates.io trusted publishing and tags each one
 `<package>-v<version>` (one shared version, per-package tags).
 
 We are pre-1.0, so:
@@ -1177,18 +1177,28 @@ Follow patterns in `docs/RUST-PATTERNS-GUIDE.md`. Key points:
 
 ## Architecture
 
-- `src/main.rs` — CLI entry point (clap). Dispatches one `handle_<variant>` fn per subcommand: `serve`, `pre-check`, `post-check`, `session-context`, `interaction-context` (legacy alias: `turn-context`), `metrics`, `stats`, `confidence`, `signal`, `toolchains`, `journey`, `audit`, `trend`, `claude-md-drift`, `drift`, `migrate-durable`, `migrate-rules`, `migrate-extracted-rules`, `catalogue`, `memory-drift`, `wiki-drift`, `decision`, `context`, `graph`, `state`, `clean`, `provision`, `pack`, `doctor`, `init` (aliases: `setup`, `configure`), `install`, `uninstall`, `scrub-payload`, `codex-hook`, `claude-hook`, `kalpa`, `unit`, `coverage` (collect, import, select), `seal` (status, reset).
-- `src/server.rs` — `EpistemeMcp` with MCP tools via rmcp macros (rules, facts, observe_effect, fire/agenda, markdown extract/section context, save/load rules file, predicate-provider create/read/test/list/remove, emitted-capsule list/acknowledge/retract, graph query/status/rebuild, query_ownership_evidence, select_tests (the `coverage select --json` selection, capped by `limit`), get_action_log, set_property_status, get_stats, audit_codebase, get_debt_trend, get_drift, get_confidence, submit_suggestion — which takes optional `spec` / `bug_id` and records a `unit_start` through `lifecycle::unit_cli::start` — and get_journey, whose optional `include_lifecycle` (default `false`) switches the bare fact array for `{"facts": [...], "lifecycle": [...]}`; prompt text is never included)
-- `src/wiki.rs` — Page primitives: Decision struct, YAML-frontmatter parser, `walk_decisions` iterator. Shared by wiki_drift and future wiki-consuming modules.
-- `src/wiki_drift.rs` — Drift extractor: scores decisions vs rules.json, surfaces `Uncovered` ones; `enforces:` frontmatter shortcut beats Jaccard.
+The CLI and MCP server live in this crate. Syntax extraction, drift detection,
+the code graph, and coverage evidence live in sibling crates (`../phronesis-syntax`,
+`../phronesis-drift`, `../phronesis-graph`, `../phronesis-coverage`); paths
+starting `../` are relative to this crate's directory.
+
+- `src/main.rs` — Thin binary entry point.
+- `src/cli/` — CLI (clap): `args.rs` and `coverage_args.rs` define arguments, `mod.rs` dispatches, and `context`, `coverage`, `decision`, `drift`, `graph`, `hooks`, `migrate`, `ops`, and `report` hold the handlers. Dispatches one `handle_<variant>` fn per subcommand: `serve`, `pre-check`, `post-check`, `session-context`, `interaction-context` (legacy alias: `turn-context`), `metrics`, `stats`, `confidence`, `signal`, `toolchains`, `journey`, `audit`, `trend`, `claude-md-drift`, `drift`, `migrate-durable`, `migrate-rules`, `migrate-extracted-rules`, `catalogue`, `memory-drift`, `wiki-drift`, `decision`, `context`, `graph`, `state`, `clean`, `provision`, `pack`, `doctor`, `init` (aliases: `setup`, `configure`), `install`, `uninstall`, `scrub-payload`, `codex-hook`, `claude-hook`, `kalpa`, `unit`, `coverage` (collect, import, select), `seal` (status, reset).
+- `src/server/` — `EpistemeMcp` (`mod.rs` plus per-area modules) with MCP tools via rmcp macros (rules, facts, observe_effect, fire/agenda, markdown extract/section context, save/load rules file, predicate-provider create/read/test/list/remove, emitted-capsule list/acknowledge/retract, graph query/status/rebuild, query_ownership_evidence, select_tests (the `coverage select --json` selection, capped by `limit`), get_action_log, set_property_status, get_stats, audit_codebase, get_debt_trend, get_drift, get_confidence, submit_suggestion — which takes optional `spec` / `bug_id` and records a `unit_start` through `lifecycle::unit_cli::start` — and get_journey, whose optional `include_lifecycle` (default `false`) switches the bare fact array for `{"facts": [...], "lifecycle": [...]}`; prompt text is never included)
+- `../phronesis-drift/src/wiki.rs` — Page primitives: Decision struct, YAML-frontmatter parser, `walk_decisions` iterator. Shared by wiki_drift and future wiki-consuming modules.
+- `../phronesis-drift/src/wiki_drift.rs` — Drift extractor: scores decisions vs rules.json, surfaces `Uncovered` ones; `enforces:` frontmatter shortcut beats Jaccard.
 - `src/clock_facts.rs` — Local-clock-derived facts (`business_hours_local`, `weekday_local`, `hour_local`) asserted at every hook invocation; lets rules condition on the wall clock.
-- `src/memory_drift.rs` — Walks the Claude Code auto-memory directory, classifies entries by `metadata.type`, and scores them against rules.json + durable.md.
+- `../phronesis-drift/src/memory_drift.rs` — Walks the Claude Code auto-memory directory, classifies entries by `metadata.type`, and scores them against rules.json + durable.md.
+- `../phronesis-drift/src/claude_md_drift.rs`, `decision_store.rs`, `drift/` — `CLAUDE.md` drift, decision storage, and the consolidated drift report.
+- `src/drift.rs` — Supplies `GraphCodeDriftProbe`, the graph-backed code source for the consolidated report.
+- `../phronesis-graph/src/` — Structural code graph: extraction, `sync/`, `query`, `hydrate`, `bindings`, `ownership/`. `src/graph.rs` keeps the public paths and binds them to installed language packs; `src/graph_audit.rs` is the whole-tree structural audit.
+- `../phronesis-coverage/src/` — Coverage evidence store, region map, importers, collectors, hydration, and test selection. `src/coverage.rs` binds it to installed language packs.
 - `src/change_set.rs` — Opt-in diff-anchored governance (`.phronesis/scope.json`): asserts what a change did to the working tree (changed/protected/untested paths, Python import facts) rather than only what a tool call said.
 - `src/seal.rs` — Sealed runtime state (`"seal_state": true`): a lock and a seal kept outside the project detect tampering with the action log, journey journal, and change-set state; backs `phr-mcp seal status|reset`.
 - `src/hook/{mod,pre,post,journey_record,seq,lifecycle_wiring}.rs` — Pre/post hook subcommands; reads `.phronesis/rules.json`, fires rules, exits 0/1/2. Split: `pre`/`post` are the hook runners, `journey_record` stamps the journey journal, `seq` sequences the pre-check pipeline, `lifecycle_wiring` is the one place pre and post share for pushing/popping the in-flight entry, deriving Gemini's `invoke_agent` sub-agent pair, and recording commits.
 - `src/claude_hook.rs` — `phr-mcp claude-hook <Event>`, the Claude Code and Gemini CLI lifecycle adapter. Tool phases delegate to `pre-check`/`post-check` unchanged. Non-tool events fail open: a stdin read or parse failure prints `{}` and exits 0, because a `UserPromptSubmit` hook exiting 2 would discard the human's prompt. A *blocked* `Stop`/`SubagentStop` is not a stop — the turn stays open and the record is written when the turn really ends.
 - `src/lifecycle/` — Agent lifecycle events (SPEC-agent-lifecycle-events). `event.rs` is the single place that decides both on-disk shapes (`LifecycleEvent::to_journal_record` / `to_log_entry`, with a closed `extra` vocabulary that never carries message or transcript content); `state.rs` holds the locked correlation files and `classify_prompt`; `record.rs` is the only writer (bump seq, append journal, append log, update state; failures are swallowed onto stderr with event names and error kinds only); `outcome.rs` is `detect_commit`; `scrub.rs` is `scrub_prompt`; `inflight.rs` pairs a pre-check with its post-check; `kalpa_cli.rs`, `unit_cli.rs`, and `unit_report.rs` back `phr-mcp kalpa`, `phr-mcp unit start|end`, and `phr-mcp unit show`.
-- `src/init.rs` — `phr-mcp init` one-command project setup
+- `src/init/` — `phr-mcp init` one-command project setup
 - `src/context.rs` — Formatters for SessionStart / UserPromptSubmit hook payloads (active-rules summary, recent-activity summary) plus legacy renderers for projects initialized before context support became the default
 - `src/context/` — Token-aware context (SPEC-token-aware-durable-context).
   `render.rs` builds one side-effect-free `RenderResult` that the live hook
@@ -1200,13 +1210,13 @@ Follow patterns in `docs/RUST-PATTERNS-GUIDE.md`. Key points:
   into ordinary RETE rules; `metrics.rs` writes the bounded
   `kind:"context"` observations and aggregates them for `context stats`.
 - `src/stats.rs` — Aggregates `.phronesis/log.jsonl` per rule and renders as table or JSON
-- `src/audit.rs` — Whole-tree rule audit + debt-over-time aggregation. Provides `run` (file scan), `render_table/json`, `compute_trend` (reads `audit_codebase` snapshots), `render_trend_table/json`, `resolve_scan_root` (shared by MCP and CLI), `audit_snapshot_entry` (shared log-snapshot builder).
+- `src/audit/` — Whole-tree rule audit + debt-over-time aggregation. Provides `run` (file scan), `render_table/json`, `compute_trend` (reads `audit_codebase` snapshots), `render_trend_table/json`, `resolve_scan_root` (shared by MCP and CLI), `audit_snapshot_entry` (shared log-snapshot builder).
 - `src/action_log.rs` — Append-only `.jsonl` log of hook decisions and MCP events
 - `src/rules_file.rs` — Disk format for rules.json: v2 `SourceRule`/`WhenClause` types, v1+v2 deserialization, `unfold_or` (DNF expansion), `read`/`write_atomic`/`read_source`/`write_source`
 - `src/security.rs` — Path canonicalization, size caps, input validators
-- `src/diff_extract.rs` — Regex-based diff facts (function_added, import_added, etc.)
-- `src/syntax/` — Tree-sitter AST predicates for Rust, Swift, Python, and TypeScript (e.g. function_returns_result_string, rust_governed_invocation, rust_governed_attribute, rust_trait_impl, rust_governed_match_arm, rust_primitive_id_field, rust_rc_refcell_type, swift_governed_construct, python_bare_except, ts_explicit_any, ts_console_log_call). The Rust analyzer is split across `src/syntax/rust/{mod,walk,derives,counts,signatures,docs,assertions,eval,hazards,invocations,attributes,impls,match_arms,types}.rs`.
-- `src/syntax/python_imports.rs` — What a Python change imports and its uses of the import machinery (`importlib`, `__import__`, `exec`, …), read from the syntax tree; feeds `change_imports`/`change_dynamic_load` under diff-anchored governance.
+- `../phronesis-syntax/src/diff_extract.rs` — Regex-based diff facts (function_added, import_added, etc.)
+- `../phronesis-syntax/src/` — Tree-sitter AST predicates for Rust, Swift, Python, and TypeScript (e.g. function_returns_result_string, rust_governed_invocation, rust_governed_attribute, rust_trait_impl, rust_governed_match_arm, rust_primitive_id_field, rust_rc_refcell_type, swift_governed_construct, python_bare_except, ts_explicit_any, ts_console_log_call). The Rust analyzer is split across `../phronesis-syntax/src/rust/{mod,walk,derives,counts,signatures,docs,assertions,eval,hazards,invocations,attributes,impls,match_arms,types}.rs`.
+- `../phronesis-syntax/src/python_imports.rs` — What a Python change imports and its uses of the import machinery (`importlib`, `__import__`, `exec`, …), read from the syntax tree; feeds `change_imports`/`change_dynamic_load` under diff-anchored governance.
 - `src/outcomes/` — Confidence scoring (SPEC-confidence-scoring). Grounded
   `build_outcome`/`test_outcome`/`bug_check_outcome` facts behind declarative
   toolchain defs (built-in cargo def + `.phronesis/toolchains.json`, one

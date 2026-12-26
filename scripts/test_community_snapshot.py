@@ -91,5 +91,23 @@ class SnapshotTests(unittest.TestCase):
         self.assertFalse(any("/traffic" in url for url in seen))
 
 
+    def test_extracted_companions_are_labeled_without_querying_unpublished_crates(self):
+        seen = []
+        def get(url):
+            seen.append(url)
+            if "reverse_dependencies" in url:
+                return {"meta": {"total": 2}, "versions": [
+                    {"crate": "phronesis-graph", "num": "0.43.0"},
+                    {"crate": "external-example", "num": "1.0"},
+                ]}
+            return response(url)
+        data = snapshot.collect(get)
+        self.assertEqual(data["status"], "complete")
+        deps = data["sources"]["dependents:phronesis"]["data"]
+        self.assertEqual([x["companion"] for x in deps["crates"]], [True, False])
+        for unpublished in set(snapshot.COMPANION_CRATES) - set(snapshot.CRATES):
+            self.assertFalse(any(f"/crates/{unpublished}" in url for url in seen))
+
+
 if __name__ == "__main__":
     unittest.main()
