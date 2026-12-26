@@ -202,6 +202,7 @@ See `crates/phronesis/src/{alpha,beta,production,network}.rs`.
 | `doctor` | Read-only diagnosis of hook wiring and rules; `--probe` additionally runs a real allow/block check against a temporary, isolated fixture — never the project's own rules, log, or journal |
 | `coverage collect\|import\|select` | Manage the per-test coverage evidence store: collect or import per-test coverage, then select tests relevant to the current change |
 | `seal status\|reset` | Inspect or reset the sealed runtime state (`"seal_state": true` in `.phronesis/scope.json`, opt-in diff-anchored governance); `reset` accepts the state and the governance files as they are now |
+| `log status\|verify\|push` | Inspect, verify (locally or against a remote), or push the git-anchored governance action-log chain (`"git_log": true` in `.phronesis/scope.json`, independent of and complementary to `seal_state`) |
 
 #### Hook Behavior
 
@@ -396,6 +397,7 @@ See `crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md`:
 | `crates/phronesis-syntax/src/diff_extract.rs` | Regex-based diff facts (function_added, import_added, etc.) |
 | `crates/phronesis-mcp/src/change_set.rs` | Opt-in diff-anchored governance (`.phronesis/scope.json`): judges what changed on disk, not just what a tool call said |
 | `crates/phronesis-mcp/src/seal.rs` | Sealed runtime state outside the project, so the action log, journey journal, and change-set state can detect tampering |
+| `crates/phronesis-mcp/src/git_log.rs`, `git_log_remote.rs` | Opt-in git-anchored governance action log (`"git_log": true`): hash-chained commits on `refs/heads/phronesis/log` (or `log-wt/<id>`), local/remote verification, and non-force push |
 | `crates/phronesis-syntax/src/` | Tree-sitter AST predicates (rust, swift, python, typescript), `parsed`, `fact_id`, `java_grammar` |
 | `crates/phronesis-syntax/src/python_imports.rs` | What a Python change imports and its uses of the import machinery, read from the syntax tree |
 | `crates/phronesis-coverage/src/` | Coverage evidence store, importers, region mapping, demand-gated hydration, test selection, collectors (`collect.rs`: llvm-cov JSON → per-test hits, validated against the region map) (SPEC-coverage-evidence.md) |

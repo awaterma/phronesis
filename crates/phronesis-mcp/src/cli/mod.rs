@@ -17,7 +17,7 @@ mod report;
 use clap::Parser;
 use phronesis_mcp::{hook, scrub_payload};
 
-use args::{Cli, Command, SealCmd};
+use args::{Cli, Command, LogCmd, SealCmd};
 use context::handle_context;
 use coverage::handle_coverage;
 use decision::handle_decision;
@@ -167,6 +167,27 @@ pub(super) async fn run() -> anyhow::Result<()> {
             let result = match cmd {
                 SealCmd::Status => phronesis_mcp::seal::status(&root),
                 SealCmd::Reset => phronesis_mcp::seal::reset(&root).map(|()| 0),
+            };
+            match result {
+                Ok(0) => Ok(()),
+                Ok(code) => std::process::exit(code),
+                Err(e) => anyhow::bail!(e),
+            }
+        }
+        Command::Log { cmd } => {
+            let root = phronesis_mcp::security::project_root();
+            let log_path = phronesis_mcp::action_log::default_path(&root);
+            let result: Result<i32, String> = match cmd {
+                LogCmd::Status => phronesis_mcp::git_log::status(&root).map_err(|e| e.to_string()),
+                LogCmd::Verify { remote: None } => {
+                    phronesis_mcp::git_log::run_verify(&root, &log_path).map_err(|e| e.to_string())
+                }
+                LogCmd::Verify {
+                    remote: Some(remote),
+                } => phronesis_mcp::git_log_remote::run_verify_remote(&root, &remote)
+                    .map_err(|e| e.to_string()),
+                LogCmd::Push { remote } => phronesis_mcp::git_log_remote::run_push(&root, &remote)
+                    .map_err(|e| e.to_string()),
             };
             match result {
                 Ok(0) => Ok(()),

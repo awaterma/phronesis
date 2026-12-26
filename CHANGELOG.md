@@ -6,6 +6,18 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **Git-anchored governance action log, opt-in ([#194](https://github.com/awaterma/phronesis/pull/194)).**
+  Setting `"git_log": true` in `.phronesis/scope.json` chains every line
+  appended to `.phronesis/log.jsonl` into a hash-chained orphan git branch
+  (`refs/heads/phronesis/log` for the main work tree,
+  `refs/heads/phronesis/log-wt/<id>` for linked work trees) with rotation
+  markers and `GIT_NO_REPLACE_OBJECTS=1`. Adds `phr-mcp log status`,
+  `phr-mcp log verify [--remote <remote>]`, and `phr-mcp log push <remote>`.
+  Independent of and complementary to `seal_state` — a project can enable
+  either or both. See [docs/reference/GIT-LOG.md](docs/reference/GIT-LOG.md).
+
 ## [0.44.0] - 2026-12-25
 
 All nine workspace crates advance from 0.43.0 to 0.44.0 together. This release

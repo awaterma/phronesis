@@ -169,7 +169,8 @@ fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result
         let _ = std::fs::rename(path, &rotated);
     }
 
-    let mut line = serde_json::to_string(entry)?;
+    let json_line = serde_json::to_string(entry)?;
+    let mut line = json_line.clone();
     line.push('\n');
     let file = OpenOptions::new()
         .create(true)
@@ -187,12 +188,26 @@ fn write_entry_unsealed(path: &Path, entry: &LogEntry, max_bytes: u64) -> Result
         path: path.display().to_string(),
         source: e,
     })?;
+    // Under the lock: an empty file means this entry is the first line of
+    // a fresh `log.jsonl` (first use, or just after rotation). The chain
+    // records that, so `verify` knows which entries each file must hold
+    // without trusting the mere presence of `log.jsonl.1`.
+    let first_line = file.metadata().map(|m| m.len() == 0).unwrap_or(false);
     let write_result = (&file)
         .write_all(line.as_bytes())
         .map_err(|e| LogError::Io {
             path: path.display().to_string(),
             source: e,
         });
+    // The chain commit happens here, still under the file lock, so file
+    // order and chain order agree across concurrent processes (git-anchored
+    // append-only action log spec). Only attempted once the line itself is
+    // safely written; a chain failure never loses the file line.
+    if write_result.is_ok()
+        && let Some(root) = project_of(path)
+    {
+        crate::git_log::append(&root, &json_line, entry.ts, first_line);
+    }
     // Best-effort unlock; the lock is also released when `file` is dropped.
     let _ = FileExt::unlock(&file);
     write_result?;
