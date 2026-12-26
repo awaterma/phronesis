@@ -1,0 +1,9 @@
+{
+  "revision": "policy-v1",
+  "mapping": "local-csv-v1",
+  "threshold": 0.9,
+  "purpose": "training",
+  "trainer": "trainer",
+  "evaluator": "independent-evaluator",
+  "exporter": "exporter"
+}

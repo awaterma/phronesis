@@ -1,0 +1,17 @@
+[package]
+name = "evidence-direct"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+# A local example, kept out of the release workspace.
+[workspace]
+
+[dependencies]
+phronesis = { path = "../../../crates/phronesis" }
+phronesis-governance = { path = "../../../crates/phronesis-governance" }
+phronesis-rhai = { path = "../../../crates/phronesis-rhai" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "adapter_api": 1,
+  "id": "dataset",
+  "version": "0.1.0",
+  "language": "lineage",
+  "extensions": [
+    "lineage"
+  ],
+  "grammar": "python",
+  "capabilities": [
+    "graph"
+  ],
+  "queries": [
+    {
+      "id": "inputs",
+      "path": "lineage.scm",
+      "emit": [
+        {
+          "kind": "import",
+          "scope": "${subject}",
+          "target": "${dependency}",
+          "alias": "${role}",
+          "span_capture": "edge"
+        }
+      ]
+    }
+  ],
+  "rules": "rules.json"
+}

@@ -1,0 +1,364 @@
+{
+  "format": "phr-data-pack-symbolic-fixtures-v0.1",
+  "notice": "Synthetic proposed external acceptance contract; symbolic identities, no actual Phronesis execution. Expected outputs MUST NOT be engine inputs.",
+  "baseline": {
+    "policy": {
+      "revision": "policy-v1",
+      "threshold": 0.9
+    },
+    "dataset": {
+      "manifest_description": "original description",
+      "schema_valid": true,
+      "resources_verified": true,
+      "lineage_verified": true,
+      "purpose_authorized": true,
+      "train_snapshot": "train-v1",
+      "train_groups": [
+        "enc-01",
+        "enc-02"
+      ],
+      "eval_snapshot": "holdout-v1",
+      "eval_groups": [
+        "enc-03"
+      ]
+    },
+    "candidate": {
+      "code": "source-A",
+      "training_config": "config-A",
+      "checkpoint": "weights-A",
+      "served_artifact": "weights-A",
+      "oracle": "oracle-A",
+      "scorer": "scorer-A",
+      "inference_config": "infer-A"
+    },
+    "training": {
+      "id": "training-A",
+      "trusted": true,
+      "code": "source-A",
+      "actual_train_snapshot": "train-v1",
+      "config": "config-A",
+      "checkpoint": "weights-A"
+    },
+    "evaluation": {
+      "id": "eval-A",
+      "trusted": true,
+      "served_artifact": "weights-A",
+      "holdout": "holdout-v1",
+      "oracle": "oracle-A",
+      "scorer": "scorer-A",
+      "inference_config": "infer-A",
+      "score": 0.95
+    }
+  },
+  "cases": [
+    {
+      "id": "valid-bundle",
+      "mutations": [],
+      "expected": {
+        "decision": "eligible",
+        "required_reasons": [],
+        "remediation": "none"
+      }
+    },
+    {
+      "id": "metadata-only",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/manifest_description",
+          "value": "edited prose"
+        }
+      ],
+      "expected": {
+        "decision": "eligible",
+        "required_reasons": [],
+        "remediation": "none; metadata revision recorded"
+      }
+    },
+    {
+      "id": "new-weights-old-green-eval",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/candidate/checkpoint",
+          "value": "weights-B"
+        },
+        {
+          "op": "replace",
+          "path": "/candidate/served_artifact",
+          "value": "weights-B"
+        },
+        {
+          "op": "replace",
+          "path": "/training/id",
+          "value": "training-B"
+        },
+        {
+          "op": "replace",
+          "path": "/training/checkpoint",
+          "value": "weights-B"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "evaluation_artifact_mismatch"
+        ],
+        "remediation": "evaluate served weights-B; existing training evidence valid"
+      }
+    },
+    {
+      "id": "changed-train-snapshot",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/train_snapshot",
+          "value": "train-v2"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "training_receipt_mismatch"
+        ],
+        "remediation": "obtain training receipt for actual train-v2; evaluate if served identity or evaluation scope changes"
+      }
+    },
+    {
+      "id": "changed-holdout",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/eval_snapshot",
+          "value": "holdout-v2"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "evaluation_scope_mismatch"
+        ],
+        "remediation": "rerun evaluation with holdout-v2"
+      }
+    },
+    {
+      "id": "changed-oracle",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/candidate/oracle",
+          "value": "oracle-B"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "evaluation_scope_mismatch"
+        ],
+        "remediation": "evaluate against revised oracle"
+      }
+    },
+    {
+      "id": "changed-scorer",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/candidate/scorer",
+          "value": "scorer-B"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "evaluation_scope_mismatch"
+        ],
+        "remediation": "evaluate using scorer-B"
+      }
+    },
+    {
+      "id": "changed-inference",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/candidate/inference_config",
+          "value": "infer-B"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "evaluation_scope_mismatch"
+        ],
+        "remediation": "evaluate using infer-B"
+      }
+    },
+    {
+      "id": "encounter-leakage",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/eval_groups",
+          "value": [
+            "enc-02",
+            "enc-03"
+          ]
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "source_group_overlap"
+        ],
+        "remediation": "repair split before training/eval; no mere refresh"
+      }
+    },
+    {
+      "id": "missing-evaluation",
+      "mutations": [
+        {
+          "op": "remove",
+          "path": "/evaluation"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "missing_evaluation"
+        ],
+        "remediation": "obtain independent evaluation"
+      }
+    },
+    {
+      "id": "current-low-score",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/evaluation/score",
+          "value": 0.7
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "evaluation_below_threshold"
+        ],
+        "remediation": "improve candidate or review policy through authorized process; do not promote"
+      }
+    },
+    {
+      "id": "new-training-identical-weights",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/train_snapshot",
+          "value": "train-v2"
+        },
+        {
+          "op": "replace",
+          "path": "/training/actual_train_snapshot",
+          "value": "train-v2"
+        },
+        {
+          "op": "replace",
+          "path": "/training/id",
+          "value": "training-B"
+        }
+      ],
+      "expected": {
+        "decision": "eligible",
+        "required_reasons": [],
+        "remediation": "reuse evaluation if served bytes, independent holdout, scope and policy remain unchanged"
+      }
+    },
+    {
+      "id": "resource-hash-mismatch",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/resources_verified",
+          "value": false
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "unresolved_or_mismatched_resource"
+        ],
+        "remediation": "resolve actual bytes and resource identity"
+      }
+    },
+    {
+      "id": "missing-lineage",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/lineage_verified",
+          "value": false
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "lineage_or_usage_unverified"
+        ],
+        "remediation": "provide trustworthy required origin/transform evidence"
+      }
+    },
+    {
+      "id": "unknown-permitted-purpose",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/purpose_authorized",
+          "value": null
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "lineage_or_usage_unverified"
+        ],
+        "remediation": "establish authorization for intended use"
+      }
+    },
+    {
+      "id": "unsupported-manifest",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/dataset/schema_valid",
+          "value": false
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "manifest_invalid_or_unsupported"
+        ],
+        "remediation": "validate supported manifest"
+      }
+    },
+    {
+      "id": "unrecorded-export",
+      "mutations": [
+        {
+          "op": "replace",
+          "path": "/candidate/served_artifact",
+          "value": "quantized-A"
+        },
+        {
+          "op": "replace",
+          "path": "/evaluation/served_artifact",
+          "value": "quantized-A"
+        }
+      ],
+      "expected": {
+        "decision": "hold",
+        "required_reasons": [
+          "missing_or_mismatched_export"
+        ],
+        "remediation": "bind trained checkpoint to actual export; current evaluation already matches served bytes"
+      }
+    }
+  ]
+}
