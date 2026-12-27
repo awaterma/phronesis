@@ -15,6 +15,8 @@ pub mod drift;
 pub mod durable_migrate;
 pub mod effect_observer;
 pub(crate) use phronesis_syntax::fact_id;
+pub mod git_log;
+pub mod git_log_remote;
 pub mod graph;
 mod graph_audit;
 pub mod hook;

@@ -38,6 +38,29 @@ pub(super) enum SealCmd {
     Reset,
 }
 
+/// `phr-mcp log` subcommands (git-anchored append-only action log).
+#[derive(Subcommand)]
+pub(super) enum LogCmd {
+    /// Report the chain ref, head commit, sequence number, and opt-in state.
+    Status,
+    /// Compare `log.jsonl` (and its rotated predecessor) against the chain.
+    /// With `--remote <name>`, instead compare the local chain against
+    /// that remote's copy of the same ref.
+    Verify {
+        /// Compare against this remote's copy of the chain ref instead of
+        /// comparing the local file against the local chain.
+        #[arg(long)]
+        remote: Option<String>,
+    },
+    /// Push this work tree's chain ref to `<remote>`, under the same ref
+    /// name. Never forces; a remote that refuses non-fast-forward updates
+    /// rejects a rewritten chain.
+    Push {
+        /// The git remote to push to (e.g. `origin`).
+        remote: String,
+    },
+}
+
 #[derive(Subcommand)]
 pub(super) enum Command {
     /// Start the MCP stdio server (default)
@@ -490,6 +513,12 @@ pub(super) enum Command {
     Seal {
         #[command(subcommand)]
         cmd: SealCmd,
+    },
+    /// Inspect or verify the git-anchored append-only action log chain
+    /// (`"git_log": true` in `.phronesis/scope.json`).
+    Log {
+        #[command(subcommand)]
+        cmd: LogCmd,
     },
     /// Name the theme (kalpa) the current run of sessions belongs to.
     Kalpa {
