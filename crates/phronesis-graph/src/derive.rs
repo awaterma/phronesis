@@ -30,6 +30,21 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
     let definitions = base_edges(base, "defines_fn")
         .filter_map(|edge| edge.a.get(1).cloned())
         .collect::<BTreeSet<_>>();
+    let definition_files = base_edges(base, "defines_fn").fold(
+        BTreeMap::<String, BTreeSet<String>>::new(),
+        |mut by_id, edge| {
+            if let (Some(file), Some(id)) = (edge.a.first(), edge.a.get(1)) {
+                by_id.entry(id.clone()).or_default().insert(file.clone());
+            }
+            by_id
+        },
+    );
+    let test_helpers = base_edges(base, "rust_test_helper")
+        .filter_map(|edge| edge.a.first().cloned())
+        .collect::<BTreeSet<_>>();
+    let test_entries = base_edges(base, "defines_test")
+        .filter_map(|edge| edge.a.get(1).cloned())
+        .collect::<BTreeSet<_>>();
     let methods = base_edges(base, "defines_method")
         .filter_map(|edge| edge.a.get(1).cloned())
         .collect::<BTreeSet<_>>();
@@ -61,7 +76,25 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
         })
         .filter_map(|edge| edge.a.get(1).cloned())
         .collect::<BTreeSet<_>>();
-    let by_leaf = definitions.iter().fold(
+    let call_definitions = definitions
+        .iter()
+        .cloned()
+        .chain(test_helpers.iter().cloned())
+        .collect::<BTreeSet<_>>();
+    let test_helper_leaves = test_helpers
+        .iter()
+        .map(|id| id.rsplit("::").next().unwrap_or(id).to_string())
+        .collect::<BTreeSet<_>>();
+    let direct_test_calls = base_edges(base, "tested_by")
+        .filter_map(|edge| {
+            Some((
+                edge.src.clone(),
+                edge.a.get(1)?.clone(),
+                edge.a.first()?.clone(),
+            ))
+        })
+        .collect::<BTreeSet<_>>();
+    let by_leaf = call_definitions.iter().fold(
         BTreeMap::<String, BTreeSet<String>>::new(),
         |mut map, definition| {
             let leaf = definition.rsplit("::").next().unwrap_or(definition);
@@ -129,6 +162,31 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
     );
 
     // (package, binary name) -> the binary's `main`, for `@bin:` hints.
+    let declared_module_targets = base_edges(base, "rust_module_target")
+        .filter_map(|edge| match edge.a.as_slice() {
+            [owner, parent, name, target] => Some((
+                (owner.clone(), parent.clone(), name.clone()),
+                target.clone(),
+            )),
+            _ => None,
+        })
+        .fold(
+            BTreeMap::<(String, String, String), BTreeSet<String>>::new(),
+            |mut map, (key, target)| {
+                map.entry(key).or_default().insert(target);
+                map
+            },
+        );
+    let modules_by_file = base_edges(base, "declares_module")
+        .filter_map(|edge| Some((edge.a.first()?.clone(), edge.a.get(1)?.clone())))
+        .fold(
+            BTreeMap::<String, BTreeSet<String>>::new(),
+            |mut map, (file, module)| {
+                map.entry(file).or_default().insert(module);
+                map
+            },
+        );
+
     let binary_mains = base_edges(base, "cargo_bin")
         .filter_map(|edge| match edge.a.as_slice() {
             [package, name, target] => {
@@ -184,6 +242,68 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
             hint.rsplit_once(':')
                 .map_or((None, hint), |(ty, method)| (Some(ty), method))
         });
+        let caller_module = caller.rsplit_once("::").map(|(module, _)| module);
+        let exact_test_helper = if test_entries.contains(caller) {
+            if let Some((modules, name)) = raw_callee
+                .strip_prefix("@path:")
+                .and_then(|hint| hint.rsplit_once(':'))
+            {
+                let mut found = BTreeSet::new();
+                for module in modules.split('|').filter(|module| !module.is_empty()) {
+                    resolve_in_module(
+                        module,
+                        name,
+                        &test_helpers,
+                        &methods,
+                        &reexports,
+                        0,
+                        &mut found,
+                    );
+                }
+                !found.is_empty()
+            } else {
+                caller_module
+                    .is_some_and(|module| test_helpers.contains(&format!("{module}::{callee}")))
+            }
+        } else {
+            false
+        };
+        if edge.p == "tested_by" && exact_test_helper {
+            // Test-to-helper calls are represented by `calls`, which is the
+            // edge used for transitive test reach. Keep helpers out of direct
+            // production-test attribution, including leaf-name collisions.
+            continue;
+        }
+        if edge.p == "calls"
+            && test_entries.contains(caller)
+            && method_hint.is_none()
+            && let Some(module) = caller_module
+        {
+            let local_helper = format!("{module}::{callee}");
+            if test_helpers.contains(&local_helper) {
+                edge.a[callee_index] = local_helper;
+                normalized.push(edge);
+                continue;
+            }
+        }
+        if edge.p == "tested_by"
+            && test_helper_leaves.contains(callee)
+            && !production_by_leaf.contains_key(callee)
+        {
+            continue;
+        }
+        if edge.p == "calls"
+            && !test_helpers.contains(caller)
+            && direct_test_calls.contains(&(
+                edge.src.clone(),
+                caller.to_string(),
+                raw_callee.clone(),
+            ))
+            && !test_helper_leaves.contains(callee)
+            && !exact_test_helper
+        {
+            continue;
+        }
         // `@bin:<name>`: a Cargo binary run through
         // `env!("CARGO_BIN_EXE_<name>")`. It names the `main` of a bin target
         // of the caller's own package, and only one that is in the graph.
@@ -208,6 +328,13 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
             }
             continue;
         }
+        // Conflicting named imports have no single target, even if the
+        // alias happens to match exactly one definition in the project.
+        if raw_callee.starts_with("@ambiguous:") {
+            ambiguous += 1;
+            per_file.entry(edge.src.clone()).or_insert((0, 0)).1 += 1;
+            continue;
+        }
         // `@extern:…`: the extractor resolved the written path outside the
         // project (`fs::write` under `use std::fs;`).
         if raw_callee.starts_with("@extern:") {
@@ -225,13 +352,94 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
             .and_then(|hint| hint.rsplit_once(':'))
         {
             let pool = if edge.p == "tested_by" {
-                &production_definitions
+                if test_entries.contains(caller) {
+                    &call_definitions
+                } else {
+                    &production_definitions
+                }
             } else {
-                &definitions
+                &call_definitions
             };
             let mut found = BTreeSet::new();
-            for module in modules.split('|').filter(|module| !module.is_empty()) {
-                resolve_in_module(module, name, pool, &methods, &reexports, 0, &mut found);
+            let mut explicit_target = false;
+            if edge.p == "calls"
+                && let Some(caller_module) = caller_module
+            {
+                for module in modules.split('|').filter(|module| !module.is_empty()) {
+                    let Some(path) = module.strip_prefix(&format!("{caller_module}::")) else {
+                        continue;
+                    };
+                    let mut owner = edge.src.clone();
+                    let mut parent = caller_module.to_string();
+                    let mut target_file = None;
+                    let mut complete = true;
+                    for child in path.split("::") {
+                        let Some(targets) = declared_module_targets.get(&(
+                            owner.clone(),
+                            parent.clone(),
+                            child.to_string(),
+                        )) else {
+                            complete = false;
+                            break;
+                        };
+                        explicit_target = true;
+                        if targets.len() != 1 {
+                            complete = false;
+                            break;
+                        }
+                        let Some(target) = targets.iter().next() else {
+                            complete = false;
+                            break;
+                        };
+                        let Some(modules) = modules_by_file.get(target) else {
+                            complete = false;
+                            break;
+                        };
+                        if modules.len() != 1 {
+                            complete = false;
+                            break;
+                        }
+                        target_file = Some(target.clone());
+                        owner = target.clone();
+                        if let Some(module_id) = modules.iter().next() {
+                            parent = module_id.clone();
+                        } else {
+                            complete = false;
+                            break;
+                        }
+                    }
+                    if complete
+                        && let Some(target_file) = target_file
+                        && let Some(target_modules) = modules_by_file.get(&target_file)
+                        && let Some(target_module) = target_modules.iter().next()
+                    {
+                        resolve_in_module(
+                            target_module,
+                            name,
+                            pool,
+                            &methods,
+                            &reexports,
+                            0,
+                            &mut found,
+                        );
+                    }
+                }
+            }
+            if !explicit_target {
+                for module in modules.split('|').filter(|module| !module.is_empty()) {
+                    resolve_in_module(module, name, pool, &methods, &reexports, 0, &mut found);
+                }
+            }
+            if explicit_target
+                && found.iter().any(|target| {
+                    definition_files
+                        .get(target)
+                        .is_some_and(|files| files.len() > 1)
+                })
+            {
+                ambiguous += 1;
+                per_file.entry(edge.src.clone()).or_insert((0, 0)).1 += 1;
+                continue;
             }
             match found.len() {
                 1 => {
@@ -259,7 +467,7 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
         } else if edge.p == "tested_by" {
             (&production_definitions, &production_by_leaf)
         } else {
-            (&definitions, &by_leaf)
+            (&call_definitions, &by_leaf)
         };
         // The raw callee, not the hint-stripped leaf: `@method:b` must never
         // pass through unchanged because an identity happens to be `b`.
@@ -276,7 +484,6 @@ pub fn canonicalize_function_edges(base: &mut Vec<Edge>) -> (usize, usize, PerFi
             per_file.entry(edge.src.clone()).or_insert((0, 0)).0 += 1;
             continue;
         }
-        let caller_module = caller.rsplit_once("::").map(|(module, _)| module);
         // The type whose impl the caller sits in, when the caller is a method.
         // A typed hint naming that type is how `self.f()` / `Self::f()`
         // arrive, and may reach any `impl` block of the same type — the same
@@ -670,12 +877,33 @@ pub fn test_reachability(base: &[Edge]) -> Vec<Edge> {
     }
 
     let mut out = BTreeSet::new();
+    let test_helpers = base_edges(base, "rust_test_helper")
+        .filter_map(|edge| edge.a.first().map(String::as_str))
+        .collect::<BTreeSet<_>>();
     for edge in base_edges(base, "tested_by") {
         let (Some(function), Some(test)) = (edge.a.first(), edge.a.get(1)) else {
             continue;
         };
+        if test_helpers.contains(test.as_str()) {
+            continue;
+        }
         for reached in closure(function, &calls, Some(&binary_mains)) {
             out.insert(("test_reaches", test.as_str(), reached));
+        }
+    }
+    // A real test may reach production only through one or more local test
+    // helpers. Helpers remain call-graph nodes, but are never evidence origins.
+    for edge in base_edges(base, "defines_test") {
+        let (Some(_file), Some(test)) = (edge.a.first(), edge.a.get(1)) else {
+            continue;
+        };
+        if test_helpers.contains(test.as_str()) {
+            continue;
+        }
+        for callee in calls.get(test.as_str()).into_iter().flatten() {
+            for reached in closure(callee, &calls, Some(&binary_mains)) {
+                out.insert(("test_reaches", test.as_str(), reached));
+            }
         }
     }
     for main in &binary_mains {
@@ -1218,6 +1446,18 @@ mod tests {
         let out = no_direct_test(&base);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].a, ["rust:app::run"]);
+    }
+
+    #[test]
+    fn no_direct_test_preserves_legacy_raw_tested_by_helper_behavior() {
+        let helper = "rust:app#test:common::fixture";
+        let base = vec![
+            defines("src/lib.rs", "rust:app::run"),
+            Edge::base("file_type", &["src/lib.rs", "production"], "src/lib.rs"),
+            tested("rust:app::run", helper),
+            Edge::base("rust_test_helper", &[helper], "src/lib.rs"),
+        ];
+        assert!(no_direct_test(&base).is_empty());
     }
 
     #[test]

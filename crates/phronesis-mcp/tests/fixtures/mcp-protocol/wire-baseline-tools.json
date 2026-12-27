@@ -1,5 +1,5 @@
 {
-  "_source": "phronesis-rmcp-migration-20261126/artifacts/wire-baseline.json (pre-migration rmcp 0.17 capture), sessions[\"2024-11-05\"].tools.result.tools, sorted by name; observe_effect appended 2026-12-05 from the server that introduced it",
+  "_source": "phronesis-rmcp-migration-20261126/artifacts/wire-baseline.json (pre-migration rmcp 0.17 capture), sessions[\"2024-11-05\"].tools.result.tools, sorted by name; observe_effect appended 2026-12-05 from the server that introduced it; get_test_evidence appended 2026-12-27 from a live tools/list capture of the server introducing the shared evidence query",
   "tools": [
     {
       "description": "Acknowledge delivery of a next_interaction emitted capsule; idempotent",
@@ -655,6 +655,23 @@
         "type": "object"
       },
       "name": "get_stats"
+    },
+    {
+      "description": "Read the shared static and observed test evidence report for one exact canonical function identity. Returns schema version 1 with graph and coverage status plus rows for direct calls, static reach, binary reach, and current per-test observations. Unknown functions and unavailable or stale sources are reported in the JSON result; this tool never rebuilds or mutates either store.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "function": {
+            "description": "Exact canonical function identity.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function"
+        ],
+        "type": "object"
+      },
+      "name": "get_test_evidence"
     },
     {
       "description": "List rule-emitted durable context capsules",

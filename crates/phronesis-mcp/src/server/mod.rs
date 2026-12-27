@@ -447,6 +447,16 @@ impl EpistemeMcp {
     }
 
     #[tool(
+        description = "Read the shared static and observed test evidence report for one exact canonical function identity. Returns schema version 1 with graph and coverage status plus rows for direct calls, static reach, binary reach, and current per-test observations. Unknown functions and unavailable or stale sources are reported in the JSON result; this tool never rebuilds or mutates either store."
+    )]
+    async fn get_test_evidence(
+        &self,
+        Parameters(params): Parameters<GetTestEvidenceParams>,
+    ) -> Result<CallToolResult, McpError> {
+        self.get_test_evidence_impl(params).await
+    }
+
+    #[tool(
         description = "Explain the indexed Rust ownership evidence for a function, grouped by function and site. Returns, per function: every observed site (clone / filter / await / mutation / synchronous lock) with its source location and the literal operation observed; the derived structural relationships (`filter_before_clone`, `clone_before_await`, `read_before_mutation`, `lock_scope_ends_before_await`) each naming the sites that support it; the evidence level and provider behind every site; type-inference and MIR availability including `unavailable`, `partial`, `failed`, and `stale`; and the explicit limit of each claim. `function` is a canonical Rust function ID, a glob (`*` / `?`), or a bare name such as `Scheduler::acquire`, matching `query_code_graph` semantics. This is evidence, not a verdict: an empty result means no indexed ownership evidence matched, never that the code has no ownership concern. Opt-in per project via `[ownership.rust]` in `.phronesis/graph.toml`; the project root is server-controlled and this tool takes no filesystem path."
     )]
     async fn query_ownership_evidence(

@@ -16,6 +16,7 @@ use super::ownership::extract::FileOwnership;
 use super::unit::UnitContext;
 use phronesis_syntax::parsed::ParsedFile;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::sync::LazyLock;
 use tree_sitter::Node;
 
@@ -23,10 +24,11 @@ use tree_sitter::Node;
 /// the name: 1 = a `.` before the receiver (the receiver is a field, so its
 /// type is unknown), 2 = a receiver identifier before `.`, 3 = a `.` after an
 /// expression that is not a plain identifier, 4 = a `Path::` prefix, 5 = the
-/// called name.
+/// called name. Accept simple turbofish arguments, without scanning across
+/// arbitrary expressions or nested delimiters.
 static MACRO_CALL_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(
-        r"(?:(\.\s*)?\b([_A-Za-z]\w*)\s*\.\s*|(\.)\s*|\b((?:[_A-Za-z]\w*\s*::\s*)+))?\b([_A-Za-z][_A-Za-z0-9]*)\s*\(",
+        r"(?:(\.\s*)?\b([_A-Za-z]\w*)\s*\.\s*|(\.)\s*|\b((?:[_A-Za-z]\w*\s*::\s*)+))?\b([_A-Za-z][_A-Za-z0-9]*)\s*(?:::\s*<\s*[_A-Za-z]\w*(?:\s*,\s*[_A-Za-z]\w*)*\s*,?\s*>\s*)?\(",
     )
     .expect("static Rust macro call regex")
 });
@@ -154,35 +156,43 @@ fn text<'a>(node: Node, source: &'a [u8]) -> &'a str {
     node.utf8_text(source).unwrap_or("")
 }
 
-/// True when `attr` is a test marker: `#[test]`, `#[tokio::test]`, or a
-/// `cfg` gate naming `test`.
-///
-/// Matches the attribute's **path**, not its text. A substring search for
-/// `test` treats `#[tool(description = "...which tests cover...")]` as a test
-/// marker, which removes the function from `defines_fn` and — far worse —
-/// turns every call in its body into a `tested_by` edge, silently inflating
-/// coverage across the graph.
-fn is_test_attribute(attr_text: &str) -> bool {
-    let inner = attr_text
+/// The attribute path before its arguments, with outer `#[..]` removed.
+fn attribute_inner(attr_text: &str) -> &str {
+    let attribute = attr_text.trim();
+    let attribute = attribute
+        .strip_prefix("#!")
+        .or_else(|| attribute.strip_prefix('#'))
+        .unwrap_or(attribute);
+    attribute
+        .trim_start_matches('[')
+        .trim_end_matches(']')
         .trim()
-        .trim_start_matches("#")
-        .trim_start_matches("[")
-        .trim_end_matches("]")
+}
+
+/// True when an attribute is a test runner, such as `#[test]` or
+/// `#[tokio::test]`. `#[cfg(test)]` gates code but does not make it a test
+/// entry point.
+fn is_test_runner_attribute(attr_text: &str) -> bool {
+    let path = attribute_inner(attr_text)
+        .split('(')
+        .next()
+        .unwrap_or("")
         .trim();
-    // The path is everything before any argument list.
+    path == "test" || path.ends_with("::test")
+}
+
+/// True when an attribute definitely gates code on Rust's `test` cfg.
+pub(super) fn is_test_cfg_attribute(attr_text: &str) -> bool {
+    let inner = attribute_inner(attr_text);
     let path = inner.split('(').next().unwrap_or("").trim();
-    if path == "test" || path.ends_with("::test") {
-        return true;
+    if path != "cfg" {
+        return false;
     }
-    // `#[cfg(test)]`, `#[cfg(all(test, ...))]`.
-    if path == "cfg" {
-        let args = inner
-            .split_once('(')
-            .map(|(_, rest)| rest.strip_suffix(')').unwrap_or(rest))
-            .unwrap_or("");
-        return cfg_asserts_test(args);
-    }
-    false
+    let args = inner
+        .split_once('(')
+        .map(|(_, rest)| rest.strip_suffix(')').unwrap_or(rest))
+        .unwrap_or("");
+    cfg_asserts_test(args)
 }
 
 /// True when a `cfg` predicate list *positively* asserts the bare `test` flag.
@@ -195,30 +205,36 @@ fn is_test_attribute(attr_text: &str) -> bool {
 /// inflating coverage across the whole graph and hiding the untested-risky
 /// calls this pack exists to surface.
 fn cfg_asserts_test(args: &str) -> bool {
-    for predicate in split_top_level(args) {
-        let predicate = predicate.trim();
-        if predicate == "test" {
-            return true;
-        }
-        // `not(...)`: whatever it names, this is not test-gated code.
-        if predicate
-            .strip_prefix("not")
-            .is_some_and(|rest| rest.trim_start().starts_with('('))
+    split_top_level(args)
+        .into_iter()
+        .any(cfg_predicate_definitely_test)
+}
+
+fn cfg_predicate_definitely_test(predicate: &str) -> bool {
+    let predicate = predicate.trim();
+    if predicate == "test" {
+        return true;
+    }
+    if predicate
+        .strip_prefix("not")
+        .is_some_and(|rest| rest.trim_start().starts_with('('))
+    {
+        return false;
+    }
+    for combinator in ["all", "any"] {
+        if let Some(rest) = predicate.strip_prefix(combinator)
+            && let Some(rest) = rest.trim_start().strip_prefix('(')
         {
-            continue;
-        }
-        // `all(...)` / `any(...)`: a nested list, any branch of which may
-        // assert `test`.
-        for combinator in ["all", "any"] {
-            if let Some(rest) = predicate.strip_prefix(combinator)
-                && let Some(rest) = rest.trim_start().strip_prefix('(')
-                && cfg_asserts_test(rest.strip_suffix(')').unwrap_or(rest))
-            {
-                return true;
+            let children = split_top_level(rest.strip_suffix(')').unwrap_or(rest));
+            if children.is_empty() {
+                return false;
             }
+            return if combinator == "all" {
+                children.into_iter().any(cfg_predicate_definitely_test)
+            } else {
+                children.into_iter().all(cfg_predicate_definitely_test)
+            };
         }
-        // Anything else (`feature = "..."`, `target_os = "..."`) names a
-        // different flag, whatever its value happens to spell.
     }
     false
 }
@@ -245,16 +261,13 @@ fn split_top_level(args: &str) -> Vec<&str> {
 }
 
 /// True when `node` is lexically inside a test-gated module.
-///
-/// `has_test_attribute` only looks at a node's own preceding attributes, so a
-/// plain helper inside `#[cfg(test)] mod tests` looks like production code to
-/// it. Ownership extraction needs the enclosing view (D14): a site in a test
-/// module is fixture text, and indexing it would let test modules dominate
-/// ownership edge volume.
 fn within_test_module(node: Node, source: &[u8]) -> bool {
     let mut current = node.parent();
     while let Some(ancestor) = current {
-        if ancestor.kind() == "mod_item" && has_test_attribute(ancestor, source) {
+        if ancestor.kind() == "mod_item"
+            && (has_test_cfg_attribute(ancestor, source)
+                || has_inner_test_cfg_attribute(ancestor, source))
+        {
             return true;
         }
         current = ancestor.parent();
@@ -262,21 +275,55 @@ fn within_test_module(node: Node, source: &[u8]) -> bool {
     false
 }
 
-/// True when a test-marker attribute is attached to `node`.
-fn has_test_attribute(node: Node, source: &[u8]) -> bool {
-    let mut sib = node.prev_sibling();
-    while let Some(s) = sib {
-        match s.kind() {
+/// True when the file or inline module has a definite inner `cfg(test)`.
+/// For a `mod_item`, only its body is inspected; at the file root the node
+/// itself is the attribute container.
+pub(super) fn has_inner_test_cfg_attribute(node: Node, source: &[u8]) -> bool {
+    let container = if node.kind() == "mod_item" {
+        node.child_by_field_name("body").unwrap_or(node)
+    } else {
+        node
+    };
+    let mut cursor = container.walk();
+    container.named_children(&mut cursor).any(|child| {
+        let text = text(child, source);
+        (child.kind() == "inner_attribute_item" || text.trim_start().starts_with("#!"))
+            && is_test_cfg_attribute(text)
+    })
+}
+
+/// True when an item carries a definite `#[cfg(test)]` gate.
+fn has_test_cfg_attribute(node: Node, source: &[u8]) -> bool {
+    let mut sibling = node.prev_sibling();
+    while let Some(current) = sibling {
+        match current.kind() {
             "attribute_item" => {
-                if is_test_attribute(text(s, source)) {
+                if is_test_cfg_attribute(text(current, source)) {
                     return true;
                 }
             }
-            // Doc comments may interleave with attributes.
             "line_comment" | "block_comment" => {}
             _ => break,
         }
-        sib = s.prev_sibling();
+        sibling = current.prev_sibling();
+    }
+    false
+}
+
+/// True when an item carries a real test runner attribute.
+fn has_test_runner_attribute(node: Node, source: &[u8]) -> bool {
+    let mut sibling = node.prev_sibling();
+    while let Some(current) = sibling {
+        match current.kind() {
+            "attribute_item" => {
+                if is_test_runner_attribute(text(current, source)) {
+                    return true;
+                }
+            }
+            "line_comment" | "block_comment" => {}
+            _ => break,
+        }
+        sibling = current.prev_sibling();
     }
     false
 }
@@ -308,6 +355,7 @@ struct Sensor<'a> {
     watchlist: &'a [&'a str],
     self_module: String,
     unit: &'a UnitContext,
+    test_only_module: bool,
     /// A set, so a function calling `.expect()` twice yields one edge.
     out: BTreeSet<(String, Vec<String>)>,
     /// Present only when the project opted into ownership enrichment for this
@@ -387,13 +435,17 @@ impl Sensor<'_> {
         // `pub use rebuild::{rebuild};`) leaves that name's module reading
         // in place: a path prefix is a module, and the imported item lives
         // in another namespace. Following it would also loop.
-        if let Some(bound) = uses
-            .and_then(|uses| uses.binding(first, at))
-            .filter(|bound| bound.first() != Some(first))
-        {
-            return self
-                .resolve_path(bound, module, at, depth + 1)
-                .map(|found| found.into_iter().map(|base| under(&base, rest)).collect());
+        if let Some(bound) = uses.and_then(|uses| uses.binding(first, at)) {
+            if bound.conflicted {
+                return None;
+            }
+            // Each link in a chain of aliases resolves where the corresponding
+            // `use` was declared, even if an inner scope rebinds its prefix.
+            if bound.path.first() != Some(first) {
+                return self
+                    .resolve_path(bound.path, module, Some(bound.scope_start), depth + 1)
+                    .map(|found| found.into_iter().map(|base| under(&base, rest)).collect());
+            }
         }
         // Cargo names a dependency `phronesis-metrics`; source writes
         // `phronesis_metrics`.
@@ -608,15 +660,27 @@ impl Sensor<'_> {
         // runs under test, so emitting `defines_fn` + `calls_api` for it would
         // let `warn-untested-risky-call` flag fixture code, while recording
         // its callees as `tested_by` keeps test reachability honest.
-        let test_attribute = has_test_attribute(node, self.source);
-        if test_attribute || within_test_module(node, self.source) {
-            let file_path = self.file_path.to_string();
-            self.emit("defines_test", &[&file_path, &qualified]);
+        let test_entry = has_test_runner_attribute(node, self.source);
+        let test_helper = !test_entry
+            && (self.test_only_module
+                || has_test_cfg_attribute(node, self.source)
+                || within_test_module(node, self.source));
+        if test_entry || test_helper {
+            if test_entry {
+                let file_path = self.file_path.to_string();
+                self.emit("defines_test", &[&file_path, &qualified]);
+            }
             let callees = self.called_names(body, scope);
             for callee in &callees {
+                // Preserve direct attribution rows, while the parallel call
+                // edge lets a real test reach production through this helper.
                 self.emit("tested_by", &[callee, &qualified]);
+                self.emit("calls", &[&qualified, callee]);
             }
-            self.record_binary_runs(&qualified, scope, true, !test_attribute, body, callees);
+            if test_helper {
+                self.emit("rust_test_helper", &[&qualified]);
+            }
+            self.record_binary_runs(&qualified, scope, true, test_helper, body, callees);
             return;
         }
 
@@ -672,58 +736,51 @@ impl Sensor<'_> {
         });
     }
 
-    /// Bare names of functions invoked in a body. Persistence resolves these
-    /// against canonical definitions using same-module/import evidence.
+    /// Call hints for a body. Persistence resolves them to canonical definitions.
     fn called_names(&self, body: Node, scope: &Scope) -> BTreeSet<String> {
         let mut found = BTreeSet::new();
-        let receiver_types = self.receiver_types(body, scope);
+        let locals = self.local_bindings(body, scope);
         let mut stack = vec![body];
         while let Some(n) = stack.pop() {
             if n.kind() == "call_expression"
                 && let Some(f) = n.child_by_field_name("function")
             {
-                let name = self.call_name(f, &receiver_types, scope);
+                let name = self.call_name(f, &locals, scope);
                 if !name.is_empty() {
                     found.insert(name);
                 }
             } else if n.kind() == "macro_invocation" {
-                found.extend(self.called_names_in_macro(n, &receiver_types, scope));
+                found.extend(self.called_names_in_macro(n, &locals, scope));
             }
             push_children(n, &mut stack);
         }
         found
     }
 
-    /// Local variable name → every binding of that name in `body`, as the
-    /// byte offset it takes effect at and the receiver type it carries:
-    /// typed parameters (offset 0), and `let`s whose type can be read off
-    /// syntax — a declared type or a `Type::f()` constructor path. A module
-    /// function's result (`helpers::build()`) says nothing about its type.
-    ///
-    /// Any other binding of the name — an untyped `let` (`let c =
-    /// c.render();`), an `if let`/`match`/`for` pattern, a closure parameter
-    /// — shadows it with no type. Every binding ends with its scope: a `let`
-    /// with its enclosing block, a pattern with its `if`/`while`/`match`
-    /// arm/`for`/closure, so an outer binding is visible again after an
-    /// inner block shadowed it.
-    fn receiver_types(&self, body: Node, scope: &Scope) -> Receivers {
-        let mut receivers = Receivers::new();
-        let mut bind = |name: &str, from: usize, until: usize, ty: Option<TypeRef>| {
-            receivers
+    /// A value can shadow a function even when its type is unknown. Keep
+    /// the scope of each binding and any receiver type visible in syntax.
+    fn local_bindings(&self, body: Node, scope: &Scope) -> LocalBindings {
+        let mut locals = LocalBindings::new();
+        let mut bind = |name: &str, visible: Range<usize>, ty: Option<TypeRef>| {
+            locals
                 .entry(name.to_string())
                 .or_default()
-                .push((from, until, ty));
+                .push(LocalBinding { visible, ty });
         };
         if let Some(parameters) = body
             .parent()
             .and_then(|function| function.child_by_field_name("parameters"))
         {
-            let mut cursor = parameters.walk();
-            for parameter in parameters.named_children(&mut cursor) {
+            for parameter in parameters.named_children(&mut parameters.walk()) {
                 if parameter.kind() == "parameter"
                     && let Some(pattern) = parameter.child_by_field_name("pattern")
-                    && pattern.kind() == "identifier"
                 {
+                    if pattern.kind() != "identifier" {
+                        for name in pattern_identifiers(pattern, self.source) {
+                            bind(name, 0..body.end_byte(), None);
+                        }
+                        continue;
+                    }
                     let ty = parameter.child_by_field_name("type").and_then(|ty| {
                         self.type_ref(
                             written_type_path(text(ty, self.source)),
@@ -731,49 +788,53 @@ impl Sensor<'_> {
                             parameter.start_byte(),
                         )
                     });
-                    bind(text(pattern, self.source), 0, body.end_byte(), ty);
+                    bind(text(pattern, self.source), 0..body.end_byte(), ty);
                 }
             }
         }
         let mut declarations = vec![body];
         while let Some(node) = declarations.pop() {
             match node.kind() {
+                "function_item" | "const_item" | "static_item" => {
+                    // Local items bind throughout their block, even before
+                    // the declaration. Associated items belong to their type.
+                    if let Some(block) = node.parent().filter(|p| p.kind() == "block")
+                        && let Some(name) = node.child_by_field_name("name")
+                    {
+                        bind(text(name, self.source), block.byte_range(), None);
+                    }
+                }
                 "let_declaration" => {
                     if let Some(pattern) = node.child_by_field_name("pattern") {
                         let until =
                             enclosing(node, &["block"]).map_or(body.end_byte(), |b| b.end_byte());
-                        let inferred = (pattern.kind() == "identifier")
-                            .then(|| self.let_type(node, scope))
-                            .flatten();
-                        match inferred {
-                            Some(ty) => {
-                                bind(text(pattern, self.source), node.end_byte(), until, Some(ty))
-                            }
-                            None => {
-                                for name in pattern_identifiers(pattern, self.source) {
-                                    bind(name, node.end_byte(), until, None);
-                                }
+                        let visible = node.end_byte()..until;
+                        if pattern.kind() == "identifier" {
+                            bind(
+                                text(pattern, self.source),
+                                visible,
+                                self.let_type(node, scope),
+                            );
+                        } else {
+                            for name in pattern_identifiers(pattern, self.source) {
+                                bind(name, visible.clone(), None);
                             }
                         }
                     }
                 }
                 "let_condition" | "for_expression" | "match_arm" => {
-                    if let Some(pattern) = node.child_by_field_name("pattern") {
-                        let until = if node.kind() == "let_condition" {
-                            enclosing(node, &["if_expression", "while_expression", "block"])
-                                .map_or(body.end_byte(), |n| n.end_byte())
-                        } else {
-                            node.end_byte()
-                        };
+                    if let Some(pattern) = node.child_by_field_name("pattern")
+                        && let Some(visible) = pattern_scope(node)
+                    {
                         for name in pattern_identifiers(pattern, self.source) {
-                            bind(name, node.start_byte(), until, None);
+                            bind(name, visible.clone(), None);
                         }
                     }
                 }
                 "closure_expression" => {
                     if let Some(parameters) = node.child_by_field_name("parameters") {
                         for name in pattern_identifiers(parameters, self.source) {
-                            bind(name, node.start_byte(), node.end_byte(), None);
+                            bind(name, node.byte_range(), None);
                         }
                     }
                 }
@@ -781,7 +842,7 @@ impl Sensor<'_> {
             }
             push_children(node, &mut declarations);
         }
-        receivers
+        locals
     }
 
     /// The receiver type a `let` states: its declared type, or the type
@@ -801,11 +862,72 @@ impl Sensor<'_> {
         self.type_ref(written_type_path(&written), scope, node.start_byte())
     }
 
+    /// A call through a local value (including an untyped closure) cannot
+    /// establish a direct call to a function with the same name. A `use` in
+    /// a more deeply nested block can introduce the name again.
+    fn bare_call_hint(
+        &self,
+        name: &str,
+        scope: &Scope,
+        at: usize,
+        locals: &LocalBindings,
+    ) -> Option<String> {
+        let imported = self
+            .uses
+            .get(&scope.path.join("::"))
+            .and_then(|uses| uses.binding(name, Some(at)));
+        if let Some(local) = local_at(locals, name, at)
+            && imported.as_ref().is_none_or(|binding| {
+                binding.scope_start == 0 || local.visible.start > binding.scope_start
+            })
+        {
+            return None;
+        }
+        Some(
+            imported
+                .and_then(|binding| self.imported_call_hint(binding, scope))
+                .unwrap_or_else(|| name.to_owned()),
+        )
+    }
+
+    /// Keep the original path and leaf of a named import, including private
+    /// imports reached through `super`. Each step shortens the module path.
+    fn imported_call_hint(&self, binding: UseBinding<'_>, scope: &Scope) -> Option<String> {
+        if binding.conflicted {
+            // Falling back to the alias itself could credit an unrelated
+            // function with that name when different cfg branches bind it.
+            return Some(format!("@ambiguous:{}", binding.name));
+        }
+        let (leaf, path) = binding.path.split_last()?;
+        if path.is_empty() {
+            return None;
+        }
+        if path == ["super"] && scope.path.len() > 1 {
+            let mut parent = scope.clone();
+            parent.path.pop();
+            parent.impl_type = None;
+            if let Some(original) = self
+                .uses
+                .get(&parent.path.join("::"))
+                .and_then(|uses| uses.binding(leaf, None))
+            {
+                return self.imported_call_hint(original, &parent);
+            }
+        }
+        Some(self.scoped_call_hint(&path.join("::"), leaf, scope, binding.scope_start))
+    }
+
     /// The name a call's `function` node contributes, or empty for shapes
     /// that name nothing resolvable.
-    fn call_name(&self, f: Node, receiver_types: &Receivers, scope: &Scope) -> String {
+    fn call_name(&self, f: Node, locals: &LocalBindings, scope: &Scope) -> String {
         match f.kind() {
-            "identifier" => text(f, self.source).to_string(),
+            "generic_function" => f
+                .child_by_field_name("function")
+                .map(|inner| self.call_name(inner, locals, scope))
+                .unwrap_or_default(),
+            "identifier" => self
+                .bare_call_hint(text(f, self.source), scope, f.start_byte(), locals)
+                .unwrap_or_default(),
             "scoped_identifier" => {
                 let name = f
                     .child_by_field_name("name")
@@ -838,7 +960,7 @@ impl Sensor<'_> {
                                 .as_deref()
                                 .map(|ty| TypeRef::Named(ty.to_string()))
                         } else if r.kind() == "identifier" {
-                            receiver_at(receiver_types, text(r, self.source), r.start_byte())
+                            receiver_at(locals, text(r, self.source), r.start_byte())
                         } else {
                             None
                         }
@@ -860,7 +982,7 @@ impl Sensor<'_> {
     fn called_names_in_macro(
         &self,
         macro_node: Node,
-        receiver_types: &Receivers,
+        locals: &LocalBindings,
         scope: &Scope,
     ) -> BTreeSet<String> {
         let shaped = String::from_utf8_lossy(&self.masked_macro_source(macro_node)).into_owned();
@@ -878,7 +1000,7 @@ impl Sensor<'_> {
                     } else if receiver == "self" {
                         impl_type.map(|ty| TypeRef::Named(ty.to_string()))
                     } else {
-                        receiver_at(receiver_types, receiver, at)
+                        receiver_at(locals, receiver, at)
                     };
                     return Some(ty.map_or_else(|| format!("@method:{name}"), |ty| ty.hint(name)));
                 }
@@ -896,7 +1018,8 @@ impl Sensor<'_> {
                     let at = macro_node.start_byte() + captures.get(0).map_or(0, |m| m.start());
                     return Some(self.scoped_call_hint(&path, name, scope, at));
                 }
-                Some(name.to_string())
+                let at = macro_node.start_byte() + captures.get(5)?.start();
+                self.bare_call_hint(name, scope, at, locals)
             })
             .collect()
     }
@@ -997,7 +1120,7 @@ impl Sensor<'_> {
         // import cycle. It is kept as `test_imports` because `tested_by`
         // resolution still needs to know what a test brings into scope.
         let relation =
-            if has_test_attribute(node, self.source) || within_test_module(node, self.source) {
+            if has_test_cfg_attribute(node, self.source) || within_test_module(node, self.source) {
                 "test_imports"
             } else {
                 "imports"
@@ -1147,8 +1270,19 @@ const EXTERNAL_ROOTS: &[&str] = &["std", "core", "alloc"];
 struct ModuleUses {
     /// Bound name → the path it was bound to (`fs` → `std::fs`).
     names: BTreeMap<String, Vec<String>>,
+    /// Conflicting imports cannot establish a unique bare call target.
+    conflicts: BTreeSet<String>,
     /// Glob-imported module paths (`super` for `use super::*`).
     globs: Vec<Vec<String>>,
+}
+
+impl ModuleUses {
+    fn bind(&mut self, name: String, path: Vec<String>) {
+        if self.names.get(&name).is_some_and(|old| old != &path) {
+            self.conflicts.insert(name.clone());
+        }
+        self.names.insert(name, path);
+    }
 }
 
 /// The `use` items of one module scope: those written at module level, and
@@ -1158,29 +1292,46 @@ struct ModuleUses {
 #[derive(Debug, Default)]
 struct ScopeUses {
     module: ModuleUses,
-    blocks: Vec<(std::ops::Range<usize>, ModuleUses)>,
+    blocks: Vec<(Range<usize>, ModuleUses)>,
     types: BTreeSet<String>,
+}
+
+struct UseBinding<'a> {
+    name: &'a str,
+    path: &'a [String],
+    /// A block import is visible from the opening brace. Zero denotes
+    /// module scope, outside all function bodies.
+    scope_start: usize,
+    conflicted: bool,
 }
 
 impl ScopeUses {
     /// The path `name` is bound to at byte `at`: the innermost enclosing
     /// block's own `use` first, then the module's.
-    fn binding(&self, name: &str, at: Option<usize>) -> Option<&Vec<String>> {
+    fn binding(&self, name: &str, at: Option<usize>) -> Option<UseBinding<'_>> {
         self.blocks_at(at)
-            .find_map(|uses| uses.names.get(name))
-            .or_else(|| self.module.names.get(name))
+            .chain(std::iter::once((0, &self.module)))
+            .find_map(|(scope_start, uses)| {
+                let (name, path) = uses.names.get_key_value(name)?;
+                Some(UseBinding {
+                    name,
+                    path,
+                    scope_start,
+                    conflicted: uses.conflicts.contains(name),
+                })
+            })
     }
 
     /// Glob imports in effect at byte `at`.
     fn globs(&self, at: Option<usize>) -> Vec<Vec<String>> {
         self.blocks_at(at)
-            .flat_map(|uses| uses.globs.iter().cloned())
+            .flat_map(|(_, uses)| uses.globs.iter().cloned())
             .chain(self.module.globs.iter().cloned())
             .collect()
     }
 
     /// Block-local `use` sets containing `at`, innermost first.
-    fn blocks_at(&self, at: Option<usize>) -> impl Iterator<Item = &ModuleUses> {
+    fn blocks_at(&self, at: Option<usize>) -> impl Iterator<Item = (usize, &ModuleUses)> {
         let mut containing = at
             .map(|at| {
                 self.blocks
@@ -1190,16 +1341,21 @@ impl ScopeUses {
             })
             .unwrap_or_default();
         containing.sort_by_key(|(range, _)| range.end - range.start);
-        containing.into_iter().map(|(_, uses)| uses)
+        containing
+            .into_iter()
+            .map(|(range, uses)| (range.start, uses))
     }
 }
 
 /// Module path (`::`-joined) → that module's `use` bindings.
 type UseMap = BTreeMap<String, ScopeUses>;
 
-/// Local name → `(offset the binding takes effect at, offset its scope
-/// ends at, its receiver type)`.
-type Receivers = BTreeMap<String, Vec<(usize, usize, Option<TypeRef>)>>;
+type LocalBindings = BTreeMap<String, Vec<LocalBinding>>;
+
+struct LocalBinding {
+    visible: Range<usize>,
+    ty: Option<TypeRef>,
+}
 
 /// A receiver's type for a method hint.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1220,15 +1376,34 @@ impl TypeRef {
     }
 }
 
-/// The type of the binding of `name` in effect at byte `at`.
-fn receiver_at(receivers: &Receivers, name: &str, at: usize) -> Option<TypeRef> {
-    receivers
+/// The active local binding, even when its type is unknown.
+fn local_at<'a>(locals: &'a LocalBindings, name: &str, at: usize) -> Option<&'a LocalBinding> {
+    locals
         .get(name)?
         .iter()
-        .filter(|(from, until, _)| *from <= at && at < *until)
-        .max_by_key(|(from, _, _)| *from)?
-        .2
-        .clone()
+        .filter(|binding| binding.visible.contains(&at))
+        .max_by_key(|binding| binding.visible.start)
+}
+
+/// The type of the binding of `name` in effect at byte `at`.
+fn receiver_at(locals: &LocalBindings, name: &str, at: usize) -> Option<TypeRef> {
+    local_at(locals, name, at)?.ty.clone()
+}
+
+/// The initializer, iterator expression and `else` arm see the outer binding.
+fn pattern_scope(node: Node) -> Option<Range<usize>> {
+    match node.kind() {
+        "let_condition" => {
+            let owner = enclosing(node, &["if_expression", "while_expression"])?;
+            let branch = owner
+                .child_by_field_name("consequence")
+                .or_else(|| owner.child_by_field_name("body"))?;
+            Some(node.end_byte()..branch.end_byte())
+        }
+        "for_expression" => Some(node.child_by_field_name("body")?.byte_range()),
+        "match_arm" => Some(node.byte_range()),
+        _ => None,
+    }
 }
 
 /// The nearest ancestor of `node` whose kind is one of `kinds`.
@@ -1243,15 +1418,26 @@ fn enclosing<'t>(node: Node<'t>, kinds: &[&str]) -> Option<Node<'t>> {
     None
 }
 
-/// Names a pattern binds: its `identifier` nodes.
+/// Names introduced by a pattern. A guard expression, constructor path
+/// or type annotation can *use* a name without binding it.
 fn pattern_identifiers<'s>(pattern: Node, source: &'s [u8]) -> Vec<&'s str> {
     let mut names = Vec::new();
     let mut pending = vec![pattern];
     while let Some(node) = pending.pop() {
-        if node.kind() == "identifier" {
-            names.push(text(node, source));
+        match node.kind() {
+            "identifier" | "shorthand_field_identifier" => names.push(text(node, source)),
+            "scoped_identifier" | "scoped_type_identifier" => {}
+            "match_pattern" | "parameter" | "struct_pattern" | "tuple_struct_pattern" => {
+                let excluded = node
+                    .child_by_field_name("condition")
+                    .or_else(|| node.child_by_field_name("type"));
+                pending.extend(
+                    node.named_children(&mut node.walk())
+                        .filter(|child| Some(*child) != excluded),
+                );
+            }
+            _ => push_children(node, &mut pending),
         }
-        push_children(node, &mut pending);
     }
     names
 }
@@ -1270,7 +1456,7 @@ fn path_segments(path: &str) -> Vec<String> {
 /// The type names each module scope defines are collected alongside.
 fn collect_uses(root: Node, source: &[u8], root_path: Vec<String>) -> UseMap {
     let mut uses = UseMap::new();
-    let mut pending = vec![(root, root_path, None::<std::ops::Range<usize>>)];
+    let mut pending = vec![(root, root_path, None::<Range<usize>>)];
     while let Some((node, path, block)) = pending.pop() {
         match node.kind() {
             "mod_item" => {
@@ -1355,8 +1541,7 @@ fn parse_use_tree(
                 node.child_by_field_name("alias"),
             ) && text(alias, source) != "_"
             {
-                uses.names
-                    .insert(text(alias, source).to_string(), under(text(path, source)));
+                uses.bind(text(alias, source).to_string(), under(text(path, source)));
             }
         }
         "scoped_use_list" => {
@@ -1389,7 +1574,7 @@ fn parse_use_tree(
                 .last()
                 .filter(|name| !matches!(name.as_str(), "self" | "super" | "crate"))
             {
-                uses.names.insert(name.clone(), path.clone());
+                uses.bind(name.clone(), path.clone());
             }
         }
     }
@@ -1500,6 +1685,23 @@ pub fn extract_rust_file(
     content: &str,
     opts: &RustExtractOptions<'_>,
 ) -> Extracted {
+    extract_rust_file_with_test_context(file_path, content, opts, false)
+}
+
+pub(super) fn extract_rust_file_in_test_module(
+    file_path: &str,
+    content: &str,
+    opts: &RustExtractOptions<'_>,
+) -> Extracted {
+    extract_rust_file_with_test_context(file_path, content, opts, true)
+}
+
+fn extract_rust_file_with_test_context(
+    file_path: &str,
+    content: &str,
+    opts: &RustExtractOptions<'_>,
+    test_only_module: bool,
+) -> Extracted {
     if !file_path.ends_with(".rs") {
         return Extracted::default();
     }
@@ -1525,6 +1727,8 @@ pub fn extract_rust_file(
         module_override,
         ownership,
     } = *opts;
+    let test_only_module =
+        test_only_module || has_inner_test_cfg_attribute(tree.root_node(), source.as_bytes());
     let self_module = module_override
         .map(str::to_string)
         .unwrap_or_else(|| module_path(file_path, unit));
@@ -1539,6 +1743,7 @@ pub fn extract_rust_file(
         watchlist,
         self_module: self_module.clone(),
         unit,
+        test_only_module,
         out: BTreeSet::new(),
         ownership: collector,
         skipped: 0,
@@ -2742,6 +2947,136 @@ fn t_fire() { assert_eq!(fire(1), 2, "fake_call() is prose"); }"#,
     }
 
     #[test]
+    fn turbofish_calls_keep_the_same_targets_inside_and_outside_assertions() {
+        for body in [
+            "checked::<u8>(1); x.read::<u8>(); Bar::make::<u8>();",
+            r#"assert_eq!(checked::<u8>(1), x.read::<u8>(), "fake::<u8>()");
+               assert!(Bar::make::<u8>());"#,
+        ] {
+            let source = format!("#[test] fn direct() {{ {body} }}");
+            let out = run("tests/public.rs", &source);
+            let tested = edges_of(&out, "tested_by");
+            for want in ["checked", "@method:read", "@method:Bar:make"] {
+                assert!(
+                    tested.iter().any(|args| args[0] == want),
+                    "{body}: {tested:?}"
+                );
+            }
+            for wrong in ["read", "make", "fake", "u8"] {
+                assert!(
+                    !tested.iter().any(|args| args[0] == wrong),
+                    "{body}: {tested:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn imported_calls_keep_their_origin_in_tests() {
+        let out = run(
+            "tests/public.rs",
+            "use std::hint::black_box; use crate::api::check as verify;
+             #[test] fn direct() { assert!(verify(black_box(true))); black_box(false); }",
+        );
+        let tested = edges_of(&out, "tested_by");
+        for want in ["@extern:std::hint:black_box", "@path:rust:crate::api:check"] {
+            assert!(tested.iter().any(|args| args[0] == want), "{tested:?}");
+        }
+        assert!(!tested.iter().any(|args| args[0] == "black_box"));
+    }
+
+    #[test]
+    fn a_test_can_import_a_private_binding_from_its_parent() {
+        let out = run(
+            "src/fixtures.rs",
+            "use super::api::extract;
+             #[cfg(test)] mod tests {
+                 use super::extract;
+                 #[test] fn direct() { extract(); }
+             }",
+        );
+        let tested = edges_of(&out, "tested_by");
+        assert_eq!(tested[0][0], "@path:rust:crate::api:extract");
+    }
+
+    #[test]
+    fn a_callable_value_is_not_a_call_to_the_import_it_shadows() {
+        let out = run(
+            "src/lib.rs",
+            "use crate::api::risk as verify;
+             fn parameter(verify: fn()) { verify(); }
+             fn closure() { let _f = |verify: fn()| verify(); }
+             fn local() { let verify = || true; verify(); assert!(verify()); }
+             fn pattern(pair: (fn(), u8)) { let (verify, _) = pair; verify(); }
+             fn direct() { verify(); }",
+        );
+        assert_eq!(
+            edges_of(&out, "calls"),
+            vec![vec!["rust:crate::direct", "@path:rust:crate::api:risk"]]
+        );
+    }
+
+    #[test]
+    fn local_items_and_destructured_callbacks_shadow_named_imports() {
+        let out = run(
+            "src/lib.rs",
+            "use crate::api::check as verify;
+             struct Callbacks { verify: fn() }
+             fn parameter((verify, _): (fn(), u8)) { verify(); }
+             fn shorthand(c: Callbacks) { let Callbacks { verify } = c; verify(); }
+             fn item() { verify(); fn verify() {} }
+             fn direct() { verify(); }",
+        );
+        assert_eq!(
+            edges_of(&out, "calls"),
+            vec![vec!["rust:crate::direct", "@path:rust:crate::api:check"]]
+        );
+    }
+
+    #[test]
+    fn calling_an_import_in_a_match_guard_does_not_bind_its_name() {
+        let out = run(
+            "src/lib.rs",
+            "use crate::api::check as verify;
+             fn dispatch(v: Option<u8>) -> bool {
+                 match v { Some(x) if verify(x) => true, _ => false }
+             }",
+        );
+        assert_eq!(callees(&out), ["@path:rust:crate::api:check"]);
+    }
+
+    #[test]
+    fn imports_remain_visible_before_and_outside_local_bindings() {
+        let out = run(
+            "src/lib.rs",
+            "use crate::api::choose;
+             fn initializer() { let choose = choose(); choose(); }
+             fn conditional() { if let Some(choose) = choose() { choose(); } }
+             fn alternative(x: Option<fn()>) {
+                 if let Some(choose) = x { choose(); } else { choose(); }
+             }
+             fn iteration() { for choose in choose() { choose(); } }
+             fn block() { { let choose = || {}; choose(); } choose(); }",
+        );
+        let calls = edges_of(&out, "calls");
+        for caller in [
+            "initializer",
+            "conditional",
+            "alternative",
+            "iteration",
+            "block",
+        ] {
+            assert!(
+                calls
+                    .iter()
+                    .any(|args| args[0] == format!("rust:crate::{caller}")
+                        && args[1] == "@path:rust:crate::api:choose"),
+                "{caller}: {calls:?}"
+            );
+        }
+    }
+
+    #[test]
     fn a_non_test_function_does_not_create_coverage() {
         let out = run("src/a.rs", "fn helper() { fire(); }");
         assert!(edges_of(&out, "tested_by").is_empty());
@@ -2777,6 +3112,69 @@ fn t_fire() { assert_eq!(fire(1), 2, "fake_call() is prose"); }"#,
     }
 
     #[test]
+    fn inner_cfg_test_at_file_root_reclassifies_helpers_and_keeps_test_entry() {
+        let out = run(
+            "src/a.rs",
+            "#![cfg(test)]\nfn helper() { fire(); }\n#[test] fn actual() { helper(); }",
+        );
+        let helper = "rust:crate::a::helper";
+        let actual = "rust:crate::a::actual";
+        assert!(
+            edges_of(&out, "rust_test_helper")
+                .iter()
+                .any(|row| row.iter().map(String::as_str).eq([helper]))
+        );
+        assert!(
+            !edges_of(&out, "defines_fn")
+                .iter()
+                .any(|row| row.get(1).is_some_and(|id| id == helper))
+        );
+        assert!(
+            edges_of(&out, "defines_test")
+                .iter()
+                .any(|row| row.get(1).is_some_and(|id| id == actual))
+        );
+    }
+
+    #[test]
+    fn inner_cfg_test_inline_module_keeps_production_sibling() {
+        let out = run(
+            "src/a.rs",
+            "fn production() {}\nmod tests { #![cfg(test)] fn helper() { fire(); } #[test] fn actual() { helper(); } }",
+        );
+        assert!(edges_of(&out, "defines_fn").iter().any(|row| {
+            row.get(1)
+                .is_some_and(|id| id == "rust:crate::a::production")
+        }));
+        assert!(edges_of(&out, "rust_test_helper").iter().any(|row| {
+            row.first()
+                .is_some_and(|id| id == "rust:crate::a::tests::helper")
+        }));
+        assert!(!edges_of(&out, "defines_fn").iter().any(|row| {
+            row.get(1)
+                .is_some_and(|id| id == "rust:crate::a::tests::helper")
+        }));
+        assert!(edges_of(&out, "defines_test").iter().any(|row| {
+            row.get(1)
+                .is_some_and(|id| id == "rust:crate::a::tests::actual")
+        }));
+    }
+
+    #[test]
+    fn mixed_inner_cfg_does_not_assume_test_only() {
+        let out = run(
+            "src/a.rs",
+            "#![cfg(any(test, feature = \"diagnostics\"))]\nfn helper() {}",
+        );
+        assert!(
+            edges_of(&out, "defines_fn")
+                .iter()
+                .any(|row| row.get(1).is_some_and(|id| id == "rust:crate::a::helper"))
+        );
+        assert!(edges_of(&out, "rust_test_helper").is_empty());
+    }
+
+    #[test]
     fn a_cfg_test_module_function_counts_as_a_test() {
         let src = "#[cfg(test)]\nmod tests {\n #[test]\n fn t() { fire(); }\n}";
         let out = run("src/a.rs", src);
@@ -2800,12 +3198,10 @@ fn t_fire() { assert_eq!(fire(1), 2, "fake_call() is prose"); }"#,
         let out = run("src/a.rs", src);
         assert!(edges_of(&out, "defines_fn").is_empty(), "{:?}", out.edges);
         assert!(edges_of(&out, "calls_api").is_empty(), "{:?}", out.edges);
+        assert!(edges_of(&out, "defines_test").is_empty(), "{:?}", out.edges);
         assert_eq!(
-            edges_of(&out, "defines_test"),
-            vec![vec![
-                "src/a.rs".to_string(),
-                "rust:crate::a::tests::write".to_string()
-            ]]
+            edges_of(&out, "rust_test_helper"),
+            vec![vec!["rust:crate::a::tests::write".to_string()]]
         );
         assert!(
             edges_of(&out, "tested_by")

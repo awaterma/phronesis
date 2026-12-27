@@ -35,6 +35,65 @@ fn doc_with_fn(name: &str, file: &str, count: u64, branches: &str) -> LlvmCovDoc
     serde_json::from_str(&json).expect("synthetic llvm-cov doc")
 }
 
+fn doc_with_functions(file: &str, entries: &[(&str, u64, u64, u64)]) -> LlvmCovDocument {
+    let functions = entries
+        .iter()
+        .map(|(name, count, start, end)| {
+            serde_json::json!({
+                "name": name,
+                "count": count,
+                "regions": [[start, 0, end, 1, count, 0, 0, 0]],
+                "branches": [],
+                "filenames": [file],
+            })
+        })
+        .collect::<Vec<_>>();
+    serde_json::from_value(serde_json::json!({"data": [{"functions": functions}]}))
+        .expect("synthetic llvm-cov document")
+}
+
+#[test]
+fn collector_keeps_executed_generic_specialization_and_rejects_non_sites() {
+    let root = tempfile::tempdir().unwrap();
+    let rel = "crates/generic/src/lib.rs";
+    std::fs::create_dir_all(root.path().join(rel).parent().unwrap()).unwrap();
+    let source = "pub fn unpack<T>(item: Option<T>) -> T {\n    item.expect(\"present\")\n}\n\npub fn untouched<T>(item: Option<T>) -> T {\n    item.expect(\"other\")\n}\n\npub fn control() -> u8 { 41 }\n\nmod nested {\n    pub fn unpack<T>(item: Option<T>) -> T { item.expect(\"nested\") }\n}\n";
+    std::fs::write(root.path().join(rel), source).unwrap();
+
+    // This exact symbol came from the compiler-provided cargo-llvm-cov export.
+    let specialization = "_RINvCsdxUzXw0zITO_7generic6unpackINtNtCs1AhsD0INetT_5alloc3vec3VecINtNtCs2CqrNpCrSUr_4core6option6OptionhEEEB2_";
+    let docs = vec![(
+        "calls_specialization".to_string(),
+        doc_with_functions(
+            rel,
+            &[
+                (specialization, 1, 1, 3),
+                ("_RINvCsdxUzXw0zITO_7generic9untouchedpEB2_", 0, 5, 7),
+                ("generic::control", 0, 9, 9),
+                ("generic::nested::unpack", 0, 11, 13),
+                ("generic::unpack::{closure#0}", 1, 1, 3),
+                ("generic::unpack::<Vec<Option<u8>>", 1, 1, 3),
+                ("<alloc::vec::Vec<core::option::Option<u8>>>", 1, 1, 3),
+            ],
+        ),
+    )];
+    let records = collect_from_documents(root.path(), &"b".repeat(40), &docs).unwrap();
+
+    assert_eq!(
+        records.len(),
+        1,
+        "only the named executed generic site survives: {records:?}"
+    );
+    assert_eq!(
+        records[0].region, "fn:crates/generic/src/lib.rs::unpack",
+        "the region map's exact site identity must be retained"
+    );
+    assert_eq!(records[0].file, rel);
+    assert_eq!(records[0].test, "calls_specialization");
+    assert_eq!(records[0].start_line, 1);
+    assert_eq!(records[0].end_line, 3);
+}
+
 #[test]
 fn collector_emits_the_region_map_anchor_for_the_fixture_branch() {
     let root = tempfile::tempdir().unwrap();
@@ -71,6 +130,26 @@ fn collector_emits_the_region_map_anchor_for_the_fixture_branch() {
         "branch:crates/phronesis-mcp/src/fixture-src/sample.rs::safe_divide:cd6054b02dde",
         "{branch:?}"
     );
+}
+
+#[test]
+fn collector_keeps_rebuild_modules_without_crediting_build_scripts() -> anyhow::Result<()> {
+    let root = tempfile::tempdir()?;
+    std::fs::create_dir_all(root.path().join("crates/sample/src/sync"))?;
+    let mut docs = Vec::new();
+    for file in [
+        "crates/sample/src/sync/rebuild.rs",
+        "crates/sample/src/sync/build.rs",
+        "crates/sample/build.rs",
+    ] {
+        std::fs::write(root.path().join(file), "pub fn scan() {}\n")?;
+        docs.push(("sample::scans".into(), doc_with_fn("scan", file, 1, "[]")));
+    }
+
+    let records = collect_from_documents(root.path(), &"c".repeat(40), &docs)?;
+    let regions: Vec<_> = records.iter().map(|hit| hit.region.as_str()).collect();
+    assert_eq!(regions, ["fn:crates/sample/src/sync/rebuild.rs::scan"]);
+    Ok(())
 }
 
 #[test]

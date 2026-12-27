@@ -179,7 +179,7 @@ See `crates/phronesis/src/{alpha,beta,production,network}.rs`.
 | `metrics` | Render Prometheus metrics from `.phronesis/log.jsonl` (one scrape to stdout or `--out FILE`, or a standalone `--listen` exporter serving `/metrics`) |
 | `audit` | Scan whole tree for rule violations |
 | `trend` | Debt-over-time from audit snapshots |
-| `graph rebuild\|query\|status\|ownership` | Structural code-graph helpers: rebuild the derived `.phronesis/graph.jsonl` (rebuild after `git checkout`, `git mv`, or rebase), query by relation, check whether it matches disk, and explain indexed Rust ownership evidence |
+| `graph rebuild\|query\|status\|ownership\|evidence` | Structural code-graph helpers: rebuild the derived `.phronesis/graph.jsonl` (rebuild after `git checkout`, `git mv`, or rebase), query by relation, check whether it matches disk, explain Rust ownership, and inspect [test evidence](docs/reference/TEST-EVIDENCE.md) for an exact function ID |
 | `confidence` | Confidence band + grounded signals for the open work unit |
 | `toolchains` | List active toolchain definitions (built-in + project) with ID, source, match patterns, and active signal refinements |
 | `signal <name> <outcome>` / `signal ingest --command <cmd> --output <file> [--exit N]` | Record a bare verdict or parse saved output through the active toolchain definitions; ingest refuses when nothing parses |
@@ -278,8 +278,10 @@ value, and allowed values. Valid verbs and phases live in `ACTION_VERBS` /
 | `function_removed(?file, ?name)` | Function removed in diff |
 | `import_added(?file, ?target)` | Import introduced |
 | `import_removed(?file, ?target)` | Import removed |
-| `test_exists_for(?name)` | Test function exists |
-| `no_test_for(?name)` | No test found |
+| `test_exists_for(?name)` | The hook found the new function name in the source or a conventional sibling test file |
+| `no_test_for(?name)` | New function name missing from the source and conventional sibling test files checked by the hook |
+| `no_direct_test(?fn)` | No direct `tested_by` edge in the graph |
+| `no_test_evidence(?fn)` | Fresh graph, no test path or current observed hit for a production function. Computed on demand for hooks and audit. |
 | `function_returns_result_string(?file, ?fn)` | Rust AST: return type is `Result<_, String>` |
 
 Project-defined predicates can be emitted by sandboxed Rhai providers under
@@ -326,7 +328,7 @@ changed Python file, `change_imports(rel, module)` /
 | `guard` | Opt-in, not part of `base`. Five rules protecting Phronesis's own governance files: block writing or committing a protected path, block a shell command that writes `.phronesis`/`.claude`/`phr-mcp` state, warn on a path outside the project, warn on an untested commit. Scaffolds `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`) — see diff-anchored governance below. |
 | `confidence` | Confidence-band gate over grounded build/test/known-bug signals; ships advisory gate rules over a governed `git commit` |
 | `journey` | Ships no starter rules; scaffolds `.phronesis/journey.json` for project-defined cross-call taggers |
-| `structural` (alias `graph`) | Rules over the code graph: a production function calling a panicking API with no direct test, and import cycles |
+| `structural` (alias `graph`) | Warns about import cycles and risky calls in production functions with no available test evidence |
 | `context` | Token-aware durable context; ships no rules |
 | `none` | Empty rules array (hooks still wired) |
 
@@ -606,7 +608,7 @@ ship matching toolchain defs (merge-if-absent) through `phr-mcp init`.
 # emitted identities always match what hydration will join.
 phr-mcp coverage collect                     # run machinery tests in isolation
 phr-mcp coverage collect --from-dir /tmp/x   # normalize already-collected JSONs
-phr-mcp coverage collect --allow-dirty       # stamp HEAD despite a modified tree (warns)
+phr-mcp coverage collect --allow-dirty       # allow tracked changes, label their hits +unverified
 phr-mcp coverage import <export.jsonl>       # import a normalized export
 phr-mcp coverage collect --tool pytest-cov --emit-script --out /tmp/cov  # emit Python per-test lcov collection for a devcontainer
 phr-mcp coverage import --format lcov-dir --tool coverage.py /tmp/cov  # verify manifest revision/digests and import
@@ -624,8 +626,11 @@ phr-mcp coverage select                      # relevant tests for changed region
 `collect` (with or without `--from-dir`) stamps HEAD on every record, so it
 refuses — exit 1, naming the files, nothing written — when tracked files
 differ from HEAD, staged or unstaged. Untracked files and `.phronesis/` tool
-state are ignored. Commit or stash first; `--allow-dirty` proceeds with a
-warning. `select` lists a test under `coverage_observation` only for regions
+state are ignored. Commit or stash first. When `--allow-dirty` overrides
+tracked changes, the collector warns and labels hits `+unverified`. The same
+applies to LCOV and JaCoCo directory imports. Such hits cannot suppress
+a missing evidence warning even after the original files are restored.
+`select` lists a test under `coverage_observation` only for regions
 the store saw it hit; statically reached regions appear under `static_reach`,
 so one test can have an entry of each kind. Hits imported at a revision
 other than HEAD are listed under `coverage_observation_stale` (and never
@@ -863,6 +868,7 @@ The `phr-mcp serve` command exposes these tools:
 | `audit_codebase` | Scan project for violations | `{ "per_rule": [...] }` |
 | `get_debt_trend` | Get debt-over-time from audit snapshots | `{ "trend": [...] }` |
 | `query_code_graph` | Query structural graph relations | `{ "results": [...] }` |
+| `get_test_evidence` | Look up an exact function ID | `{ "schema_version": 1, "function": "...", "function_status": "...", "graph": {...}, "coverage": {...}, "evidence": [...] }` |
 | `get_code_graph_status` | Inspect graph freshness, generation, and binding state | `{ "status": "fresh|stale|outdated|missing", ... }` |
 | `rebuild_code_graph` | Rebuild the server-rooted derived graph and reconcile bindings | `{ "status": "fresh", "generation": N, ... }` |
 | `list_language_packs` | List built-in and installed starter language packs (same inventory as `phr-mcp pack list --json`) | `CallToolResult` |
@@ -954,6 +960,7 @@ If a change breaks the wire format (JSON schema for MCP tools, disk format for r
 | `audit_codebase` | Scan project for violations |
 | `get_stats` | Per-rule activity summary |
 | `get_code_graph_status` | Inspect graph freshness and binding state |
+| `get_test_evidence` | Explain direct calls, static paths, binary reach and recorded execution |
 | `rebuild_code_graph` | Rebuild graph state without shell access |
 
 ---

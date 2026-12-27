@@ -68,7 +68,7 @@ fn stderr(out: &Output) -> String {
 fn collect_on_clean_tree_imports_without_warning() {
     let root = repo();
     let from = exports();
-    let out = collect(root.path(), from.path(), &[]);
+    let out = collect(root.path(), from.path(), &["--allow-dirty"]);
     assert!(
         out.status.success(),
         "clean collect failed: {}",
@@ -82,6 +82,41 @@ fn collect_on_clean_tree_imports_without_warning() {
         !stderr(&out).contains("--allow-dirty"),
         "clean tree must not warn: {}",
         stderr(&out)
+    );
+    let store = std::fs::read_to_string(root.path().join(".phronesis/coverage.jsonl"))
+        .expect("coverage store");
+    assert!(store.contains("\"tool\":\"cargo-llvm-cov\""), "{store}");
+    assert!(
+        !store.contains("cargo-llvm-cov+unverified"),
+        "clean collection with an implicit clean-tree check must stay verified: {store}"
+    );
+}
+
+#[test]
+fn from_dir_collection_preserves_a_preexisting_export_file() {
+    let root = repo();
+    let from = exports();
+    let export = root.path().join(".phronesis/coverage-export.jsonl");
+    std::fs::create_dir_all(export.parent().expect("export parent")).expect("state directory");
+    let original = b"leave this unrelated export alone\n";
+    std::fs::write(&export, original).expect("preexisting export");
+
+    let out = collect(root.path(), from.path(), &[]);
+    assert!(
+        out.status.success(),
+        "collection should import generated records: {}",
+        stderr(&out)
+    );
+    assert_eq!(
+        std::fs::read(&export).expect("preexisting export remains"),
+        original,
+        "generated collection must not replace or remove an unrelated external export"
+    );
+    let records = std::fs::read_to_string(root.path().join(".phronesis/coverage.jsonl"))
+        .expect("coverage records");
+    assert!(
+        records.contains("fn:crates/app/src/lib.rs::safe_divide"),
+        "{records}"
     );
 }
 
@@ -157,4 +192,10 @@ fn collect_allow_dirty_proceeds_with_warning() {
     let err = stderr(&out);
     assert!(err.contains("warning"), "must warn: {err}");
     assert!(err.contains(REL), "warning must name the dirty path: {err}");
+    let store = std::fs::read_to_string(root.path().join(".phronesis/coverage.jsonl"))
+        .expect("coverage store");
+    assert!(
+        store.contains("\"tool\":\"cargo-llvm-cov+unverified\""),
+        "allowed dirty collection must mark every hit unverified: {store}"
+    );
 }

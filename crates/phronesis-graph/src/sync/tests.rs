@@ -389,6 +389,54 @@ fn a_graph_built_under_an_older_identity_format_is_not_fresh() {
 }
 
 #[test]
+fn a_graph_with_pre_shadowing_import_hints_needs_a_rebuild() {
+    let d = project();
+    write(
+        d.path(),
+        "src/lib.rs",
+        "pub fn risk() {}
+         #[cfg(test)] mod tests {
+             use super::risk as check;
+             #[test] fn local() { let check = || (); check(); }
+         }",
+    );
+    rebuild(d.path()).expect("build graph");
+    let mut index = load_index(&index_path(d.path())).expect("load index");
+    assert_eq!(check_freshness(d.path(), &index), Freshness::Fresh);
+    // The same bytes could have credited `risk` under the first version
+    // of named-import resolution.
+    index.format = 24;
+    assert_eq!(
+        check_freshness(d.path(), &index),
+        Freshness::Outdated {
+            found: 24,
+            expected: GRAPH_FORMAT
+        }
+    );
+}
+
+#[test]
+fn pre_buffer_resolution_graph_requires_rebuild_even_when_disk_matches() {
+    let d = project();
+    write(d.path(), "src/lib.rs", "#[cfg(test)] mod support;");
+    write(d.path(), "src/support.rs", "mod leaf;");
+    write(d.path(), "src/support/leaf.rs", "fn helper() {}");
+    rebuild(d.path()).expect("build graph");
+    let mut index = load_index(&index_path(d.path())).expect("load index");
+    assert_eq!(check_freshness(d.path(), &index), Freshness::Fresh);
+    // Format 27 could hash the new buffer while resolving the test gate
+    // from disk. Matching file hashes alone cannot validate those links.
+    index.format = 27;
+    assert_eq!(
+        check_freshness(d.path(), &index),
+        Freshness::Outdated {
+            found: 27,
+            expected: GRAPH_FORMAT,
+        }
+    );
+}
+
+#[test]
 fn an_index_that_describes_nothing_is_never_reported_as_outdated() {
     // A project that has never built a graph has format 0 too; calling
     // that a migration would demand a rebuild of an empty graph.
@@ -1222,6 +1270,29 @@ fn a_method_in_a_path_qualified_impl_resolves_its_self_calls() {
                 .collect::<Vec<_>>()
         );
     }
+}
+
+#[test]
+fn conflicting_imports_are_counted_for_calls_and_direct_tests() {
+    let d = project();
+    write(
+        d.path(),
+        "src/lib.rs",
+        "mod a { pub fn run() {} }
+         mod b { pub fn run() {} }
+         #[cfg(unix)] use a::run as check;
+         #[cfg(not(unix))] use b::run as check;
+         pub fn entry() { check(); }
+         #[cfg(test)] mod tests {
+             use super::check;
+             #[test] fn exercise() { check(); }
+         }",
+    );
+    let outcome = rebuild(d.path()).expect("rebuild");
+    assert_eq!((outcome.unresolved_calls, outcome.ambiguous_calls), (0, 2));
+    assert_eq!(outcome.per_file_resolution["src/lib.rs"], (0, 2));
+    assert!(!has(d.path(), "calls"));
+    assert!(!has(d.path(), "tested_by"));
 }
 
 #[test]

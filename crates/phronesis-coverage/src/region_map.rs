@@ -47,6 +47,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use tree_sitter::{Node, Parser};
 
+mod async_body;
+pub(crate) use async_body::{AsyncFunctionBodySite, extract_async_function_body_sites};
+
 /// The importer's identifier cap (`validate_identifier_field`).
 pub const MAX_REGION_ID_BYTES: usize = 256;
 
@@ -284,6 +287,14 @@ pub struct FunctionSite {
     pub end_line: u64,
 }
 
+/// A Rust function site paired with the graph walk's identity for that AST
+/// site. The region path retains trait qualification and encoded segments;
+/// the graph path follows Scope::qualify (trait qualification omitted).
+pub struct RustFunctionSite {
+    pub region: FunctionSite,
+    pub graph_item_path: String,
+}
+
 impl FunctionSite {
     pub fn region_id(&self, file: &str) -> String {
         function_region_id(file, &self.item_path)
@@ -343,9 +354,12 @@ fn compute_anchor(condition: &str) -> String {
 /// children, so walking up from each of N sibling items is O(N²).
 struct Visit<'t> {
     node: Node<'t>,
+    source: &'t str,
     /// Item path of the node itself plus every enclosing scope, outermost
     /// first.
     scopes: std::rc::Rc<Vec<String>>,
+    /// Module and impl scopes used by the structural graph identity.
+    graph_scopes: std::rc::Rc<Vec<String>>,
     /// Id of the innermost enclosing named `function_item`, excluding the
     /// node itself.
     enclosing_fn: Option<usize>,
@@ -354,17 +368,30 @@ struct Visit<'t> {
 /// Depth-first collection of every node — `root.children()` alone only
 /// visits top-level items, and `if_expression`s live inside function bodies.
 /// Returned in source order (by start byte), which the ordinals rely on.
-fn all_nodes<'t>(root: Node<'t>, source: &str) -> Vec<Visit<'t>> {
+fn all_nodes<'t>(root: Node<'t>, source: &'t str) -> Vec<Visit<'t>> {
     let mut out = Vec::new();
-    let mut stack = vec![(root, std::rc::Rc::new(Vec::new()), None)];
-    while let Some((node, parent_scopes, enclosing_fn)) = stack.pop() {
+    let mut stack = vec![(
+        root,
+        std::rc::Rc::new(Vec::new()),
+        std::rc::Rc::new(Vec::new()),
+        None,
+    )];
+    while let Some((node, parent_scopes, parent_graph_scopes, enclosing_fn)) = stack.pop() {
         let scopes = match scope_segment(node, source) {
             Some(segment) => {
                 let mut v = Vec::clone(&parent_scopes);
                 v.push(segment);
                 std::rc::Rc::new(v)
             }
-            None => parent_scopes,
+            None => std::rc::Rc::clone(&parent_scopes),
+        };
+        let graph_scopes = match graph_scope_segment(node, source) {
+            Some(segment) => {
+                let mut v = Vec::clone(&parent_graph_scopes);
+                v.push(segment);
+                std::rc::Rc::new(v)
+            }
+            None => std::rc::Rc::clone(&parent_graph_scopes),
         };
         let child_fn = if is_named_function(node) {
             Some(node.id())
@@ -372,11 +399,18 @@ fn all_nodes<'t>(root: Node<'t>, source: &str) -> Vec<Visit<'t>> {
             enclosing_fn
         };
         for child in node.children(&mut node.walk()) {
-            stack.push((child, std::rc::Rc::clone(&scopes), child_fn));
+            stack.push((
+                child,
+                std::rc::Rc::clone(&scopes),
+                std::rc::Rc::clone(&graph_scopes),
+                child_fn,
+            ));
         }
         out.push(Visit {
             node,
+            source,
             scopes,
+            graph_scopes,
             enclosing_fn,
         });
     }
@@ -424,6 +458,20 @@ fn scope_segment(node: Node, source: &str) -> Option<String> {
     }
 }
 
+/// The structural graph ignores trait-item scope and trait qualification on
+/// impls, but retains inline modules and the impl type's exact source text.
+fn graph_scope_segment(node: Node, source: &str) -> Option<String> {
+    let field = |name: &str| {
+        node.child_by_field_name(name)
+            .and_then(|n| n.utf8_text(source.as_bytes()).ok())
+    };
+    match node.kind() {
+        "mod_item" => field("name").map(str::to_string),
+        "impl_item" => field("type").map(str::to_string),
+        _ => None,
+    }
+}
+
 fn parse(source: &str) -> Result<tree_sitter::Tree> {
     let mut parser = Parser::new();
     parser
@@ -434,13 +482,31 @@ fn parse(source: &str) -> Result<tree_sitter::Tree> {
 
 /// Function sites keyed by tree-sitter node id, so branch sites can name
 /// their enclosing function by the same (ordinal-disambiguated) item path.
-fn function_sites_by_node(visits: &[Visit]) -> Vec<(usize, FunctionSite)> {
+fn function_sites_by_node(visits: &[Visit]) -> Vec<(usize, FunctionSite, String)> {
     let mut raw = Vec::new();
-    for Visit { node, scopes, .. } in visits {
+    for Visit {
+        node,
+        source,
+        scopes,
+        graph_scopes,
+        ..
+    } in visits
+    {
         if !is_named_function(*node) {
             continue;
         }
         let base = scopes.join("::");
+        let graph_name = node
+            .child_by_field_name("name")
+            .and_then(|name| name.utf8_text(source.as_bytes()).ok());
+        let graph_item_path = graph_name.map_or_else(String::new, |name| {
+            let prefix = graph_scopes.join("::");
+            if prefix.is_empty() {
+                name.to_string()
+            } else {
+                format!("{prefix}::{name}")
+            }
+        });
         let start_line = node.start_position().row as u64 + 1;
         let body_start_line = node
             .child_by_field_name("body")
@@ -454,12 +520,13 @@ fn function_sites_by_node(visits: &[Visit]) -> Vec<(usize, FunctionSite)> {
                 body_start_line,
                 end_line: node.end_position().row as u64 + 1,
             },
+            graph_item_path,
         ));
     }
-    assign_function_ordinals(raw.iter().map(|(_, site)| site.clone()).collect())
+    assign_function_ordinals(raw.iter().map(|(_, site, _)| site.clone()).collect())
         .into_iter()
         .zip(raw)
-        .map(|(site, (id, _))| (id, site))
+        .map(|(site, (id, _, graph_item_path))| (id, site, graph_item_path))
         .collect()
 }
 
@@ -500,7 +567,7 @@ pub fn extract_function_sites(source: &str) -> Result<Vec<FunctionSite>> {
     let tree = parse(source)?;
     Ok(function_sites_by_node(&all_nodes(tree.root_node(), source))
         .into_iter()
-        .map(|(_, site)| site)
+        .map(|(_, site, _)| site)
         .collect())
 }
 
@@ -605,21 +672,62 @@ pub fn extract_branch_sites(source: &str) -> Result<Vec<BranchSite>> {
     extract_sites(source).map(|(_, branches)| branches)
 }
 
-/// Function and branch sites from one parse and one tree walk.
+/// Function and branch sites from one Rust parse and ancestry walk.
+pub fn extract_rust_region_sites(source: &str) -> Result<(Vec<FunctionSite>, Vec<BranchSite>)> {
+    extract_sites(source)
+}
+
+/// The collector and observation reader must agree on which functions
+/// require evidence of body execution. Comments and async blocks do not
+/// make the surrounding function asynchronous.
+fn has_async_modifier(node: Node<'_>) -> bool {
+    node.kind() == "function_modifiers"
+        && node
+            .children(&mut node.walk())
+            .any(|child| child.kind() == "async")
+}
+
 fn extract_sites(source: &str) -> Result<(Vec<FunctionSite>, Vec<BranchSite>)> {
+    let sites = extract_rust_observation_sites(source)?;
+    Ok((
+        sites
+            .functions
+            .into_iter()
+            .map(|site| site.region)
+            .collect(),
+        sites.branches,
+    ))
+}
+
+/// Rust source identities and the coverage item paths that require evidence
+/// of async body execution. Branches share their enclosing item's eligibility.
+pub struct RustObservationSites {
+    pub functions: Vec<RustFunctionSite>,
+    pub branches: Vec<BranchSite>,
+    pub async_items: HashSet<String>,
+}
+
+/// Resolve async modifiers alongside the graph and region paths in one parse.
+pub fn extract_rust_observation_sites(source: &str) -> Result<RustObservationSites> {
     let tree = parse(source)?;
     let visits = all_nodes(tree.root_node(), source);
     let function_sites = function_sites_by_node(&visits);
     let functions: HashMap<usize, &str> = function_sites
         .iter()
-        .map(|(id, site)| (*id, site.item_path.as_str()))
+        .map(|(id, site, _)| (*id, site.item_path.as_str()))
         .collect();
     let mut ordinals: HashMap<(String, String), u32> = HashMap::new();
-    let mut sites = Vec::new();
+    let mut branches = Vec::new();
+    let mut async_items = HashSet::new();
     for &Visit {
         node, enclosing_fn, ..
     } in &visits
     {
+        if has_async_modifier(node)
+            && let Some(&item) = node.parent().and_then(|parent| functions.get(&parent.id()))
+        {
+            async_items.insert(item.to_owned());
+        }
         if node.kind() != "if_expression" {
             continue;
         }
@@ -635,7 +743,7 @@ fn extract_sites(source: &str) -> Result<(Vec<FunctionSite>, Vec<BranchSite>)> {
             .entry((function.clone(), anchor.clone()))
             .or_insert(0);
         *ordinal += 1;
-        sites.push(BranchSite {
+        branches.push(BranchSite {
             function,
             anchor,
             ordinal: *ordinal,
@@ -643,8 +751,18 @@ fn extract_sites(source: &str) -> Result<(Vec<FunctionSite>, Vec<BranchSite>)> {
             end_line: node.end_position().row as u64 + 1,
         });
     }
-    let function_sites = function_sites.into_iter().map(|(_, site)| site).collect();
-    Ok((function_sites, sites))
+    let function_sites = function_sites
+        .into_iter()
+        .map(|(_, region, graph_item_path)| RustFunctionSite {
+            region,
+            graph_item_path,
+        })
+        .collect();
+    Ok(RustObservationSites {
+        functions: function_sites,
+        branches,
+        async_items,
+    })
 }
 
 /// One step of the LCS walk: a matched pair (old line, new line), a

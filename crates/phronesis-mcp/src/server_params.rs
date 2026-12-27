@@ -323,6 +323,12 @@ pub struct SubmitSuggestionParams {
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct GetTestEvidenceParams {
+    /// Exact canonical function identity.
+    pub function: String,
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct QueryCodeGraphParams {
     /// Relation to match, e.g. `tested_by`, `defines_fn`, `imports`,
     /// `no_direct_test`, `in_cycle`, `calls_api`, `file_type`,

@@ -55,9 +55,11 @@ SHA-256 digests of every resolved covered source:
 Record these values when producing coverage, using the exact tested source.
 Import before editing, then make the change, rebuild the graph and select tests.
 The manifest is an integrity check, not a cryptographic attestation of test
-execution. `--allow-dirty` permits a dirty tree but does not relax digest checks.
-`--no-manifest` is an explicit escape hatch that labels evidence unverified;
-unverified evidence does not remove functions from the fresh-evidence gap list.
+execution. `--allow-dirty` permits a dirty tree and keeps digest checks in
+place. If tracked files differ, the importer labels the resulting hits
+`+unverified`. The `--no-manifest` option always adds this label. Unverified
+hits leave gaps in the fresh-evidence list and cannot suppress a missing
+test evidence warning.
 
 A report containing only zero hits currently produces no hit records and is
 rejected by the existing importer. Missing evidence remains missing; this is not

@@ -46,6 +46,7 @@ cargo run -- decision new <slug>  # Scaffold in the configured private store, or
 cargo run -- graph rebuild        # Rescan every Rust file into .phronesis/graph.jsonl (resync after git checkout/rebase)
 cargo run -- graph query [relation] [args...]  # Query the graph by relation and positional arguments (`*` is a wildcard in any position; omitting the relation lists the vocabulary); --json for JSON output, --limit caps rows (0 = no limit)
 cargo run -- graph query tested_by fire_all_consequences  # Example: tests covering a function, by bare name (a literal arg also matches a trailing `::` segment of a qualified ID)
+cargo run -- graph evidence '<canonical function ID>' --json  # Static paths and current per-test hits
 cargo run -- graph status         # Does the code graph still match the working tree?
 cargo run -- graph ownership <fn> # Grouped Rust ownership evidence for a function (or glob): sites, spans, relationships, evidence level/provider, type & MIR availability, and the limit of each claim. Evidence with stated limits — never proof. Opt-in via `[ownership.rust]` in `.phronesis/graph.toml`.
 cargo run -- doctor --host claude # Read-only setup diagnostics; host trust remains a separate observation
@@ -530,12 +531,16 @@ The packs are composable and **independent**:
   preserves each subject's latest grounded outcome.
 - `journey` — project-defined taggers + journey_* aggregator facts (cross-call temporal predicates)
 - `structural` (alias `graph`) — rules over the code graph
-  (SPEC-triple-store-rete). Warns on a production function that calls a
-  panicking API with no direct test, and on a module in an import cycle.
+  (SPEC-triple-store-rete). Warns about import cycles and risky calls in
+  production functions with no available test evidence. Check the exact
+  function ID with `graph evidence` or MCP `get_test_evidence`. See the
+  [report and rule migration guide](../../docs/reference/TEST-EVIDENCE.md).
   `init` builds `.phronesis/graph.jsonl` for you; the `PostToolUse` sensor
   keeps it current thereafter. Edits that bypass the hook (`git checkout`,
-  rebase, shell edits) mark the graph stale, which downgrades these rules to
-  warnings until `phr-mcp graph rebuild`. Every hooked document save triggers
+  rebase, shell edits) can leave a stale graph. Other structural blocks
+  become warnings while stale. The host withholds `no_test_evidence`
+  until a fresh graph is available. Run `phr-mcp graph rebuild` to refresh it.
+  Every hooked document save triggers
   a complete graph rebuild; `on_save` remains available as a lower-level
   incremental API for explicit callers and performance comparisons. Rust,
   Python, TypeScript, Swift, and Java produce

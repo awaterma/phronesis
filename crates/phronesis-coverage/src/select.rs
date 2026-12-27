@@ -41,6 +41,12 @@ const COVERAGE_OBSERVATION_STALE: &str = "coverage_observation_stale";
 /// Evidence label for a region a test reaches only via a graph edge.
 const STATIC_REACH: &str = "static_reach";
 
+/// Remove the evidence trust marker only for rendering a runner command.
+/// Trust checks must continue to inspect the original tool string.
+fn command_tool(tool: &str) -> &str {
+    tool.strip_suffix("+unverified").unwrap_or(tool)
+}
+
 /// One selected test with its evidence kind and justifying regions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectedTest {
@@ -287,6 +293,11 @@ pub fn select_with_provider(
         .unwrap_or_default();
 
     if static_available {
+        let rust_test_helpers: BTreeSet<String> = edges
+            .iter()
+            .filter(|edge| edge.p == "rust_test_helper" && edge.a.len() == 1)
+            .map(|edge| edge.a[0].clone())
+            .collect();
         // A graph function reaches a changed region only when the graph
         // defines it in the region's own file under the same name. Leaf
         // name alone would pair `other.rs::gamma` with a test of
@@ -336,14 +347,10 @@ pub fn select_with_provider(
         }
 
         for edge in &edges {
-            let (test, func) = match edge.p.as_str() {
-                // tested_by: [function, test]
-                "tested_by" if edge.a.len() == 2 => (&edge.a[1], &edge.a[0]),
-                // test_reaches: [test, function]
-                "test_reaches" if edge.a.len() == 2 => (&edge.a[0], &edge.a[1]),
-                _ => continue,
+            let Some((test, func)) = static_test_entry(edge, &rust_test_helpers) else {
+                continue;
             };
-            let through_main = main_regions.get(func.as_str()).into_iter().flatten();
+            let through_main = main_regions.get(func).into_iter().flatten();
             for region in reached(func).into_iter().chain(through_main.copied()) {
                 add_entry(&mut by_test, test, STATIC_REACH, region);
             }
@@ -361,13 +368,12 @@ pub fn select_with_provider(
                         .collect();
                     let reaches: BTreeMap<&str, BTreeSet<&str>> = {
                         let mut map: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-                        for edge in edges
-                            .iter()
-                            .filter(|edge| edge.p == "test_reaches" && edge.a.len() == 2)
-                        {
-                            map.entry(edge.a[1].as_str())
-                                .or_default()
-                                .insert(edge.a[0].as_str());
+                        for edge in edges.iter().filter(|edge| edge.p == "test_reaches") {
+                            if let Some((test, symbol)) =
+                                static_test_entry(edge, &rust_test_helpers)
+                            {
+                                map.entry(symbol).or_default().insert(test);
+                            }
                         }
                         map
                     };
@@ -416,7 +422,7 @@ pub fn select_with_provider(
                 Some(with_tool) => with_tool(
                     &test.test,
                     file,
-                    tools.get(test.test.as_str()).copied().unwrap_or(""),
+                    command_tool(tools.get(test.test.as_str()).copied().unwrap_or("")),
                 ),
                 None => (l.render_command)(&test.test, file),
             });
@@ -490,6 +496,23 @@ fn no_coverage_footer(files: &[String]) -> String {
 
 fn unsupported_dynamic_footer(files: &[String]) -> String {
     files.iter().map(|file| format!("{file}: executable language-pack source; dynamic coverage collection is unsupported, so selected tests have static reach evidence only.\n")).collect()
+}
+
+/// Return a statically attributed `(test, function)` pair only when its
+/// origin is not a Rust helper. Dynamic coverage observations are assembled
+/// separately and are intentionally outside this filter.
+fn static_test_entry<'a>(
+    edge: &'a Edge,
+    rust_test_helpers: &BTreeSet<String>,
+) -> Option<(&'a str, &'a str)> {
+    let (test, function) = match edge.p.as_str() {
+        // tested_by: [function, test]
+        "tested_by" if edge.a.len() == 2 => (&edge.a[1], &edge.a[0]),
+        // test_reaches: [test, function]
+        "test_reaches" if edge.a.len() == 2 => (&edge.a[0], &edge.a[1]),
+        _ => return None,
+    };
+    (!rust_test_helpers.contains(test)).then_some((test.as_str(), function.as_str()))
 }
 
 /// Whether the changed function region `region` is the function named
@@ -800,3 +823,100 @@ mod evaluated_tests {
         assert_eq!(no_coverage_footer(&[]), "");
     }
 }
+
+#[cfg(test)]
+mod static_helper_selection_tests {
+    use super::*;
+    use std::process::Command;
+
+    fn git(root: &Path, args: &[&str]) {
+        let output = Command::new("git")
+            .current_dir(root)
+            .args([
+                "-c",
+                "user.name=selector-test",
+                "-c",
+                "user.email=selector-test@example.invalid",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .expect("git command");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[test]
+    fn static_selection_excludes_helper_origins_and_keeps_real_test_paths() {
+        let root = tempfile::tempdir().expect("fixture root");
+        std::fs::create_dir_all(root.path().join("src")).expect("src dir");
+        std::fs::write(
+            root.path().join("Cargo.toml"),
+            "[package]\nname = \"selection\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .expect("manifest");
+        let initial = "pub fn checked() -> u32 { Some(1).expect(\"present\") }\n\
+                       pub fn uncalled() -> u32 { Some(3).expect(\"not called\") }\n\
+                       #[cfg(test)]\n\
+                       mod checks {\n\
+                           fn bridge() { super::checked(); }\n\
+                           fn dead() { super::uncalled(); }\n\
+                           #[test]\n\
+                           fn real() { self::bridge(); }\n\
+                           #[test]\n\
+                           fn bridge_control() { super::checked(); }\n\
+                       }\n";
+        let source_path = root.path().join("src/lib.rs");
+        std::fs::write(&source_path, initial).expect("initial source");
+        git(root.path(), &["init", "-q"]);
+        git(root.path(), &["add", "Cargo.toml", "src/lib.rs"]);
+        git(root.path(), &["commit", "-qm", "initial source"]);
+
+        let changed = initial
+            .replace("Some(1)", "Some(2)")
+            .replace("Some(3)", "Some(4)");
+        std::fs::write(&source_path, &changed).expect("changed source");
+        phronesis_graph::sync::rebuild(root.path()).expect("fresh test graph");
+
+        let graph = graph_store::load(&graph_store::graph_path(root.path())).expect("graph");
+        assert!(graph.iter().any(|edge| {
+            edge.p == "tested_by"
+                && edge.a == ["rust:selection::checked", "rust:selection::checks::bridge"]
+        }));
+        assert!(graph.iter().any(|edge| {
+            edge.p == "test_reaches"
+                && edge.a == ["rust:selection::checks::real", "rust:selection::checked"]
+        }));
+        assert!(graph.iter().any(|edge| {
+            edge.p == "rust_test_helper" && edge.a == ["rust:selection::checks::dead"]
+        }));
+
+        let selection = select(root.path(), None).expect("select changed functions");
+        assert!(
+            selection.static_reach_available,
+            "{:?}",
+            selection.static_note
+        );
+        let static_tests = selection
+            .tests
+            .iter()
+            .filter(|test| test.evidence == STATIC_REACH)
+            .map(|test| test.test.as_str())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            static_tests,
+            BTreeSet::from([
+                "rust:selection::checks::bridge_control",
+                "rust:selection::checks::real",
+            ])
+        );
+    }
+}
+
+#[cfg(test)]
+#[path = "select/unverified_runner_selection_tests.rs"]
+mod unverified_runner_selection_tests;

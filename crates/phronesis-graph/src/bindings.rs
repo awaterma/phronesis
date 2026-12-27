@@ -569,6 +569,10 @@ mod tests {
         entries.extend(super::super::sync::builtin_pack_hashes(
             &crate::NoopPackGraphProvider,
         ));
+        entries.insert(
+            super::super::sync::RUST_MODULE_CONTEXT_INDEX_KEY.to_string(),
+            super::super::sync::hash_content(""),
+        );
         super::super::sync::save_index(
             &super::super::sync::index_path(dir.path()),
             &super::super::sync::Index {

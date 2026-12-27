@@ -40,7 +40,7 @@ pub mod rust {
     use crate::region_map::FunctionSite;
 
     pub fn is_wanted_source(rel: &str) -> bool {
-        rel.contains("/src/") && !rel.contains("/src/bin/") && !rel.ends_with("build.rs")
+        rel.contains("/src/") && !rel.contains("/src/bin/") && !rel.ends_with("/build.rs")
     }
 
     /// The llvm-cov path never consults `hit_sites`; a Rust row takes no
