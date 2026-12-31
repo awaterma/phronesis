@@ -144,7 +144,7 @@ This is not a general patch engine. Schema-authored fixtures protect the
 documented contract; captured payloads must be promoted separately with honest
 provenance.
 
-For multi-file patches, evaluate every changed file and combine results: any block wins; otherwise any warning wins. Log one action event per Codex call with a `files` array (while retaining `file` for single-file compatibility); append one journey record per affected path because tags/modules are path-based.
+For multi-file patches, evaluate every changed file and combine results: any block wins; otherwise any warning wins. Log one action event per Codex call with a `files` array (while retaining `file` for single-file compatibility); append one journey record per affected path because tags/modules are path-based. Shell commands get one record. Taggers see the same path, extension, and shell-command facts as under the other hosts (`journey::tagger::call_facts`).
 
 ### Codex output
 

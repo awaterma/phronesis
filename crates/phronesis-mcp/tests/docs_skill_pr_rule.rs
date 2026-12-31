@@ -149,3 +149,50 @@ fn a_docs_check_from_an_earlier_session_does_not_count() {
     session(root.path(), "two");
     assert_eq!(reminders(root.path(), CREATE), 1);
 }
+
+/// Runs one Codex hook event and reports whether it printed the reminder.
+fn codex_reminds(root: &Path, event: &str, command: &str) -> bool {
+    let payload = serde_json::json!({
+        "hook_event_name": event,
+        "session_id": "codex",
+        "tool_name": "Bash",
+        "tool_input": { "command": command },
+        "tool_response": "ok"
+    });
+    let mut child = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
+        .args(["codex-hook", event])
+        .current_dir(root)
+        .env("PHRONESIS_PROJECT_ROOT", root)
+        .env_remove("PHRONESIS_NO_JOURNEY")
+        .env_remove("PHRONESIS_NO_ACTION_LOG")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(payload.to_string().as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!stdout.contains("deny"), "advisory only: {stdout}");
+    stdout.contains(REMINDER)
+}
+
+#[test]
+fn codex_docs_check_satisfies_the_reminder() {
+    let root = project();
+    assert!(codex_reminds(root.path(), "PreToolUse", CREATE));
+    codex_reminds(root.path(), "PostToolUse", CHECK);
+    assert!(!codex_reminds(root.path(), "PreToolUse", CREATE));
+    codex_reminds(root.path(), "PostToolUse", CREATE);
+    assert!(codex_reminds(root.path(), "PreToolUse", CREATE));
+}

@@ -43,8 +43,9 @@ Known limits:
 
 - Pull requests opened on the website, through an MCP tool, or on a machine
   without the hooks are not seen. Neither are later pushes to an open one.
-- The Codex adapter does not evaluate command taggers, so under Codex the first
-  rule warns on every pull request, even after the check has run.
+- Under Codex the rules need a Phronesis release later than 0.44.0. Older
+  Codex adapters did not evaluate command taggers, so there the first rule
+  warns on every pull request, even after the check has run.
 - Documentation edited after the check does not renew the reminder.
 
 Reviewed presets live in `config/phronesis/rules.json` and
@@ -57,5 +58,5 @@ first and then the two rules: a rule that names an undefined tagger
 
 Agents are reminded at the moment a pull request is opened, once per pull
 request. Review still decides whether the documentation is right. Making the
-rules blocking would need the Codex gap closed first, because every pull
-request opened there would be refused.
+rules blocking is a separate decision: the evidence is a proxy, and older
+Codex adapters would refuse every pull request.

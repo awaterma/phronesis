@@ -186,137 +186,29 @@ pub(super) async fn journey_record_post(
     journey::journal::append(&project_root, &record).ok();
 }
 
-/// Build the common point-in-time facts the tagger evaluates against. Mirrors
-/// `assert_common_facts` but produces a `Vec<Fact>` for the throwaway network
-/// the tagger builds; no async I/O. Includes `file_path`, `file_path_matches`
-/// for each path component, `file_extension_is`, `new_content_contains` for
-/// the literal command/content, and — for command tools (`Bash` /
-/// `run_shell_command`) — one `bash_command_matches:<pattern>` fact for
-/// every pattern in `cfg`'s tagger `when` clauses that regex-matches the
-/// command. Same shape `check_bash_command_patterns` in `hook_facts.rs`
-/// uses for top-level rules: the engine matches on `args[0] == pattern`,
-/// so the synthetic fact has to carry the pattern, not the command.
+/// The facts this host's taggers evaluate against: the shared set from
+/// `journey::tagger::call_facts` plus the literal content being written.
 fn tagger_facts(
     payload: &HookPayload,
     tool_name: &str,
     file_path: &str,
     cfg: &journey::tagger::TaggerConfig,
 ) -> Vec<Fact> {
-    let mut facts: Vec<Fact> = Vec::new();
-    facts.push(Fact {
-        id: "file_path".to_string(),
-        predicate: "file_path".to_string(),
-        args: vec![file_path.to_string()],
-        timestamp: 0,
-        source: Some("hook".to_string()),
-    });
-    for part in file_path.split('/') {
-        if !part.is_empty() {
-            facts.push(Fact {
-                id: crate::fact_id::fact_id("file_path_matches", &[part]),
-                predicate: "file_path_matches".to_string(),
-                args: vec![part.to_string()],
-                timestamp: 0,
-                source: Some("hook".to_string()),
-            });
-        }
-    }
-    if let Some(ext) = file_path
-        .rsplit_once('.')
-        .map(|(_, e)| e.to_ascii_lowercase())
-    {
-        facts.push(Fact {
-            id: crate::fact_id::fact_id("file_extension_is", &[&ext]),
-            predicate: "file_extension_is".to_string(),
-            args: vec![ext],
-            timestamp: 0,
-            source: Some("hook".to_string()),
-        });
-    }
-    if let Some(content) = super::extract_new_content(payload, tool_name) {
+    let content = super::extract_new_content(payload, tool_name);
+    let command = content
+        .as_deref()
+        .filter(|_| matches!(tool_name, "Bash" | "run_shell_command"));
+    let mut facts = journey::tagger::call_facts(cfg, file_path, command);
+    if let Some(content) = content {
         facts.push(Fact {
             id: "new_content".to_string(),
             predicate: "new_content".to_string(),
-            args: vec![content.clone()],
+            args: vec![content],
             timestamp: 0,
             source: Some("hook".to_string()),
         });
-        // For command tools, walk the tagger config's `when` clauses (and
-        // nested `or` clauses) collecting every `bash_command_matches`
-        // pattern, then regex-match each against the command. One synthetic
-        // fact per match — the engine's equality matcher binds on the
-        // pattern in `args[0]`.
-        if matches!(tool_name, "Bash" | "run_shell_command") {
-            let patterns = collect_tagger_bash_patterns(cfg);
-            for pattern in patterns {
-                let re = match regex::Regex::new(&pattern) {
-                    Ok(re) => re,
-                    Err(e) => {
-                        eprintln!(
-                            "phronesis: WARNING — invalid bash_command_matches regex in tagger '{}': {}",
-                            pattern, e
-                        );
-                        continue;
-                    }
-                };
-                if re.is_match(&content) {
-                    facts.push(Fact {
-                        id: crate::fact_id::fact_id("bash_command_matches", &[&pattern]),
-                        predicate: "bash_command_matches".to_string(),
-                        args: vec![pattern],
-                        timestamp: 0,
-                        source: Some("hook".to_string()),
-                    });
-                }
-            }
-        }
     }
     facts
-}
-
-/// Walk every tagger entry's `when` clauses (and any nested `or` clauses)
-/// in `cfg`, collecting the `args[0]` of every `bash_command_matches`
-/// predicate. Deterministic and de-duped: same pattern referenced by N
-/// taggers contributes one entry. Returns the patterns in first-seen
-/// order; callers regex-match each one against the command text.
-fn collect_tagger_bash_patterns(cfg: &journey::tagger::TaggerConfig) -> Vec<String> {
-    let mut seen = std::collections::HashSet::new();
-    let mut out: Vec<String> = Vec::new();
-    for entry in &cfg.taggers {
-        for clause in &entry.when {
-            collect_bash_patterns_from_value(clause, &mut seen, &mut out);
-        }
-    }
-    out
-}
-
-/// Recursive walker: an `or` clause holds an array of nested clauses;
-/// any other single-key object whose key is `bash_command_matches`
-/// contributes its string value. Anything else (other predicates, non-
-/// object values, malformed shapes) is silently skipped — taggers
-/// authored against unrelated predicates are not our problem here.
-fn collect_bash_patterns_from_value(
-    value: &serde_json::Value,
-    seen: &mut std::collections::HashSet<String>,
-    out: &mut Vec<String>,
-) {
-    let Some(obj) = value.as_object() else { return };
-    for (key, val) in obj {
-        if key == "or" {
-            if let Some(arr) = val.as_array() {
-                for nested in arr {
-                    collect_bash_patterns_from_value(nested, seen, out);
-                }
-            }
-            continue;
-        }
-        if key == "bash_command_matches"
-            && let Some(pat) = val.as_str()
-            && seen.insert(pat.to_string())
-        {
-            out.push(pat.to_string());
-        }
-    }
 }
 
 #[cfg(test)]
