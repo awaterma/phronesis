@@ -115,6 +115,8 @@ phr-mcp confidence        # Confidence band + grounded signals
 phr-mcp drift             # Guidance/rule gaps (`--source wiki`, memory, claude_md, code)
 phr-mcp decision new <s>  # Scaffold an ADR page
 phr-mcp seal status|reset # Inspect or reset the sealed runtime state (opt-in, diff-anchored governance)
+phr-mcp log status|verify|push # Inspect, verify or push the git-anchored action log (opt-in)
+phr-mcp graph evidence <id> # Test evidence for one canonical function ID
 ```
 
 ## MCP wire protocol (rmcp 2.1)
@@ -122,7 +124,7 @@ phr-mcp seal status|reset # Inspect or reset the sealed runtime state (opt-in, d
 `phr-mcp serve` negotiates `initialize` by echoing the client's requested
 `protocolVersion` verbatim for any version rmcp 2.1 knows about, including
 `2024-11-05` and the current `2025-11-25`; an unrecognized request falls
-back to the server default instead. `tools/list` reports 42 tools. Schemas
+back to the server default instead. `tools/list` reports 43 tools. Schemas
 generated from Rust parameter types declare JSON Schema draft 2020-12;
 parameterless tools use an empty object schema without a `$schema` key.
 Relative to the pre-2.1 SDK, the
