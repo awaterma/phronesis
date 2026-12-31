@@ -15,6 +15,50 @@
       "then": {
         "warn": "Use TDD for features and bug fixes: write a focused behavioral/regression test first, run it and observe the intended failure, make the smallest implementation change to pass, then refactor with tests green. Preserve red/green evidence; tests added afterward are not test-first development. This reminder does not verify test chronology."
       }
+    },
+    {
+      "id": "warn-docs-skill-before-pr",
+      "phase": "pre",
+      "priority": 35,
+      "when": [
+        {
+          "bash_command_code_matches": "(?:^|[;&|(\\n]\\s*)(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*gh\\s+(?:pr\\s+(?:create|new)(?:\\s|$)|api\\s[^;&|]*?/pulls[\\\"']?(?:\\s|$))"
+        },
+        {
+          "bash_command_code_matches": "gh\\s+pr\\s+(?:create|new)|title=|--input|\\bPOST\\b"
+        },
+        {
+          "__script__": "facts_count('journey_seen', ['docs-check','s']) == 0"
+        }
+      ],
+      "then": {
+        "warn": "Run the maintain-phronesis-docs skill (.agents/skills/maintain-phronesis-docs/SKILL.md) for every pull request and include the documentation changes it calls for. No scripts/check-docs.sh run is recorded in this session. That command is the skill's final check; seeing it does not prove the skill was followed."
+      }
+    },
+    {
+      "id": "warn-docs-skill-for-next-pr",
+      "phase": "pre",
+      "priority": 35,
+      "when": [
+        {
+          "bash_command_code_matches": "(?:^|[;&|(\\n]\\s*)(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*gh\\s+(?:pr\\s+(?:create|new)(?:\\s|$)|api\\s[^;&|]*?/pulls[\\\"']?(?:\\s|$))"
+        },
+        {
+          "bash_command_code_matches": "gh\\s+pr\\s+(?:create|new)|title=|--input|\\bPOST\\b"
+        },
+        {
+          "journey_seen": [
+            "docs-check",
+            "s"
+          ]
+        },
+        {
+          "__script__": "facts_count('journey_filtered_since_ge', ['docs-check','pr-open','1']) >= 1"
+        }
+      ],
+      "then": {
+        "warn": "Run the maintain-phronesis-docs skill (.agents/skills/maintain-phronesis-docs/SKILL.md) for every pull request and include the documentation changes it calls for. A pull request was already opened since the last recorded scripts/check-docs.sh run, so this one needs its own. That command is the skill's final check; seeing it does not prove the skill was followed."
+      }
     }
   ]
 }

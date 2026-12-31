@@ -38,6 +38,7 @@ Canonical ADRs live in this directory (`docs/decisions/`). The migration of the 
 - [Warn when production code adds a panic-capable call with no direct test](2026-07-29-untested-risky-call.md)
 
 - [Test-driven development for features and bug fixes](2026-11-23-test-driven-features-and-bugs.md)
+- [Run the documentation skill for every pull request](2026-12-31-docs-skill-before-pull-requests.md)
 
 ## Working with decisions
 
