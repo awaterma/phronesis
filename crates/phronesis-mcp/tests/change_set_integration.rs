@@ -761,6 +761,49 @@ fn parity_staged_mode_change_invalidates_the_unchanged_content_receipt() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn parity_staged_links_deletions_and_unusual_names_can_commit() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let dir = p.root().join("src/app/feature");
+        std::fs::write(dir.join("gone.py"), "x = 1\n").unwrap();
+        git(p.root(), &["add", "-A"]);
+        git(p.root(), &["commit", "-q", "-m", "deletion fixture"]);
+        std::fs::remove_file(dir.join("gone.py")).unwrap();
+        for name in [
+            "with space.py",
+            "caf\u{e9}.py",
+            "\"quoted\".py",
+            "new\nline.py",
+        ] {
+            std::fs::write(dir.join(name), format!("# {name:?}\n")).unwrap();
+        }
+        std::os::unix::fs::symlink("with space.py", dir.join("link.py")).unwrap();
+        std::os::unix::fs::symlink("nowhere", dir.join("dangling.py")).unwrap();
+        git(p.root(), &["add", "-A"]);
+        p.suite();
+        let (blocked, message) = p.pre("git commit -q -m work");
+        assert!(!blocked && message.is_empty(), "{adapter:?}: {message}");
+    }
+}
+
+// Git reports this staged file as clean, but the tested bytes are CRLF and
+// the committed blob is LF. The raw comparison is what refuses it.
+#[test]
+fn parity_staged_file_normalized_by_git_cannot_commit() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let dir = p.root().join("src/app/feature");
+        std::fs::write(dir.join(".gitattributes"), "*.txt text eol=crlf\n").unwrap();
+        std::fs::write(dir.join("plain.py"), "x = 1\n").unwrap();
+        std::fs::write(dir.join("data.txt"), b"one\r\ntwo\r\n").unwrap();
+        git(p.root(), &["add", "-A"]);
+        p.suite();
+        assert_untested_commit(&p, "git commit -q -m work");
+    }
+}
+
 #[test]
 fn parity_unsupported_commit_form_cannot_reuse_a_plain_index_receipt() {
     for adapter in ADAPTERS {

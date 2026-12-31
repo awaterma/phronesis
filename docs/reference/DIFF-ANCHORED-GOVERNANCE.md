@@ -239,7 +239,7 @@ The record in `.phronesis/change-set.json` under `last_test`:
 | `command` | The shell command |
 | `passed` | `true` only when the run passed and did not also fail |
 | `pre_bound` | `true` when the matching pre/post observation bound the receipt |
-| `governance` | Governance-file content digests also checked at promotion |
+| `governance_identity` | Governance-file content digests also checked at promotion |
 | `suite` | whether `test_suite` matched (always `true` without `test_suite`) |
 
 If the identity cannot be observed or differs between matching pre/post

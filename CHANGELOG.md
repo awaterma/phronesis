@@ -43,6 +43,11 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   governance digests, before issuing a receipt; a newer declared-suite
   attempt cannot reuse an older green after zero executions or missing
   evidence. Default policy severities are unchanged.
+  **Migration:** a project that blocks on `change_untested` must now stage
+  first, run the tests, then commit with a literal message. A run made before
+  `git add` no longer counts. Heredoc messages, `-F`, `--amend`, pathspecs and
+  most compound commands are refused and also assert
+  `change_commit_form_unsupported`. The `guard` pack still only warns.
 - **Partial test selection.** Preserve readable changed-source selection
   alongside changed binary/unreadable files and include an explicit
   `unmapped_files` gap so selection is not mistaken for a complete plan.

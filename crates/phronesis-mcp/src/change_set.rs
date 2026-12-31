@@ -33,9 +33,10 @@
 //! are pinned at the first hook call and later changes made outside
 //! Phronesis block every call until a human resolves them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::sync::LazyLock;
 
 use fs2::FileExt;
@@ -546,55 +547,97 @@ fn receipt_identity(_root: &Path, changes: &GitChanges) -> Option<(String, GitId
     Some((tree_digest(root, &changes.paths)?, identity))
 }
 
+/// Object IDs Git would give these working-tree files with no filter applied.
+/// One process serves every path, so no name may hold a line break or start
+/// with a quote. `None` when any file cannot be hashed.
+fn raw_blob_oids(top: &Path, rels: &[&str]) -> Option<Vec<String>> {
+    if rels.is_empty() {
+        return Some(Vec::new());
+    }
+    let mut child = Command::new("git")
+        .args(["hash-object", "--no-filters", "--stdin-paths"])
+        .current_dir(top)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let input = rels.join("\n") + "\n";
+    // Write from another thread: Git answers while it still reads, and a
+    // full pipe on both sides would deadlock.
+    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()).is_ok());
+    let out = child.wait_with_output().ok()?;
+    if !writer.join().unwrap_or(false) || !out.status.success() {
+        return None;
+    }
+    let oids: Vec<String> = std::str::from_utf8(&out.stdout)
+        .ok()?
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    (oids.len() == rels.len()).then_some(oids)
+}
+
 /// In addition to Git's status result, compare each changed staged entry's
 /// raw blob and mode with the actual worktree. This refuses, for example,
 /// a clean-filtered file whose observed bytes differ from the index.
+///
+/// The index is listed once and regular files are hashed in one process, so
+/// a large staged change does not start Git once per file.
 fn staged_paths_match(changes: &GitChanges) -> bool {
-    let root = changes.top.as_path();
-    changes.paths.iter().all(|(kind, rel)| {
-        let Some(out) = git_output(
-            root,
-            &[
-                "--literal-pathspecs",
-                "ls-files",
-                "--stage",
-                "-z",
-                "--",
-                rel,
-            ],
-        ) else {
-            return false;
-        };
-        let path = root.join(rel);
-        if *kind == "deleted" {
-            return out.stdout.is_empty() && is_absent(&path);
-        }
-        let Some((mode, bytes)) = worktree_file(&path) else {
-            return false;
-        };
-        let Some(entry) = out.stdout.strip_suffix(&[0]) else {
-            return false;
-        };
+    let top = changes.top.as_path();
+    let Some(listing) = git_output(top, &["ls-files", "--stage", "-z"]) else {
+        return false;
+    };
+    let mut index: HashMap<&[u8], (&str, &str)> = HashMap::new();
+    for entry in listing.stdout.split(|b| *b == 0).filter(|e| !e.is_empty()) {
         let Some(tab) = entry.iter().position(|b| *b == b'\t') else {
             return false;
         };
-        if &entry[tab + 1..] != rel.as_bytes() {
-            return false;
-        }
         let Ok(fields) = std::str::from_utf8(&entry[..tab]) else {
             return false;
         };
         let mut fields = fields.split_ascii_whitespace();
-        let (Some(index_mode), Some(oid), Some("0"), None) =
+        // A stage other than 0 is an unresolved merge.
+        let (Some(mode), Some(oid), Some("0"), None) =
             (fields.next(), fields.next(), fields.next(), fields.next())
         else {
             return false;
         };
-        let mode_matches =
-            mode == index_mode || (mode == "regular" && matches!(index_mode, "100644" | "100755"));
-        mode_matches
-            && git_output(root, &["cat-file", "blob", oid]).is_some_and(|out| out.stdout == bytes)
-    })
+        index.insert(&entry[tab + 1..], (mode, oid));
+    }
+    let mut regular = Vec::new();
+    let mut expected = Vec::new();
+    for (kind, rel) in &changes.paths {
+        let path = top.join(rel);
+        let entry = index.get(rel.as_bytes());
+        if *kind == "deleted" {
+            if entry.is_some() || !is_absent(&path) {
+                return false;
+            }
+            continue;
+        }
+        let (Some((index_mode, oid)), Some((mode, bytes))) = (entry, worktree_file(&path)) else {
+            return false;
+        };
+        let mode_matches = mode == *index_mode
+            || (mode == "regular" && matches!(*index_mode, "100644" | "100755"));
+        if !mode_matches {
+            return false;
+        }
+        if mode == "120000" || rel.contains(['\n', '\r']) || rel.starts_with('"') {
+            // hash-object would follow a link, and its line-delimited input
+            // cannot spell such a name. Compare these few one at a time.
+            if git_output(top, &["cat-file", "blob", oid]).is_none_or(|out| out.stdout != bytes) {
+                return false;
+            }
+        } else {
+            regular.push(rel.as_str());
+            expected.push(*oid);
+        }
+    }
+    raw_blob_oids(top, &regular).is_some_and(|actual| actual == expected)
 }
 
 /// Legacy stage-all takes raw observed paths and will normalize them only
