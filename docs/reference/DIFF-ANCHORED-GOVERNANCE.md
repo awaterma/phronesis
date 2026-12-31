@@ -55,6 +55,7 @@ does not block the call. Codex exits 0 and renders a block as a structured
 | `test_suite` | regex string | absent | The full suite command, matched against the trimmed command. Absent means every recognised test run is the suite. |
 | `pin_governance` | boolean | `false` | Record and check governance-file digests. |
 | `seal_state` | boolean | `false` | Seal runtime state outside the project. |
+| `git_log` | boolean | `false` | Chain action-log lines into a git branch. See the [git-anchored action log](GIT-LOG.md). |
 
 Globs use the `globset` crate and are matched against the path relative to
 the project root with `/` separators.

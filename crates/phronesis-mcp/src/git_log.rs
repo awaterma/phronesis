@@ -8,16 +8,17 @@
 //!
 //! Opt-in via `"git_log": true` in `.phronesis/scope.json`
 //! ([`crate::change_set::Scope::git_log`]); once a chain ref exists for a
-//! work tree it stays in force even if `scope.json` stops asking (the same
+//! project it stays in force even if `scope.json` stops asking (the same
 //! sticky rule as [`crate::seal`]).
 //!
 //! Public surface for the remote lane (`src/git_log_remote.rs`): [`ref_name`]
-//! (the ref name a work tree's chain uses), [`chain_head`] (the current head
+//! (the ref name a project's chain uses), [`chain_head`] (the current head
 //! commit of a ref), and [`read_chain`] (the whole chain, oldest first,
 //! parsed and validated).
 
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
@@ -32,6 +33,13 @@ const MAX_CAS_RETRIES: u32 = 20;
 /// alone, never of repository content.
 const EMPTY_TREE_SHA1: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const EMPTY_TREE_SHA256: &str = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
+
+/// Every chain branch is this prefix followed by the 16-hex chain id.
+const REF_PREFIX: &str = "refs/heads/phronesis/log-";
+
+/// File in the work tree's git dir holding its random identifier. Git never
+/// copies it to another clone, which is what keeps two clones' chains apart.
+const TREE_ID_FILE: &str = "phronesis-log-id";
 
 /// One kind of difference `verify` can find between `log.jsonl` (plus its
 /// rotated predecessor) and the chain.
@@ -117,16 +125,26 @@ fn is_empty_tree(tree: &str) -> bool {
 #[derive(Debug, Clone)]
 pub enum GitLogError {
     NotAGitWorkTree,
+    /// No entry was ever chained here (or the id file is gone), so this
+    /// project has no branch name yet.
+    NoChain,
     Git(String),
     Io(String),
     CasExhausted,
-    Broken { sha: String, reason: String },
+    Broken {
+        sha: String,
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for GitLogError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             GitLogError::NotAGitWorkTree => write!(f, "not inside a git work tree"),
+            GitLogError::NoChain => write!(
+                f,
+                "no chain has been started here ({TREE_ID_FILE} is absent from the git dir)"
+            ),
             GitLogError::Git(e) => write!(f, "git error: {e}"),
             GitLogError::Io(e) => write!(f, "io error: {e}"),
             GitLogError::CasExhausted => {
@@ -209,62 +227,125 @@ fn requested(root: &Path) -> bool {
     matches!(crate::change_set::load_scope(root), Ok(Some(scope)) if scope.git_log())
 }
 
-/// Read a reference's git dir, without spawning git: resolve `<root>/.git`
-/// (a directory for the main work tree, or a `gitdir: <path>` gitlink file
-/// for a linked one), then the common dir it points to (`commondir` next to
-/// a linked work tree's git dir; itself for the main one). Returns `None`
-/// when `root` plainly is not inside a git work tree at all — callers fall
-/// back to the git-subprocess path in that case.
-fn discover_git_dirs_no_subprocess(root: &Path) -> Option<(PathBuf, PathBuf)> {
-    let mut dir = root.to_path_buf();
+/// Where a project sits in its repository.
+struct GitLayout {
+    /// This work tree's own git dir (for a linked one, `.git/worktrees/<name>`).
+    git_dir: PathBuf,
+    /// The repository's shared git dir, where branches live.
+    common_dir: PathBuf,
+    /// The project root relative to the top of the work tree, `/`-separated;
+    /// empty when they are the same directory.
+    prefix: String,
+}
+
+/// Find a project's git dirs without spawning git: the nearest `.git` at or
+/// above `root` (a directory for the main work tree, or a `gitdir: <path>`
+/// file for a linked one), then the common dir its `commondir` names. `None`
+/// when `root` is not inside a git work tree.
+fn discover_layout(root: &Path) -> Option<GitLayout> {
+    let canon_root = std::fs::canonicalize(root).ok()?;
+    let mut dir = canon_root.clone();
     loop {
         let candidate = dir.join(".git");
-        if candidate.is_dir() {
-            let git_dir = std::fs::canonicalize(&candidate).unwrap_or(candidate);
-            return Some((git_dir.clone(), git_dir));
-        }
-        if candidate.is_file() {
+        let git_dir = if candidate.is_dir() {
+            candidate
+        } else if candidate.is_file() {
             let text = std::fs::read_to_string(&candidate).ok()?;
-            let raw = text.trim().strip_prefix("gitdir:")?.trim();
-            let raw_path = PathBuf::from(raw);
-            let git_dir = if raw_path.is_absolute() {
-                raw_path
-            } else {
-                dir.join(raw_path)
-            };
-            let git_dir = std::fs::canonicalize(&git_dir).unwrap_or(git_dir);
-            let common_dir = match std::fs::read_to_string(git_dir.join("commondir")) {
-                Ok(rel) => {
-                    let rel = rel.trim();
-                    let p = PathBuf::from(rel);
-                    let p = if p.is_absolute() { p } else { git_dir.join(p) };
-                    std::fs::canonicalize(&p).unwrap_or(p)
-                }
-                Err(_) => git_dir.clone(),
-            };
-            return Some((git_dir, common_dir));
-        }
-        if !dir.pop() {
+            // `join` keeps an absolute path as it is.
+            dir.join(text.trim().strip_prefix("gitdir:")?.trim())
+        } else if dir.pop() {
+            continue;
+        } else {
             return None;
-        }
+        };
+        let git_dir = std::fs::canonicalize(&git_dir).unwrap_or(git_dir);
+        let common_dir = match std::fs::read_to_string(git_dir.join("commondir")) {
+            Ok(rel) => {
+                let common = git_dir.join(rel.trim());
+                std::fs::canonicalize(&common).unwrap_or(common)
+            }
+            Err(_) => git_dir.clone(),
+        };
+        let prefix = canon_root
+            .strip_prefix(&dir)
+            .ok()?
+            .to_string_lossy()
+            .replace('\\', "/");
+        return Some(GitLayout {
+            git_dir,
+            common_dir,
+            prefix,
+        });
     }
 }
 
-/// This work tree's chain ref name, computed the same way [`ref_name`] does,
-/// but from the filesystem alone — never spawning a subprocess. Used only to
-/// decide whether the chain is sticky-enabled; correctness-critical paths
-/// (`verify`, `try_append`, …) still use the git-subprocess-backed
-/// [`ref_name`].
-fn ref_name_no_subprocess(root: &Path) -> Option<(PathBuf, String)> {
-    let (git_dir, common_dir) = discover_git_dirs_no_subprocess(root)?;
-    if git_dir == common_dir {
-        return Some((common_dir, "refs/heads/phronesis/log".to_string()));
+/// The work tree's identifier, or `None` when there is none yet.
+fn read_tree_id(git_dir: &Path) -> Result<Option<String>, GitLogError> {
+    let path = git_dir.join(TREE_ID_FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(GitLogError::Io(format!("{}: {e}", path.display()))),
+    };
+    let id = text.trim();
+    if id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(Some(id.to_string()))
+    } else {
+        Err(GitLogError::Io(format!(
+            "{} does not hold a chain id",
+            path.display()
+        )))
     }
-    let digest = sha256_hex(&git_dir.to_string_lossy());
-    Some((
-        common_dir,
-        format!("refs/heads/phronesis/log-wt/{}", &digest[..16]),
-    ))
+}
+
+/// A fresh identifier. It has to be unique, not secret: the operating
+/// system seeds each `RandomState`.
+fn new_tree_id() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = Sha256::new();
+    for _ in 0..4 {
+        let word = std::collections::hash_map::RandomState::new()
+            .build_hasher()
+            .finish();
+        hasher.update(word.to_le_bytes());
+    }
+    hasher.update(std::process::id().to_le_bytes());
+    if let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        hasher.update(now.as_nanos().to_le_bytes());
+    }
+    hex(&hasher.finalize())
+}
+
+/// The work tree's identifier, created on first use. The file appears whole
+/// or not at all, and the first of several concurrent writers wins, so two
+/// projects in one work tree always agree on it.
+fn ensure_tree_id(git_dir: &Path) -> Result<String, GitLogError> {
+    if let Some(id) = read_tree_id(git_dir)? {
+        return Ok(id);
+    }
+    let io = |e: std::io::Error| GitLogError::Io(format!("cannot create {TREE_ID_FILE}: {e}"));
+    let mut file = tempfile::NamedTempFile::new_in(git_dir).map_err(io)?;
+    writeln!(file, "{}", new_tree_id()).map_err(io)?;
+    #[cfg(unix)]
+    {
+        // Readable by everyone who can read the repository, like its refs.
+        use std::os::unix::fs::PermissionsExt;
+        file.as_file()
+            .set_permissions(std::fs::Permissions::from_mode(0o644))
+            .map_err(io)?;
+    }
+    if let Err(e) = file.persist_noclobber(git_dir.join(TREE_ID_FILE))
+        && e.error.kind() != std::io::ErrorKind::AlreadyExists
+    {
+        return Err(io(e.error));
+    }
+    read_tree_id(git_dir)?.ok_or(GitLogError::NoChain)
+}
+
+/// The branch for the project at `prefix` in the work tree called `tree_id`.
+fn reference_for(tree_id: &str, prefix: &str) -> String {
+    let digest = sha256_hex(&format!("{tree_id}\n{prefix}"));
+    format!("{REF_PREFIX}{}", &digest[..16])
 }
 
 /// Whether a ref name is present on disk — a loose ref file, or an entry in
@@ -286,12 +367,15 @@ fn ref_exists_on_disk(common_dir: &Path, reference: &str) -> bool {
     })
 }
 
-/// Whether this work tree's chain ref exists right now, decided entirely
+/// Whether this project's chain ref exists right now, decided entirely
 /// from the filesystem (no git subprocess).
 fn ref_exists_no_subprocess(root: &Path) -> bool {
-    match ref_name_no_subprocess(root) {
-        Some((common_dir, reference)) => ref_exists_on_disk(&common_dir, &reference),
-        None => false,
+    let Some(layout) = discover_layout(root) else {
+        return false;
+    };
+    match read_tree_id(&layout.git_dir) {
+        Ok(Some(id)) => ref_exists_on_disk(&layout.common_dir, &reference_for(&id, &layout.prefix)),
+        _ => false,
     }
 }
 
@@ -304,34 +388,29 @@ pub fn enabled(root: &Path) -> bool {
     requested(root) || ref_exists_no_subprocess(root)
 }
 
-/// The ref name a work tree's chain uses: `refs/heads/phronesis/log` for the
-/// main work tree, `refs/heads/phronesis/log-wt/<id>` for a linked one,
-/// where `<id>` is the first 16 hex characters of the SHA-256 of the
-/// canonical path of its git dir (`git rev-parse --absolute-git-dir`). The
-/// ref lives under `refs/heads/*` so a remote configured with
+/// The ref name this project's chain uses: `refs/heads/phronesis/log-<id>`.
+/// `<id>` is the first 16 hex characters of the SHA-256 of the work tree's
+/// random identifier (a file in its git dir, [`TREE_ID_FILE`]) and the
+/// project's path inside the work tree. So every clone, every linked work
+/// tree and every project in a subdirectory has a chain of its own, as each
+/// has a `log.jsonl` of its own, and all of them can push to one remote.
+///
+/// The ref lives under `refs/heads/*` so a remote configured with
 /// `receive.denyNonFastForwards`/`receive.denyDeletes` actually protects it
 /// — those checks apply only to `refs/heads/*`, not to arbitrary refs. The
 /// chain commit's tree is always the empty tree, so nothing ever checks this
-/// branch out or lets it become `HEAD`. `Err` when `root` is not inside a
-/// git work tree.
+/// branch out or lets it become `HEAD`.
+///
+/// Read-only. `Err` when `root` is not inside a git work tree
+/// ([`GitLogError::NotAGitWorkTree`]) or nothing was ever chained there
+/// ([`GitLogError::NoChain`]).
 pub fn ref_name(root: &Path) -> Result<String, GitLogError> {
     if !in_git_work_tree(root) {
         return Err(GitLogError::NotAGitWorkTree);
     }
-    let git_dir = run_git(root, &["rev-parse", "--git-dir"])?;
-    let common_dir = run_git(root, &["rev-parse", "--git-common-dir"])?;
-    let abs = |raw: &str| -> PathBuf {
-        let p = PathBuf::from(raw);
-        let p = if p.is_absolute() { p } else { root.join(p) };
-        std::fs::canonicalize(&p).unwrap_or(p)
-    };
-    if abs(&git_dir) == abs(&common_dir) {
-        return Ok("refs/heads/phronesis/log".to_string());
-    }
-    let abs_git_dir = run_git(root, &["rev-parse", "--absolute-git-dir"])?;
-    let canonical = std::fs::canonicalize(&abs_git_dir).unwrap_or(PathBuf::from(&abs_git_dir));
-    let digest = sha256_hex(&canonical.to_string_lossy());
-    Ok(format!("refs/heads/phronesis/log-wt/{}", &digest[..16]))
+    let layout = discover_layout(root).ok_or(GitLogError::NotAGitWorkTree)?;
+    let id = read_tree_id(&layout.git_dir)?.ok_or(GitLogError::NoChain)?;
+    Ok(reference_for(&id, &layout.prefix))
 }
 
 /// The current head commit of `reference`, or `None` when it does not
@@ -349,11 +428,73 @@ pub fn chain_head(root: &Path, reference: &str) -> Result<Option<String>, GitLog
     ))
 }
 
-/// Parse one commit's parents/tree/message from `git cat-file -p`, without
+/// One `git cat-file --batch` process, asked for commits one at a time, so
+/// reading a chain costs one subprocess however long it is. Parents are
+/// followed from the raw commit objects, never through `git rev-list`, which
+/// would let `.git/info/grafts` or a shallow boundary hide entries.
+struct CommitReader {
+    child: Child,
+    stdin: Option<ChildStdin>,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl CommitReader {
+    fn open(root: &Path) -> Result<Self, GitLogError> {
+        let io = |e: std::io::Error| GitLogError::Io(e.to_string());
+        let mut child = git_command(root)
+            .args(["cat-file", "--batch"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(io)?;
+        let stdin = child.stdin.take();
+        let stdout = BufReader::new(child.stdout.take().expect("piped stdout"));
+        Ok(Self {
+            child,
+            stdin,
+            stdout,
+        })
+    }
+
+    /// The raw content of commit `sha`.
+    fn read(&mut self, sha: &str) -> Result<Vec<u8>, GitLogError> {
+        let io = |e: std::io::Error| GitLogError::Io(format!("git cat-file --batch: {e}"));
+        let stdin = self.stdin.as_mut().expect("open until drop");
+        writeln!(stdin, "{sha}").map_err(io)?;
+        stdin.flush().map_err(io)?;
+        let mut header = String::new();
+        self.stdout.read_line(&mut header).map_err(io)?;
+        // `<sha> commit <size>`, or `<sha> missing`.
+        let fields: Vec<&str> = header.split_whitespace().collect();
+        let [_, "commit", size] = fields[..] else {
+            return Err(GitLogError::Git(format!(
+                "cannot read chain commit {sha}: {}",
+                header.trim()
+            )));
+        };
+        let size: usize = size
+            .parse()
+            .map_err(|_| GitLogError::Git(format!("unexpected reply: {}", header.trim())))?;
+        let mut content = vec![0; size + 1]; // content, then one newline
+        self.stdout.read_exact(&mut content).map_err(io)?;
+        content.pop();
+        Ok(content)
+    }
+}
+
+impl Drop for CommitReader {
+    fn drop(&mut self) {
+        drop(self.stdin.take()); // end of input: git exits
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Split a raw commit object into parents, tree and message, without
 /// validating trailers against the body (that's [`parse_commit`]'s job).
-fn parse_commit_raw(root: &Path, sha: &str) -> Result<(Vec<String>, String, String), GitLogError> {
-    let raw = run_git_raw(root, &["cat-file", "-p", sha])?;
-    let text = String::from_utf8_lossy(&raw).into_owned();
+fn split_commit(raw: &[u8]) -> (Vec<String>, String, String) {
+    let text = String::from_utf8_lossy(raw);
     let lines: Vec<&str> = text.split('\n').collect();
     let mut parents = Vec::new();
     let mut tree = String::new();
@@ -367,8 +508,8 @@ fn parse_commit_raw(root: &Path, sha: &str) -> Result<(Vec<String>, String, Stri
         i += 1;
     }
     i += 1; // skip the blank line separating headers from the message
-    let message = lines[i..].join("\n");
-    Ok((parents, tree, message))
+    let message = lines.get(i..).unwrap_or_default().join("\n");
+    (parents, tree, message)
 }
 
 /// Parse and structurally validate one chain commit: the header line's seq
@@ -378,8 +519,8 @@ fn parse_commit_raw(root: &Path, sha: &str) -> Result<(Vec<String>, String, Stri
 /// non-root commit's parent is, by construction, the previous commit this
 /// chain was walked from in [`read_chain`] — there is no separate "declared
 /// parent" to compare it against.
-fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
-    let (parents, tree, message) = parse_commit_raw(root, sha)?;
+fn parse_commit(sha: &str, raw: &[u8]) -> Result<ChainCommit, GitLogError> {
+    let (parents, tree, message) = split_commit(raw);
     let message = message.trim_end_matches('\n');
     let parts: Vec<&str> = message.splitn(3, "\n\n").collect();
     let broken = |reason: &str| GitLogError::Broken {
@@ -449,6 +590,11 @@ fn parse_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
     })
 }
 
+/// Read and validate the single commit `sha`.
+fn load_commit(root: &Path, sha: &str) -> Result<ChainCommit, GitLogError> {
+    parse_commit(sha, &run_git_raw(root, &["cat-file", "commit", sha])?)
+}
+
 /// The whole chain for `reference`, oldest first, parsed and structurally
 /// validated. A commit that fails validation is still returned (its `seq`
 /// is best-effort, inferred from the previous valid commit) so the caller
@@ -458,17 +604,18 @@ pub fn read_chain(root: &Path, reference: &str) -> Result<Vec<ChainCommit>, GitL
     let Some(head) = chain_head(root, reference)? else {
         return Ok(Vec::new());
     };
-    let mut shas = Vec::new();
+    let mut reader = CommitReader::open(root)?;
+    let mut newest_first = Vec::new();
     let mut cur = Some(head);
     while let Some(sha) = cur {
-        let (parents, _, _) = parse_commit_raw(root, &sha)?;
-        shas.push(sha);
-        cur = parents.into_iter().next();
+        let raw = reader.read(&sha)?;
+        cur = split_commit(&raw).0.into_iter().next();
+        let parsed = parse_commit(&sha, &raw);
+        newest_first.push((sha, parsed));
     }
-    shas.reverse(); // oldest first
-    let mut out = Vec::with_capacity(shas.len());
-    for sha in shas {
-        match parse_commit(root, &sha) {
+    let mut out = Vec::with_capacity(newest_first.len());
+    for (sha, parsed) in newest_first.into_iter().rev() {
+        match parsed {
             Ok(commit) => out.push(commit),
             Err(_) => {
                 let seq = out.last().map(|c: &ChainCommit| c.seq + 1).unwrap_or(1);
@@ -512,60 +659,20 @@ fn empty_tree_for(root: &Path, known_sha_len: Option<usize>) -> Result<&'static 
     }
 }
 
-/// One combined, best-effort `git rev-parse` call covering work-tree
-/// detection, the git-dir/common-dir pair (to tell a main from a linked
-/// work tree), and — optimistically, assuming the main work tree's ref name
-/// — `HEAD` and the chain head, all in a single subprocess. The guessed ref
-/// is simply absent from the result when it is wrong (a linked work tree),
-/// in which case the caller falls back to the slower, always-correct path.
-struct MainProbe {
-    git_dir: String,
-    common_dir: String,
-    head: Option<String>,
-    main_chain_head: Option<String>,
-}
-
-fn probe_main(root: &Path) -> Result<Option<MainProbe>, GitLogError> {
+/// `HEAD` and `reference`'s head, in one subprocess that also confirms
+/// `root` is a work tree. Best effort: git stops at the first name that does
+/// not resolve, so in a repository without commits the chain head reads as
+/// `None` and the caller's compare-and-swap retry looks it up on its own.
+fn probe(root: &Path, reference: &str) -> Result<(Option<String>, Option<String>), GitLogError> {
     let out = git_command(root)
-        .args([
-            "rev-parse",
-            "--is-inside-work-tree",
-            "--git-dir",
-            "--git-common-dir",
-            "HEAD",
-            "refs/heads/phronesis/log",
-        ])
+        .args(["rev-parse", "--is-inside-work-tree", "HEAD", reference])
         .output()
         .map_err(|e| GitLogError::Io(e.to_string()))?;
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     let mut lines = stdout.lines();
     if lines.next() != Some("true") {
-        return Ok(None);
+        return Err(GitLogError::NotAGitWorkTree);
     }
-    let git_dir = lines.next().unwrap_or_default().to_string();
-    let common_dir = lines.next().unwrap_or_default().to_string();
-    let head = lines.next().filter(|s| is_hex_sha(s)).map(str::to_string);
-    let main_chain_head = lines.next().filter(|s| is_hex_sha(s)).map(str::to_string);
-    Ok(Some(MainProbe {
-        git_dir,
-        common_dir,
-        head,
-        main_chain_head,
-    }))
-}
-
-/// `HEAD` and `reference`'s head, in one subprocess (the fallback path for
-/// a linked work tree, where [`probe_main`]'s guessed ref was wrong).
-fn head_and_chain_head(
-    root: &Path,
-    reference: &str,
-) -> Result<(Option<String>, Option<String>), GitLogError> {
-    let out = git_command(root)
-        .args(["rev-parse", "HEAD", reference])
-        .output()
-        .map_err(|e| GitLogError::Io(e.to_string()))?;
-    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-    let mut lines = stdout.lines();
     let head = lines.next().filter(|s| is_hex_sha(s)).map(str::to_string);
     let chain_head = lines.next().filter(|s| is_hex_sha(s)).map(str::to_string);
     Ok((head, chain_head))
@@ -595,7 +702,6 @@ fn commit_tree(
         .stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| GitLogError::Io(e.to_string()))?;
     {
-        use std::io::Write;
         let mut stdin = child.stdin.take().expect("piped stdin");
         stdin
             .write_all(message.as_bytes())
@@ -645,8 +751,8 @@ fn build_message(seq: u64, line: &str, head: &str, rotated: bool) -> String {
 /// caller still holds `.phronesis/log.jsonl`'s file lock, so file order and
 /// chain order agree across concurrent processes.
 ///
-/// The hot (main work tree, no CAS contention) path costs 4 subprocesses:
-/// one combined probe for work-tree/ref-name/HEAD/chain-head, one
+/// The hot (no CAS contention) path costs 4 subprocesses: one combined probe
+/// for work-tree/HEAD/chain-head, one
 /// `cat-file` to read the old head's seq, one `commit-tree`, and one
 /// `update-ref`. The empty tree never costs a subprocess once either HEAD or
 /// a prior chain entry exists to infer the hash algorithm's length from.
@@ -656,18 +762,9 @@ pub fn try_append(
     unix_secs: u64,
     rotated: bool,
 ) -> Result<(), GitLogError> {
-    let probe = probe_main(root)?.ok_or(GitLogError::NotAGitWorkTree)?;
-    let (reference, head, first_old_head) = if probe.git_dir == probe.common_dir {
-        (
-            "refs/heads/phronesis/log".to_string(),
-            probe.head,
-            probe.main_chain_head,
-        )
-    } else {
-        let reference = ref_name(root)?;
-        let (head, chain_head) = head_and_chain_head(root, &reference)?;
-        (reference, head, chain_head)
-    };
+    let layout = discover_layout(root).ok_or(GitLogError::NotAGitWorkTree)?;
+    let reference = reference_for(&ensure_tree_id(&layout.git_dir)?, &layout.prefix);
+    let (head, first_old_head) = probe(root, &reference)?;
     let hash_len = head.as_deref().or(first_old_head.as_deref()).map(str::len);
     let tree = empty_tree_for(root, hash_len)?;
     let project_head = head.unwrap_or_else(|| "none".to_string());
@@ -679,7 +776,7 @@ pub fn try_append(
             None => chain_head(root, &reference)?,
         };
         let seq = match &old_head {
-            Some(sha) => match parse_commit(root, sha) {
+            Some(sha) => match load_commit(root, sha) {
                 Ok(c) => c.seq + 1,
                 Err(_) => read_chain(root, &reference)?
                     .last()
@@ -820,7 +917,21 @@ pub fn verify(root: &Path, log_path: &Path) -> Result<VerifyReport, GitLogError>
             not_applicable: true,
         });
     }
-    let reference = ref_name(root)?;
+    let reference = match ref_name(root) {
+        Ok(reference) => reference,
+        Err(e @ GitLogError::NoChain) => {
+            return Ok(VerifyReport {
+                mismatches: vec![Mismatch {
+                    kind: MismatchKind::RefMissing,
+                    seq: None,
+                    detail: e.to_string(),
+                }],
+                not_on_disk: 0,
+                not_applicable: false,
+            });
+        }
+        Err(e) => return Err(e),
+    };
     let head = chain_head(root, &reference)?;
     let (file_exists, rotated_lines, current_lines) = on_disk_lines(log_path);
     let Some(_head) = head else {
@@ -914,19 +1025,26 @@ pub fn status(root: &Path) -> Result<i32, GitLogError> {
         return Ok(1);
     }
     let opted_in = requested(root);
-    let reference = ref_name(root)?;
-    let head = chain_head(root, &reference)?;
+    let reference = match ref_name(root) {
+        Ok(reference) => Some(reference),
+        Err(GitLogError::NoChain) => None,
+        Err(e) => return Err(e),
+    };
+    let head = match &reference {
+        Some(reference) => chain_head(root, reference)?,
+        None => None,
+    };
     if head.is_none() && !opted_in && !ref_exists_no_subprocess(root) {
         println!("no chain and not opted in (set \"git_log\": true in .phronesis/scope.json)");
         return Ok(1);
     }
-    println!("ref: {reference}");
+    println!("ref: {}", reference.as_deref().unwrap_or("none"));
     match &head {
         Some(sha) => println!("head: {sha}"),
         None => println!("head: none"),
     }
     match &head {
-        Some(sha) => match parse_commit(root, sha) {
+        Some(sha) => match load_commit(root, sha) {
             Ok(c) => {
                 println!("seq: {}", c.seq);
                 println!("opted in: {opted_in}");
@@ -998,9 +1116,24 @@ mod tests {
     }
 
     #[test]
-    fn ref_name_is_the_main_work_tree_ref() {
+    fn the_branch_is_named_on_first_append_and_then_stays() {
         let dir = init_repo();
-        assert_eq!(ref_name(dir.path()).unwrap(), "refs/heads/phronesis/log");
+        assert!(matches!(ref_name(dir.path()), Err(GitLogError::NoChain)));
+        try_append(dir.path(), "{}", 1, true).unwrap();
+        let first = ref_name(dir.path()).unwrap();
+        assert!(first.starts_with(REF_PREFIX), "{first}");
+        try_append(dir.path(), "{}", 2, false).unwrap();
+        assert_eq!(ref_name(dir.path()).unwrap(), first);
+    }
+
+    #[test]
+    fn a_damaged_id_file_is_an_error_not_a_new_chain() {
+        let dir = init_repo();
+        std::fs::write(dir.path().join(".git").join(TREE_ID_FILE), "nonsense").unwrap();
+        assert!(matches!(
+            try_append(dir.path(), "{}", 1, true),
+            Err(GitLogError::Io(_))
+        ));
     }
 
     #[test]
