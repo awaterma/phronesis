@@ -6,18 +6,24 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-31
+
+All nine workspace crates advance from 0.44.0 to 0.45.0 together. This release
+adds function test evidence and evidence-aware structural checks, an opt-in
+git-anchored governance action log, and corrections to Rust test attribution
+and coverage identity.
+
 ### Added
 
-- **Function test evidence.** `phr-mcp graph evidence <function> [--path <root>] [--json]`
+- **Function test evidence ([#207](https://github.com/awaterma/phronesis/pull/207)).** `phr-mcp graph evidence <function> [--path <root>] [--json]`
   and MCP `get_test_evidence` distinguish direct calls, static reach, binary
   reach and current per-test execution. The report includes source status,
   revision and region IDs where available. See [test evidence](docs/reference/TEST-EVIDENCE.md).
-- **Evidence-aware structural checks.** The Rust and TypeScript risky-call
+- **Evidence-aware structural checks ([#207](https://github.com/awaterma/phronesis/pull/207)).** The Rust and TypeScript risky-call
   starters now use `no_test_evidence` in hooks and audit. A stale graph cannot
   establish absence. Hooks limit evidence lookups to the relevant API callers
   when every rule using the new predicate requires that match. Existing
   direct-only rules can still use `no_direct_test`.
-
 - **Git-anchored governance action log, opt-in ([#194](https://github.com/awaterma/phronesis/pull/194)).**
   Setting `"git_log": true` in `.phronesis/scope.json` chains every line
   appended to `.phronesis/log.jsonl` into a hash-chained orphan git branch
@@ -30,7 +36,7 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
-- **Rust test attribution.** The graph now follows explicit generic calls
+- **Rust test attribution ([#207](https://github.com/awaterma/phronesis/pull/207)).** The graph now follows explicit generic calls
   such as `check::<u8>()`, including simple cases in assertions. It resolves
   named imports in their declaring scope, including aliases and private
   imports reached through `super`. Calling a local closure that shadows an
@@ -44,33 +50,33 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   functions with nested generic arguments in LLVM symbols. Rebuild with
   `phr-mcp graph rebuild` after upgrading and refresh the structural
   starters to use the new checks.
-- **Coverage identity.** Match Go receiver methods and Lua functions to
+- **Coverage identity ([#207](https://github.com/awaterma/phronesis/pull/207)).** Match Go receiver methods and Lua functions to
   their recorded regions. Withhold observations when overloads or other
   declarations share a graph ID.
-- **Dirty coverage.** When `--allow-dirty` overrides local changes, Rust
+- **Dirty coverage ([#207](https://github.com/awaterma/phronesis/pull/207)).** When `--allow-dirty` overrides local changes, Rust
   collection and LCOV or JaCoCo directory imports label hits as unverified.
   Restoring the original files can no longer give them credit for a test
   that ran against different code. Selection preserves rerun commands
   for known runners on unverified records.
-- **Rust module updates.** Recognize inner `#![cfg(test)]` gates in files
+- **Rust module updates ([#207](https://github.com/awaterma/phronesis/pull/207)).** Recognize inner `#![cfg(test)]` gates in files
   and inline modules, including their child modules. The incremental
   save API can reuse the existing graph after an ordinary body edit
   when module context is unchanged. It now uses the saved Rust buffer to
   reclassify child modules even when the editor writes the file later.
   This includes the first save of a module with an explicit path. Rebuild
   older graphs to get the updated classification.
-- **Rust async coverage.** The collector checks the file, method and body
+- **Rust async coverage ([#207](https://github.com/awaterma/phronesis/pull/207)).** The collector checks the file, method and body
   location in LLVM exports. Constructing a future alone no longer counts
   as executing it. The evidence query and structural rules disregard older
   `cargo-llvm-cov` hits on async functions, even at an unchanged revision.
   Recollect to refresh them. Ordinary function hits remain eligible.
-- **Rust source paths.** Coverage now retains test hits in modules such as
+- **Rust source paths ([#207](https://github.com/awaterma/phronesis/pull/207)).** Coverage now retains test hits in modules such as
   `rebuild.rs`. The build-script exclusion matches the whole filename
   `build.rs`.
-- **Large Rust collections.** `coverage collect` imports generated records
+- **Large Rust collections ([#207](https://github.com/awaterma/phronesis/pull/207)).** `coverage collect` imports generated records
   directly and preserves an existing scratch export. The 5 MiB limit
   remains in place for external JSONL imports.
-- **Evidence status.** Report the coverage store state independently when
+- **Evidence status ([#207](https://github.com/awaterma/phronesis/pull/207)).** Report the coverage store state independently when
   the graph cannot establish the requested function's identity.
 
 ## [0.44.0] - 2026-12-25
