@@ -604,6 +604,16 @@ async fn assert_pre_content_facts(
     };
     assert_coverage_facts(network, &project_root, rule_predicates, &edited).await?;
     assert_properties_facts(network, &project_root, rule_predicates, &edited).await?;
+    crate::test_first::assert_facts(
+        network,
+        rule_predicates,
+        &crate::test_first::Call {
+            root: &project_root,
+            edited: &edited,
+            command: is_shell(tool_name).then_some(content),
+        },
+    )
+    .await?;
 
     Ok(())
 }

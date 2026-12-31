@@ -11,5 +11,5 @@ Use TDD for features and bug fixes: write a focused behavioral or regression
 test first, run it and observe the intended failure, make the smallest change
 to pass, then refactor while tests stay green. Preserve red/green evidence.
 If implementation preceded the test, say so; retrospective regression checks
-are not test-first development. This source-change reminder does not prove
-that TDD was followed.
+are not test-first development. This reminder does not prove that TDD was
+followed.

@@ -413,9 +413,19 @@ fn check_claude_settings(root: &Path) -> Finding {
 
     let pre = hook_wire(&value, "PreToolUse", "pre-check");
     let post = hook_wire(&value, "PostToolUse", "post-check");
+    let failed = hook_wire(&value, "PostToolUseFailure", "post-check");
 
     if pre.verified && post.verified {
-        if pre.matcher_covers_edits && post.matcher_covers_edits {
+        if pre.matcher_covers_edits && post.matcher_covers_edits && !failed.verified {
+            Finding::new(
+                "host_hooks",
+                Status::Warn,
+                format!(
+                    "{}: `PostToolUseFailure` does not run `phr-mcp post-check`, so commands that exit nonzero, such as failing test runs, are not recorded. The `test-first` pack cannot see a failing test without it. Run `phr-mcp init --hooks-only`.",
+                    path.display()
+                ),
+            )
+        } else if pre.matcher_covers_edits && post.matcher_covers_edits {
             Finding::new(
                 "host_hooks",
                 Status::Ok,

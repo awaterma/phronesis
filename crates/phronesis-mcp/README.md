@@ -88,6 +88,10 @@ for outcome signals.
   bound definition later disappears, a blocking rule warns instead until it
   is reviewed. Prose, attributes, method/namespace calls, and rules with
   `"binds": false` never bind.
+- **Test-first enforcement** — the opt-in `test-first` pack blocks a source
+  edit until a new or changed test has been seen to fail. See the
+  [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/test-first.md)
+  for what counts and what it cannot tell.
 - **Wiki decisions** — ADR-style pages in `docs/decisions/` (canonical;
   `.phronesis/wiki/decisions/` is the legacy location) travel with the repo
   and are scored against rules for coverage.

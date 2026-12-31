@@ -587,6 +587,12 @@ The packs are composable and **independent**:
   protect Phronesis's own governance files, plus a scaffolded
   `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`).
   See *Diff-anchored governance* below.
+- `test-first` (alias `tdd`) — opt-in, not part of `base`.
+  `test-first-edit-needs-red` blocks a source edit until a new or changed test
+  has been seen to fail since the last commit that changed source;
+  `test-first-commit-needs-red` warns when source changed from the shell is
+  committed without one. Evidence: `src/test_first.rs`. Limits: the
+  [test-first guide](../../docs/guides/test-first.md).
 - `none` — empty rules array (hooks still wired)
 
 `base` is shorthand for every language-agnostic pack —
@@ -608,6 +614,8 @@ you actually want.
 `init` writes/merges seven files:
 - `.claude/settings.local.json` — hook config (preserves existing permissions/hooks).
   `PreToolUse`/`PostToolUse` keep the `Edit|Write|MultiEdit|Bash` matcher.
+  `PostToolUseFailure` (matcher `Bash`) also runs `post-check`: Claude Code
+  reports a command that exits nonzero there, not on `PostToolUse`.
   `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `SubagentStart`,
   `SubagentStop`, and `Stop` are registered empty-matcher against
   `phr-mcp claude-hook <Event>` — one adapter for the whole lifecycle

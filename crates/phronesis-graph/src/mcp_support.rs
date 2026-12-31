@@ -32,6 +32,12 @@ pub fn typescript_file_type(file_path: &str) -> &'static str {
 }
 
 /// Hex SHA-256 of `bytes`.
+/// True for a Rust attribute that marks a test (`#[test]`, `#[tokio::test]`)
+/// or gates code on the `test` cfg, outer or inner.
+pub fn is_rust_test_attribute(text: &str) -> bool {
+    crate::extract::is_test_runner_attribute(text) || crate::extract::is_test_cfg_attribute(text)
+}
+
 pub fn sha256_hex(bytes: &[u8]) -> String {
     crate::ownership::extract::hex(&crate::ownership::extract::sha256(bytes))
 }

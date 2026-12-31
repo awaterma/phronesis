@@ -47,7 +47,7 @@ use crate::hook_facts::EditedImage;
 use crate::security;
 
 /// The edited file as found on disk.
-pub(super) enum DiskImage {
+pub(crate) enum DiskImage {
     /// The file does not exist (or lies outside the project root, where it
     /// names no region of this project).
     Missing,
@@ -67,7 +67,7 @@ impl DiskImage {
 }
 
 /// Read `file_path` for region mapping, capped at the hook read limit.
-pub(super) fn read_disk_image(file_path: &str, root: &Path) -> DiskImage {
+pub(crate) fn read_disk_image(file_path: &str, root: &Path) -> DiskImage {
     let path = match security::resolve_safe_path(file_path, root) {
         Ok(p) => p,
         Err(

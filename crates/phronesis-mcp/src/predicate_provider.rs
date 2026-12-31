@@ -150,6 +150,7 @@ pub fn reserved_predicates() -> phronesis_rhai::ReservedPredicates {
         .with_exact(RESERVED_EXACT.iter().copied())
         .with_exact(crate::coverage::hydrate::RELATIONS.iter().copied())
         .with_exact(crate::properties::hydrate::RELATIONS.iter().copied())
+        .with_exact(crate::test_first::RELATIONS)
         .with_exact(crate::graph::hydrate::GRAPH_RELATIONS.iter().copied())
         .with_exact(crate::graph::ownership::OWNERSHIP_RELATIONS.iter().copied())
         .with_exact(crate::context::capsule::ALLOWED_PREDICATES.iter().copied())

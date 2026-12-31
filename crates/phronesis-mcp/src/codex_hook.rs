@@ -93,6 +93,7 @@ struct PatchFile {
     added: String,
     /// `*** Delete File:` — the patch removes this file.
     deleted: bool,
+    change: codex_patch::Change,
 }
 
 #[derive(Debug)]
@@ -869,6 +870,7 @@ async fn evaluate_pre(
             .await
             .map_err(|message| diff_gate_block("change_set", message))?;
     }
+    assert_test_first(&network, &loaded.rules, root, &[], Some(&command)).await?;
     if let Err(error) = crate::predicate_provider::assert_facts(
         &network,
         root,
@@ -886,6 +888,24 @@ async fn evaluate_pre(
     verdict.demote_stale(&stale_graph_rules);
     verdict.block_msgs.extend(violations);
     Ok(verdict.finish_pre(&call, Vec::new()))
+}
+
+async fn assert_test_first(
+    network: &phr::ReteNetwork,
+    rules: &[phr::Rule],
+    root: &Path,
+    edited: &[crate::hook_facts::EditedImage],
+    command: Option<&str>,
+) -> Result<(), CodexDecision> {
+    let call = crate::test_first::Call {
+        root,
+        edited,
+        command,
+    };
+    let predicates = crate::hook_facts::collect_rule_predicates(rules);
+    crate::test_first::assert_facts(network, &predicates, &call)
+        .await
+        .map_err(|error| block_decision(format!("test-first fact assertion failed: {error}")))
 }
 
 /// Content-pattern and bash-command-pattern violations for a command.
@@ -1097,6 +1117,8 @@ async fn evaluate_patch_file(
     if !content.is_empty() {
         assert_patch_content(&network, &loaded.rules, &pf.path, &content).await?;
     }
+    let image = codex_patch::image(pf, |path| crate::hook::read_disk_image(path, root));
+    assert_test_first(&network, &loaded.rules, root, &[image], None).await?;
     // Judge each patch path, including deletes and both sides of a move.
     if let Some(scope) = scope {
         let pre_call = crate::change_set::PreCall {
@@ -1716,10 +1738,17 @@ async fn journal_post(payload: &CodexPayload, file_path: &str, inflight_ts: Opti
             Default::default()
         }
     };
-    let (outcome_tags, subject, command_exit) =
+    let (mut outcome_tags, subject, command_exit) =
         extract_post_outcomes(payload, &root, tool, inflight_ts);
     if tool == "Bash" {
         let command = extract_bash_command(payload);
+        outcome_tags.extend(crate::test_first::run_tag(&crate::test_first::Run {
+            root: &root,
+            command: &command,
+            output: &extract_tool_output_text(payload),
+            exit: command_exit,
+            started: inflight_ts,
+        }));
         crate::change_set::record_test_run(
             &root,
             &test_call(payload, &command),
@@ -2097,6 +2126,7 @@ mod tests {
             path: rel_path.to_string(),
             added: String::new(),
             deleted: false,
+            change: Default::default(),
         };
 
         let evaluation = super::PatchEvaluation {

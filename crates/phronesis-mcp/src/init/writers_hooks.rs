@@ -31,6 +31,17 @@ pub(super) fn write_settings(
         our_entry("phr-mcp post-check"),
     );
 
+    // A command that exits nonzero is a different event in Claude Code.
+    // Without it a failing build or test run is never seen.
+    upsert_hook(
+        &mut settings,
+        "PostToolUseFailure",
+        json!({
+            "matcher": "Bash",
+            "hooks": [{"type":"command","command":"phr-mcp post-check"}]
+        }),
+    );
+
     // Lifecycle + context hooks, all empty-matcher (fire on every event) and
     // all served by one adapter. Command-keyed replacement so a user's own
     // empty-matcher hook on the same event survives `phr-mcp init`.

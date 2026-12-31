@@ -5,6 +5,7 @@
 //! (payload parsing, rule loading, fact helpers, logging) stay here.
 
 mod edit_images;
+pub(crate) use edit_images::{DiskImage, read_disk_image};
 mod journey_record;
 mod lifecycle_wiring;
 mod post;
@@ -69,6 +70,12 @@ pub(super) struct HookPayload {
     /// use `tool_output`. The alias accepts both.
     #[serde(default, alias = "tool_response")]
     pub(super) tool_output: Option<serde_json::Value>,
+    /// Claude Code reports a failed tool call as `PostToolUseFailure`, with
+    /// the result as display text here instead of a `tool_response`.
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    is_interrupt: Option<bool>,
     // Correlation fields parsed here, read by the host adapters in Plans 2 and 3
     // (`claude_hook.rs`, `codex_hook.rs`); no Plan 1 code path consumes them yet.
     #[serde(default)]
@@ -141,8 +148,32 @@ fn exit_ok() -> ! {
 fn read_payload(phase: &str) -> anyhow::Result<HookPayload> {
     let input = security::read_stdin_capped()?;
     capture_raw_payload(phase, &input);
-    let payload: HookPayload = serde_json::from_str(&input)?;
+    let mut payload: HookPayload = serde_json::from_str(&input)?;
+    if payload.tool_output.is_none()
+        && let Some(error) = payload.error.take()
+    {
+        payload.tool_output = Some(failed_response(&error, payload.is_interrupt));
+    }
     Ok(payload)
+}
+
+/// The `tool_response` a failed command would have had. A command that ran
+/// and exited starts its error with `Exit code N`; without that line nothing
+/// is known about the exit.
+fn failed_response(error: &str, interrupted: Option<bool>) -> serde_json::Value {
+    let (first, rest) = error.split_once('\n').unwrap_or((error, ""));
+    let code: Option<i32> = first
+        .trim()
+        .strip_prefix("Exit code ")
+        .and_then(|code| code.parse().ok());
+    let mut response = serde_json::json!({
+        "stdout": if code.is_some() { rest } else { error },
+        "interrupted": interrupted.unwrap_or(false),
+    });
+    if let Some(code) = code {
+        response["exit_code"] = code.into();
+    }
+    response
 }
 
 /// When `PHRONESIS_CAPTURE_DIR` is set, append the **redacted** stdin payload
@@ -790,6 +821,8 @@ mod tests {
             tool_name: Some(tool_name.to_string()),
             tool_input: Some(input),
             tool_output: None,
+            error: None,
+            is_interrupt: None,
             session_id: None,
             tool_use_id: None,
             hook_event_name: None,
@@ -1450,5 +1483,17 @@ mod tests {
             serde_json::json!({ "file_path": "out/bar.rs", "content": "hello" }),
         );
         assert_eq!(extract_file_path(&payload), "out/bar.rs");
+    }
+
+    #[test]
+    fn a_failed_command_keeps_its_output_and_exit_code() {
+        let failed = failed_response("Exit code 101\ntest a ... FAILED", Some(false));
+        assert_eq!(failed["exit_code"], 101);
+        assert_eq!(failed["stdout"], "test a ... FAILED");
+        // Killed or never started: no exit code is invented.
+        let stopped = failed_response("Command timed out", Some(true));
+        assert!(stopped.get("exit_code").is_none());
+        assert_eq!(stopped["stdout"], "Command timed out");
+        assert_eq!(stopped["interrupted"], true);
     }
 }

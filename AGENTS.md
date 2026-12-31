@@ -283,6 +283,8 @@ value, and allowed values. Valid verbs and phases live in `ACTION_VERBS` /
 | `no_direct_test(?fn)` | No direct `tested_by` edge in the graph |
 | `no_test_evidence(?fn)` | Fresh graph, no test path or current observed hit for a production function. Computed on demand for hooks and audit. |
 | `function_returns_result_string(?file, ?fn)` | Rust AST: return type is `Result<_, String>` |
+| `source_edit_without_red(?file, ?why)` | The edit changes source code (not tests, comments or layout) and no new or changed test has been seen to fail since the last commit that changed source |
+| `source_commit_without_red(?file, ?why)` | The same, for a `git commit` of changed source |
 
 Project-defined predicates can be emitted by sandboxed Rhai providers under
 `.phronesis/predicates/*.rhai`. Multi-file operations expose batch
@@ -325,6 +327,7 @@ what changed on disk rather than what a tool call said: `changed_path`,
 | `helm3` | Audit-only `tpl`/`lookup` diagnostics for Helm charts |
 | `java` | No lexical starter rules; selecting it installs runner/toolchain metadata and enables the structural graph's Java support |
 | `go` | Bundled from `packs/go/rules.json`: a structural dot-import rule |
+| `test-first` (alias `tdd`) | Opt-in, not part of `base`. Blocks a source edit until a new or changed test has been seen to fail since the last commit that changed source; warns on such a commit. See the [test-first guide](docs/guides/test-first.md). |
 | `guard` | Opt-in, not part of `base`. Five rules protecting Phronesis's own governance files: block writing or committing a protected path, block a shell command that writes `.phronesis`/`.claude`/`phr-mcp` state, warn on a path outside the project, warn on an untested commit. Scaffolds `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`) — see diff-anchored governance below. |
 | `confidence` | Confidence-band gate over grounded build/test/known-bug signals; ships advisory gate rules over a governed `git commit` |
 | `journey` | Ships no starter rules; scaffolds `.phronesis/journey.json` for project-defined cross-call taggers |
@@ -344,9 +347,11 @@ test first, run it and observe the intended failure, make the smallest change
 to pass, then refactor with tests green. Preserve the failing and passing test
 evidence. If implementation preceded the test, disclose that sequence;
 retrospective regression checks are not test-first development.
-The local `warn-tdd-before-source-change` hook rule and
-`test-driven-features-and-bugs` capsule remind agents of this requirement;
-they do not prove test chronology.
+The local `warn-tdd-before-source-change` hook rule warns on a Rust source edit
+until a new or changed test has been seen to fail, and the
+`test-driven-features-and-bugs` capsule repeats the requirement. Neither can
+tell whether the failing test is about the edited code. The opt-in
+[`test-first` pack](docs/guides/test-first.md) blocks instead of warning.
 
 ## Code Patterns & Conventions
 

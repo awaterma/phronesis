@@ -64,7 +64,7 @@ fn without_build_script_payload(output: &str) -> std::borrow::Cow<'_, str> {
 
 /// The output outcome patterns read: terminal escapes removed, and cargo's
 /// quoted build-script payloads dropped.
-fn normalized_output(output: &str) -> String {
+pub(crate) fn normalized_output(output: &str) -> String {
     without_build_script_payload(&without_terminal_escapes(output)).into_owned()
 }
 use serde::{Deserialize, Serialize};
@@ -399,7 +399,7 @@ struct TestCounts {
 }
 
 impl CompiledDef {
-    fn compile_fail_hit(&self, output: &str) -> bool {
+    pub(crate) fn compile_fail_hit(&self, output: &str) -> bool {
         self.compile_fail.iter().any(|re| re.is_match(output))
     }
 

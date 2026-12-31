@@ -172,7 +172,7 @@ fn attribute_inner(attr_text: &str) -> &str {
 /// True when an attribute is a test runner, such as `#[test]` or
 /// `#[tokio::test]`. `#[cfg(test)]` gates code but does not make it a test
 /// entry point.
-fn is_test_runner_attribute(attr_text: &str) -> bool {
+pub(super) fn is_test_runner_attribute(attr_text: &str) -> bool {
     let path = attribute_inner(attr_text)
         .split('(')
         .next()

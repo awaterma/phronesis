@@ -45,6 +45,7 @@ pub(crate) mod server_persistence;
 pub mod state;
 pub mod stats;
 pub mod test_evidence;
+pub mod test_first;
 /// Syntax-aware fact extraction, re-exported from `phronesis-syntax`. Only the
 /// names listed here are part of this crate's public surface.
 pub mod syntax {
