@@ -98,6 +98,12 @@ Rules can bind to concrete code referents, structural packs can reason over
 relationships, and clients can inspect freshness or rebuild derived state over
 MCP.
 
+To investigate a function with no direct test, run
+`phr-mcp graph evidence '<canonical function ID>'` or call
+`get_test_evidence`. The [test evidence report](docs/reference/TEST-EVIDENCE.md)
+separates direct calls, static paths, binary launches and execution recorded
+by individual tests.
+
 Java discovers Maven and Bazel compilation units and reports dependencies
 between declared packages. The existing `structural` pack warns about package
 import cycles. Build-file edits refresh unchanged importers; diagnostics expose

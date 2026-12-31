@@ -70,6 +70,75 @@ pub(super) fn tracked_files(root: &Path, provider: &dyn PackGraphProvider) -> Ve
     walk_with(root, provider.load(root).ok().as_deref()).0
 }
 
+/// Insert a first-save buffer in the sorted input set only if it could be
+/// discovered by the native walk. For existing entries the walk is final.
+pub(super) fn admit_rust_buffer(root: &Path, file: &str, files: &mut Vec<String>) -> bool {
+    let Err(position) = files.binary_search_by(|f| f.as_str().cmp(file)) else {
+        return true;
+    };
+    if !is_tracked(file)
+        || !matches!(std::fs::symlink_metadata(root.join(file)), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+        || !visible_before_write(root, file)
+    {
+        return false;
+    }
+    files.insert(position, file.to_string());
+    true
+}
+
+/// WalkBuilder cannot visit an unwritten file. Use its pattern parser on the
+/// ancestor chain, checking each component before descending. The real walk
+/// remains the authority for freshness, including repository-specific excludes
+/// that may differ once the file exists.
+fn visible_before_write(root: &Path, file: &str) -> bool {
+    use ignore::gitignore::{Gitignore, GitignoreBuilder};
+
+    let Ok(root) = root.canonicalize() else {
+        return false;
+    };
+    let path = root.join(file);
+    let ancestors = path.ancestors().collect::<Vec<_>>();
+    let mut ignores = Vec::new();
+    let mut gitignores = Vec::new();
+    for pair in ancestors.windows(2).rev() {
+        let (child, dir) = (pair[0], pair[1]);
+        if dir.join(".git").exists() || dir.join(".jj").exists() {
+            // Git patterns apply only inside a repository. Stack them in
+            // increasing priority, restarting at a nested repository.
+            gitignores.clear();
+            gitignores.push(Gitignore::global().0);
+            // Leave linked-worktree metadata to the authoritative walk.
+            let mut builder = GitignoreBuilder::new(dir);
+            builder.add(dir.join(".git/info/exclude"));
+            if let Ok(exclude) = builder.build() {
+                gitignores.push(exclude);
+            }
+        }
+        if !gitignores.is_empty() {
+            gitignores.push(Gitignore::new(dir.join(".gitignore")).0);
+        }
+        ignores.push(Gitignore::new(dir.join(".ignore")).0);
+        if !dir.starts_with(&root) {
+            continue;
+        }
+        // .ignore wins even over a closer .gitignore. A negation can admit
+        // a hidden entry but cannot resurrect an already pruned directory.
+        let matched = ignores
+            .iter()
+            .rev()
+            .chain(gitignores.iter().rev())
+            .map(|rules| rules.matched(child, child != path))
+            .find(|m| !m.is_none());
+        let hidden = child
+            .file_name()
+            .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
+        if matched.map_or(hidden, |m| m.is_ignore()) {
+            return false;
+        }
+    }
+    true
+}
+
 /// One walk yielding both the tracked-language files and the build
 /// manifests (Java's, and every `Cargo.toml`). `check_freshness` needs both
 /// sets; collecting them in separate
@@ -187,6 +256,14 @@ pub fn check_freshness_with_provider(
             expected: GRAPH_FORMAT,
         };
     }
+    if !index.entries.is_empty()
+        && index.format == GRAPH_FORMAT
+        && !index
+            .entries
+            .contains_key(super::RUST_MODULE_CONTEXT_INDEX_KEY)
+    {
+        return Freshness::Stale(vec![super::RUST_MODULE_CONTEXT_INDEX_KEY.to_string()]);
+    }
     // One registry load and one tree walk serve every input below; this
     // runs on the hook path whenever a rule names a graph relation.
     let (registry, mut drifted) = match provider.load(root) {
@@ -240,6 +317,9 @@ pub fn check_freshness_with_provider(
     // Indexed files that have vanished are drift too — their edges are still
     // in the graph and would keep matching rules.
     for rel in index.entries.keys() {
+        if rel == super::RUST_MODULE_CONTEXT_INDEX_KEY {
+            continue;
+        }
         if !on_disk.contains(rel) {
             // Without validated ownership/context metadata, a pack source or
             // context missing from the native walk is unverified, not proven

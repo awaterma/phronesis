@@ -3,11 +3,12 @@
 
 use super::extract::{
     ExtractOneParams, IncludedRustModule, compiler_evidence, extract_one,
-    incremental_compiler_staleness, rust_path_inclusions,
+    incremental_compiler_staleness, module_context_hash, module_targets_match,
+    rust_path_inclusions,
 };
 use super::index::{
-    builtin_pack_hashes, context_input_files, decision_input_files, is_tracked, load_index,
-    pack_input_files, save_index, tracked_files,
+    admit_rust_buffer, builtin_pack_hashes, context_input_files, decision_input_files, is_tracked,
+    load_index, pack_input_files, save_index, tracked_files,
 };
 use super::rules::{
     migrate_graph_rule_predicates, reconcile_bindings_best_effort, rule_predicate_edges,
@@ -161,16 +162,8 @@ fn declared_artifact(root: &Path, file_path: &str) -> bool {
 fn forces_rebuild(
     root: &Path,
     file_path: &str,
-    content: &str,
     provider: &dyn PackGraphProvider,
 ) -> std::io::Result<bool> {
-    let path_module_owner = file_path.ends_with(".rs")
-        && (content.contains("#[path")
-            || store::load(&store::graph_path(root))?.iter().any(|edge| {
-                !edge.d
-                    && edge.p == "includes_file"
-                    && edge.a.first().is_some_and(|owner| owner == file_path)
-            }));
     let data_contract_input = declared_artifact(root, file_path);
     let in_pack_store = provider.store_dir().is_some_and(|dir| {
         file_path
@@ -179,7 +172,7 @@ fn forces_rebuild(
     });
     let pack_input = in_pack_store
         || match provider.load(root) {
-            Err(_) => true, // Rebuild refuses; the existing snapshot remains untrusted.
+            Err(_) => true,
             Ok(registry) => {
                 registry
                     .context_files_for(file_path)
@@ -190,14 +183,11 @@ fn forces_rebuild(
                         .any(|name| file_path == name || file_path.ends_with(&format!("/{name}")))
             }
         };
-    // A manifest names units and bin targets that other files' edges resolve
-    // against; no single file's re-extraction can apply that change.
     let cargo_manifest = file_path == "Cargo.toml" || file_path.ends_with("/Cargo.toml");
     let canonical_decisions = phronesis_drift::wiki::CANONICAL_DECISIONS_REL;
     Ok(pack_input
         || file_path.ends_with(".cue")
         || cargo_manifest
-        || path_module_owner
         || file_path == ".phronesis/graph.toml"
         || file_path == ".phronesis/rules.json"
         || (file_path.starts_with(canonical_decisions)
@@ -223,15 +213,15 @@ fn load_current_index(
     root: &Path,
     ipath: &Path,
     provider: &dyn PackGraphProvider,
-) -> std::io::Result<Index> {
+) -> std::io::Result<(Index, bool)> {
     let index = load_index(ipath)?;
     if !index.entries.is_empty()
         && (index.format != GRAPH_FORMAT || embedded_packs_changed(&index, provider))
     {
         rebuild_with_provider(root, provider)?;
-        return load_index(ipath);
+        return Ok((load_index(ipath)?, true));
     }
-    Ok(index)
+    Ok((index, false))
 }
 
 /// Whether the index's `@pack-builtin/*` digests differ from this binary's,
@@ -252,14 +242,15 @@ fn extract_for_save(
     root: &Path,
     file_path: &str,
     content: &str,
-    provider: &dyn PackGraphProvider,
+    files: &[String],
 ) -> (
     graph::extract::Extracted,
     ownership::config::OwnershipConfig,
+    BTreeMap<String, IncludedRustModule>,
 ) {
     let units = UnitMap::discover(root);
-    let files = tracked_files(root, provider);
-    let rust_inclusions = rust_path_inclusions(root, &files, &units);
+    let overlay = file_path.ends_with(".rs").then_some((file_path, content));
+    let rust_inclusions = rust_path_inclusions(root, files, &units, overlay);
     // One read of `.phronesis/graph.toml` for the save, not one per file.
     let ownership = ownership::config::load_or_disabled(root);
     let extracted = extract_one(ExtractOneParams {
@@ -267,13 +258,13 @@ fn extract_for_save(
         rel: file_path,
         content,
         units: &units,
-        files: &files,
+        files,
         cue_index: None,
         java_project: None,
         rust_inclusions: &rust_inclusions,
         ownership: &ownership,
     });
-    (extracted, ownership)
+    (extracted, ownership, rust_inclusions)
 }
 
 /// The outcome reported when a save leaves the graph untouched.
@@ -312,10 +303,12 @@ pub fn on_save_with_provider(
     // was replaced by a link since the last rebuild. Never index caller content
     // under an ignored link's provenance.
     let path = root.join(file_path);
-    if !path.starts_with(root)
-        || Path::new(file_path)
-            .components()
-            .any(|part| part == std::path::Component::ParentDir)
+    let Ok(relative) = path.strip_prefix(root) else {
+        return rebuild_with_provider(root, provider);
+    };
+    if Path::new(file_path)
+        .components()
+        .any(|part| part == std::path::Component::ParentDir)
         || path
             .ancestors()
             .take_while(|path| path.starts_with(root) && *path != root)
@@ -323,6 +316,15 @@ pub fn on_save_with_provider(
     {
         return rebuild_with_provider(root, provider);
     }
+    // Key a Rust save exactly as the walker does. Keep the traversal and
+    // link checks above on the original path, before dropping safe ./ parts.
+    let rust_path = file_path
+        .ends_with(".rs")
+        .then(|| relative.components().collect::<std::path::PathBuf>());
+    let file_path = rust_path
+        .as_deref()
+        .and_then(Path::to_str)
+        .unwrap_or(file_path);
     if file_path.ends_with(".java") || graph::java::project::is_manifest(file_path) {
         let Some(relative) = graph::java::project::overlay_path(root, file_path) else {
             return Ok(untouched_outcome(
@@ -332,7 +334,7 @@ pub fn on_save_with_provider(
         };
         return rebuild_with_overlay(root, Some((&relative, content)), provider);
     }
-    if forces_rebuild(root, file_path, content, provider)? {
+    if forces_rebuild(root, file_path, provider)? {
         return rebuild_with_provider(root, provider);
     }
     if !is_tracked(file_path) {
@@ -347,11 +349,25 @@ pub fn on_save_with_provider(
             per_file_resolution: PerFileResolution::new(),
         });
     }
-    let ipath = index_path(root);
-    let mut index = load_current_index(root, &ipath, provider)?;
-
-    let (extracted, ownership) = extract_for_save(root, file_path, content, provider);
+    let mut files = tracked_files(root, provider);
+    if file_path.ends_with(".rs") && !admit_rust_buffer(root, file_path, &mut files) {
+        let existing = store::load(&store::graph_path(root))?;
+        return Ok(untouched_outcome(&existing, 0));
+    }
     let existing = store::load(&store::graph_path(root))?;
+    let ipath = index_path(root);
+    let (mut index, rebuilt_index) = load_current_index(root, &ipath, provider)?;
+    // A stale index may have forced the loader to rebuild, so refresh this
+    // snapshot only on that exceptional path. Ordinary saves read the graph
+    // once and share it between module invalidation and compaction.
+    let existing = if rebuilt_index {
+        store::load(&store::graph_path(root))?
+    } else {
+        existing
+    };
+
+    let (extracted, ownership, rust_inclusions) =
+        extract_for_save(root, file_path, content, &files);
     if extracted.parse_failed {
         // Leave the graph and the index exactly as they were. Compacting the
         // empty edge set would erase the file's evidence, and recording the
@@ -361,8 +377,44 @@ pub fn on_save_with_provider(
         // which demotes structural rules to warnings: the honest state.
         return Ok(untouched_outcome(&existing, extracted.skipped));
     }
+    let module_context = module_context_hash(&rust_inclusions);
+    let module_context_changed = index
+        .entries
+        .get(super::RUST_MODULE_CONTEXT_INDEX_KEY)
+        .is_some_and(|previous| previous != &module_context)
+        || (!index.entries.is_empty()
+            && !index
+                .entries
+                .contains_key(super::RUST_MODULE_CONTEXT_INDEX_KEY));
+    if !module_targets_match(&existing, &rust_inclusions) || module_context_changed {
+        return if file_path.ends_with(".rs") {
+            rebuild_with_overlay(root, Some((file_path, content)), provider)
+        } else {
+            rebuild_with_provider(root, provider)
+        };
+    }
     let base = {
         let mut base = store::compact(existing, file_path, extracted.edges);
+        base.extend(
+            rust_inclusions
+                .iter()
+                .filter(|(_, included)| included.owner == file_path)
+                .flat_map(|(target, included)| {
+                    [
+                        Edge::base("includes_file", &[&included.owner, target], &included.owner),
+                        Edge::base(
+                            "rust_module_target",
+                            &[
+                                &included.owner,
+                                &included.parent_module,
+                                &included.name,
+                                target,
+                            ],
+                            &included.owner,
+                        ),
+                    ]
+                }),
+        );
         // After compaction, so these supersede the previous rebuild's compiler
         // status for this file instead of being deleted alongside it (D9, D12).
         base.extend(incremental_compiler_staleness(&ownership, file_path));
@@ -374,6 +426,10 @@ pub fn on_save_with_provider(
     index
         .entries
         .insert(file_path.to_string(), hash_content(content));
+    index.entries.insert(
+        super::RUST_MODULE_CONTEXT_INDEX_KEY.to_string(),
+        module_context,
+    );
     // Embedded pack bytes are part of the binary, not the source tree. A
     // native incremental save must stamp the same virtual inputs as rebuild.
     index.entries.extend(builtin_pack_hashes(provider));
@@ -460,14 +516,16 @@ impl<'p> RebuildScan<'p> {
         let units = UnitMap::discover(root);
         let cue_index = graph::cue::build_package_index(root);
         let mut files = tracked_files(root, provider);
-        if let Some((file, _)) = overlay
-            && file.ends_with(".java")
-            && !files.iter().any(|existing| existing == file)
-        {
-            files.push(file.into());
-            files.sort();
+        if let Some((file, _)) = overlay {
+            if file.ends_with(".rs") {
+                admit_rust_buffer(root, file, &mut files);
+            } else if file.ends_with(".java") && !files.iter().any(|existing| existing == file) {
+                files.push(file.to_string());
+                files.sort();
+            }
         }
-        let rust_inclusions = rust_path_inclusions(root, &files, &units);
+        let rust_overlay = overlay.filter(|(file, _)| file.ends_with(".rs"));
+        let rust_inclusions = rust_path_inclusions(root, &files, &units, rust_overlay);
         // Loaded once for the whole rebuild. `.phronesis/graph.toml` is a single
         // file read; doing it per tracked file would repeat it thousands of times
         // to reach the same answer.
@@ -505,6 +563,7 @@ fn extract_tracked(
     root: &Path,
     scan: &RebuildScan<'_>,
     index: &mut Index,
+    overlay: Option<(&str, &str)>,
 ) -> (Vec<Edge>, usize, Vec<String>) {
     let mut base = Vec::new();
     let mut skipped = 0;
@@ -527,6 +586,8 @@ fn extract_tracked(
         // here could stamp a different edit's hash onto the extracted edges.
         let content = if rel.ends_with(".java") {
             String::new()
+        } else if let Some((_, content)) = overlay.filter(|(file, _)| *file == rel) {
+            content.to_string()
         } else {
             let Ok(content) = std::fs::read_to_string(root.join(rel)) else {
                 continue;
@@ -574,8 +635,20 @@ fn extract_tracked(
         base.extend(extracted.edges);
         index.entries.insert(rel.clone(), hash_content(&content));
     }
-    base.extend(scan.rust_inclusions.iter().map(|(file, included)| {
-        Edge::base("includes_file", &[&included.owner, file], &included.owner)
+    base.extend(scan.rust_inclusions.iter().flat_map(|(file, included)| {
+        [
+            Edge::base("includes_file", &[&included.owner, file], &included.owner),
+            Edge::base(
+                "rust_module_target",
+                &[
+                    &included.owner,
+                    &included.parent_module,
+                    &included.name,
+                    file,
+                ],
+                &included.owner,
+            ),
+        ]
     }));
     // Build metadata, attributed to the manifest that declares it: the
     // targets `env!("CARGO_BIN_EXE_<name>")` resolves against.
@@ -651,7 +724,12 @@ fn rebuild_with_overlay(
             1,
         ));
     }
-    let (mut base, skipped, mut pack_diagnostics) = extract_tracked(root, &scan, &mut index);
+    let (mut base, skipped, mut pack_diagnostics) =
+        extract_tracked(root, &scan, &mut index, overlay);
+    index.entries.insert(
+        super::RUST_MODULE_CONTEXT_INDEX_KEY.to_string(),
+        module_context_hash(&scan.rust_inclusions),
+    );
     base.extend(provider.resolve_references(&base));
 
     graph::data_contracts::augment(root, &mut base);

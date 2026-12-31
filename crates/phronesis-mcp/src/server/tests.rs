@@ -111,6 +111,31 @@ mod tool_registration_tests {
         );
     }
 
+    #[tokio::test]
+    async fn get_test_evidence_returns_schema_one_with_empty_unknown_rows() {
+        let mcp = EpistemeMcp::new();
+        let result = mcp
+            .get_test_evidence(Parameters(GetTestEvidenceParams {
+                function: "rust:phronesis_mcp::not_a_function".to_string(),
+            }))
+            .await
+            .expect("test evidence tool result");
+        let wire = serde_json::to_value(result).expect("serialize MCP tool result");
+        let payload = &wire["structuredContent"];
+        assert_eq!(payload["schema_version"], 1);
+        assert_eq!(payload["function_status"], "unknown");
+        assert_eq!(payload["evidence"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn test_evidence_tool_is_registered() {
+        let mcp = EpistemeMcp::new();
+        assert!(
+            mcp.tool_router.has_route("get_test_evidence"),
+            "get_test_evidence must expose the shared function evidence query over MCP"
+        );
+    }
+
     /// The `#[tool]` macro only registers methods inside the single
     /// `#[tool_router] impl` block. A method placed in the other `impl
     /// EpistemeMcp` block compiles cleanly and is silently absent from the

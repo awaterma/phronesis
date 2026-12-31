@@ -2,6 +2,12 @@
 
 use super::coverage_args::CoverageCmd;
 
+fn mark_unverified(tool: &mut String) {
+    if !tool.ends_with("+unverified") {
+        tool.push_str("+unverified");
+    }
+}
+
 /// Run one `coverage` subcommand.
 pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
     use anyhow::Context as _;
@@ -281,26 +287,19 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                 }
                 return Ok(());
             }
-            let revision = match phronesis_mcp::lifecycle::outcome::git_head(&root) {
+            let (revision, unverified) = match phronesis_mcp::lifecycle::outcome::git_head(&root) {
                 // Checked before any test runs or store write: a dirty tree
                 // would put HEAD on evidence HEAD did not produce.
                 Some(head) => {
-                    if let Some(warning) = collect::check_clean_tree(&root, &head, allow_dirty)? {
+                    let warning = collect::check_clean_tree(&root, &head, allow_dirty)?;
+                    if let Some(warning) = &warning {
                         eprintln!("{warning}");
                     }
-                    head
+                    (head, warning.is_some())
                 }
                 // No HEAD to misattribute to: the evidence says so.
-                None => "unknown".to_string(),
+                None => ("unknown".to_string(), false),
             };
-            let tmp = std::env::temp_dir().join(format!(
-                "phronesis-collect-{}",
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos())
-                    .unwrap_or(0)
-            ));
-            std::fs::create_dir_all(&tmp).with_context(|| format!("creating {}", tmp.display()))?;
             let docs: Vec<(String, collect::LlvmCovDocument)> = match &from_dir {
                 Some(dir) => {
                     let mut out = Vec::new();
@@ -326,6 +325,15 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                     out
                 }
                 None => {
+                    let tmp = std::env::temp_dir().join(format!(
+                        "phronesis-collect-{}",
+                        std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_nanos())
+                            .unwrap_or(0)
+                    ));
+                    std::fs::create_dir_all(&tmp)
+                        .with_context(|| format!("creating {}", tmp.display()))?;
                     let bins: Vec<String> = if bins.is_empty() {
                         [
                             "coverage_store",
@@ -356,15 +364,17 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                     out
                 }
             };
-            let records = collect::collect_from_documents(&root, &revision, &docs)?;
-            let export = root.join(".phronesis/coverage-export.jsonl");
-            collect::write_export(&records, &export)?;
+            let mut records = collect::collect_from_documents(&root, &revision, &docs)?;
+            if unverified {
+                for record in &mut records {
+                    mark_unverified(&mut record.tool);
+                }
+            }
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
-            let summary = phronesis_mcp::coverage::import::import_export(&root, &export, now)?;
-            let _ = std::fs::remove_file(&export);
+            let summary = phronesis_mcp::coverage::import::import_records(&root, records, now)?;
             println!(
                 "imported {} records across {} tests at revision {}",
                 summary.records, summary.tests, summary.revision
@@ -405,15 +415,16 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                 let dir = root.join(&export);
                 let revision = phronesis_mcp::lifecycle::outcome::git_head(&root)
                     .unwrap_or_else(|| "unknown".into());
-                if let Some(warning) = phronesis_mcp::coverage::collect::check_clean_tree(
+                let dirty_warning = phronesis_mcp::coverage::collect::check_clean_tree(
                     &root,
                     &revision,
                     allow_dirty,
-                )? {
+                )?;
+                if let Some(warning) = &dirty_warning {
                     eprintln!("{warning}");
                 }
                 let manifest = if no_manifest {
-                    tool.push_str("+unverified");
+                    mark_unverified(&mut tool);
                     None
                 } else {
                     let manifest = phronesis_mcp::coverage::lcov::Manifest::read(&dir)?;
@@ -436,6 +447,9 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                     }
                     Some(manifest)
                 };
+                if dirty_warning.is_some() {
+                    mark_unverified(&mut tool);
+                }
                 let (sources, details) =
                     phronesis_mcp::coverage::jacoco::read_jacoco_dir(&root, &dir)?;
                 if let Some(manifest) = manifest {
@@ -470,17 +484,18 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                 let dir = root.join(&export);
                 let revision = phronesis_mcp::lifecycle::outcome::git_head(&root)
                     .unwrap_or_else(|| "unknown".into());
-                if let Some(warning) = phronesis_mcp::coverage::collect::check_clean_tree(
+                let dirty_warning = phronesis_mcp::coverage::collect::check_clean_tree(
                     &root,
                     &revision,
                     allow_dirty,
-                )? {
+                )?;
+                if let Some(warning) = &dirty_warning {
                     eprintln!("{warning}");
                 }
                 let mut tool = tool;
                 if no_manifest {
                     eprintln!("warning: importing lcov without manifest; evidence is unverified");
-                    tool.push_str("+unverified");
+                    mark_unverified(&mut tool);
                 } else {
                     let manifest = phronesis_mcp::coverage::lcov::Manifest::read(&dir)?;
                     if manifest.revision != revision {
@@ -513,6 +528,9 @@ pub(super) fn handle_coverage(cmd: CoverageCmd) -> anyhow::Result<()> {
                             }
                         }
                     }
+                }
+                if dirty_warning.is_some() {
+                    mark_unverified(&mut tool);
                 }
                 let (records, details) =
                     phronesis_mcp::coverage::lcov::records_from_lcov_dir_with_options(

@@ -51,6 +51,18 @@ pub(super) enum GraphCmd {
         #[arg(long)]
         json: bool,
     },
+    /// Report static and observed test evidence for one canonical function identity.
+    Evidence {
+        /// Exact canonical function identity, such as `rust:crate::module::function`.
+        #[arg(value_name = "FUNCTION")]
+        function: String,
+        /// Project root (defaults to current directory).
+        #[arg(long, default_value = ".")]
+        path: PathBuf,
+        /// Emit the versioned evidence report as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Explain the indexed Rust ownership evidence for a function, grouped by
     /// function and site: source location, observed operation, structural
     /// relationships, evidence level and provider, type/MIR availability, and
@@ -99,7 +111,7 @@ fn top_offenders(
 }
 
 /// Run one `graph` subcommand.
-pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
+pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<i32> {
     use phronesis_mcp::graph::sync;
 
     match cmd {
@@ -143,7 +155,7 @@ pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
                     println!("  limitation: {diagnostic}");
                 }
             }
-            Ok(())
+            Ok(0)
         }
         GraphCmd::Query {
             pattern,
@@ -158,7 +170,7 @@ pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
                     "phronesis: no graph at {}. Run `phr-mcp graph rebuild` first.",
                     store::graph_path(&path).display()
                 );
-                return Ok(());
+                return Ok(0);
             }
             // No pattern is a discovery request, not an empty result set.
             if pattern.is_empty() {
@@ -178,7 +190,7 @@ pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
                     }
                     println!("\nQuery with: phr-mcp graph query <relation> [arg...]  ('*' = any)");
                 }
-                return Ok(());
+                return Ok(0);
             }
 
             let pat = q::Pattern::parse(&pattern);
@@ -227,7 +239,84 @@ pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
                     }
                 }
             }
-            Ok(())
+            Ok(0)
+        }
+        GraphCmd::Evidence {
+            function,
+            path,
+            json,
+        } => {
+            use phronesis_mcp::test_evidence::{
+                CoverageStatus, EvidenceKind, FunctionStatus, GraphStatus,
+            };
+
+            let report = phronesis_mcp::test_evidence::query(&path, &function);
+            if json {
+                println!("{}", serde_json::to_string(&report)?);
+            } else {
+                let graph_status = match report.graph.status {
+                    GraphStatus::Current => "current",
+                    GraphStatus::Stale => "stale",
+                    GraphStatus::Outdated => "outdated",
+                    GraphStatus::Unavailable => "unavailable",
+                };
+                let coverage_status = match report.coverage.status {
+                    CoverageStatus::Current => "current",
+                    CoverageStatus::Stale => "stale",
+                    CoverageStatus::Missing => "missing",
+                    CoverageStatus::Busy => "busy",
+                    CoverageStatus::Corrupt => "corrupt",
+                    CoverageStatus::Unavailable => "unavailable",
+                };
+                println!(
+                    "Function: {} ({:?})",
+                    report.function, report.function_status
+                );
+                println!("Graph: {graph_status}");
+                let coverage_revision = report
+                    .coverage
+                    .revision
+                    .as_deref()
+                    .map(|revision| format!(" {revision}"))
+                    .unwrap_or_default();
+                println!("Coverage: {coverage_status}{coverage_revision}");
+                if report.coverage.status == CoverageStatus::Corrupt {
+                    println!("coverage store failed validation");
+                }
+                if report.evidence.is_empty() {
+                    println!("No evidence rows were found under available sources.");
+                } else {
+                    for row in &report.evidence {
+                        let kind = match row.kind {
+                            EvidenceKind::Direct => "direct",
+                            EvidenceKind::StaticReach => "static_reach",
+                            EvidenceKind::BinaryReach => "binary_reach",
+                            EvidenceKind::Observed => "observed",
+                        };
+                        print!("{}  {kind}", row.test);
+                        if row.kind == EvidenceKind::Observed {
+                            if let Some(revision) = &row.revision {
+                                print!("  {revision}");
+                            }
+                            if let Some(regions) = &row.regions {
+                                for region in regions {
+                                    print!("  {region}");
+                                }
+                            }
+                        }
+                        println!();
+                    }
+                }
+            }
+
+            let exit_code = if report.graph.status != GraphStatus::Current {
+                2
+            } else if report.function_status == FunctionStatus::Unknown {
+                4
+            } else {
+                0
+            };
+            Ok(exit_code)
         }
         GraphCmd::Status { path, json } => {
             let index = sync::load_index(&sync::index_path(&path))?;
@@ -286,7 +375,7 @@ pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
                     println!("  {file}: {u} unresolved, {a} ambiguous");
                 }
             }
-            Ok(())
+            Ok(0)
         }
         // Deliberately thin: every scrap of result shaping lives in the
         // library so the MCP tool renders the same bytes (§13.2). `graph
@@ -305,7 +394,24 @@ pub(super) fn handle_graph(cmd: GraphCmd) -> anyhow::Result<()> {
             } else {
                 print!("{}", ownership::render_table(&report));
             }
-            Ok(())
+            Ok(0)
         }
+    }
+}
+
+#[cfg(test)]
+mod evidence_cli_tests {
+    use super::{GraphCmd, handle_graph};
+
+    #[test]
+    fn untrusted_graph_exit_precedes_unknown_function() {
+        let root = tempfile::tempdir().expect("project root");
+        let code = handle_graph(GraphCmd::Evidence {
+            function: "rust:demo::missing".to_string(),
+            path: root.path().to_path_buf(),
+            json: true,
+        })
+        .expect("evidence query");
+        assert_eq!(code, 2);
     }
 }

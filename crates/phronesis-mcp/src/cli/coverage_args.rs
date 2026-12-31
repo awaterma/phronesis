@@ -50,8 +50,8 @@ pub(super) enum CoverageCmd {
         /// properties_hydrate). Defaults to the machinery test set.
         #[arg(long, value_delimiter = ',')]
         bins: Vec<String>,
-        /// Collect even though tracked files differ from HEAD. The evidence
-        /// is still stamped HEAD; a warning names the modified files.
+        /// Collect even when tracked files differ from HEAD. In that case,
+        /// warn and label the HEAD-stamped hits +unverified.
         #[arg(long)]
         allow_dirty: bool,
         /// Project root (defaults to current directory).
@@ -74,7 +74,8 @@ pub(super) enum CoverageCmd {
         /// Explicit workspace prefix to strip from LCOV SF paths, e.g. my_workspace.
         #[arg(long)]
         workspace_prefix: Option<String>,
-        /// Permit a dirty host tree (manifest hashes still must match).
+        /// Permit a dirty host tree for LCOV and JaCoCo directories. A dirty
+        /// import marks hits +unverified. Manifest hashes must still match.
         #[arg(long)]
         allow_dirty: bool,
         /// Import without a manifest, marking evidence unverified.

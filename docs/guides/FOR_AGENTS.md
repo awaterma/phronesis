@@ -168,14 +168,22 @@ same thing.
 | Build the graph | `phr-mcp graph rebuild` | `rebuild_code_graph` |
 | Is it current? | `phr-mcp graph status` | `get_code_graph_status` |
 | What relations exist? | `phr-mcp graph query` | `query_code_graph` (no `relation`) |
-| Tests for a function | `phr-mcp graph query tested_by my_fn` | `query_code_graph` `{"relation":"tested_by","args":["my_fn"]}` |
+| Explain test evidence | `phr-mcp graph evidence 'rust:phronesis::network::ReteNetwork::fire_all_consequences' --json` | `get_test_evidence` `{"function":"rust:phronesis::network::ReteNetwork::fire_all_consequences"}` |
+| Direct call edges | `phr-mcp graph query tested_by my_fn` | `query_code_graph` `{"relation":"tested_by","args":["my_fn"]}` |
 | Callers of a function | `phr-mcp graph query calls '*' my_fn` | `query_code_graph` `{"relation":"calls","args":["*","my_fn"]}` |
 | Tests for your uncommitted change | `phr-mcp coverage select --json` | `select_tests` (same JSON, plus `total_tests`; `limit` defaults to 100) |
-| Untested functions | `phr-mcp graph query no_direct_test` | `query_code_graph` `{"relation":"no_direct_test"}` |
+| Functions without direct edges | `phr-mcp graph query no_direct_test` | `query_code_graph` `{"relation":"no_direct_test"}` |
 | Whole-tree rule audit | `phr-mcp audit` | `audit_codebase` |
 | Confidence for the work unit | `phr-mcp confidence` | `get_confidence` |
 
-**Query syntax.** A query is a relation followed by positional arguments.
+**Investigate an empty result.** Use `graph query defines_fn '*' my_fn` to
+get the canonical ID. Pass that exact ID to `graph evidence`. Check graph
+and coverage status before interpreting the rows. An indirect path can
+explain a missing direct call. An HTTP handler or script callback may only
+have a measured hit. See [test evidence](../reference/TEST-EVIDENCE.md) for
+the four evidence kinds, exit codes and starter rule migration.
+
+**Graph query syntax.** A query is a relation followed by positional arguments.
 `*` alone means "any value"; `*` and `?` inside an argument are globs. Node
 IDs are fully qualified (`rust:<crate>::<module>::<Type>::<fn>`). An argument
 with no glob matches an ID exactly or as a trailing suffix, so
@@ -269,6 +277,21 @@ Resolution hotspots (unresolved then ambiguous):
 
 Unresolved and ambiguous calls are **dropped, not guessed**. Read this list
 before trusting an empty `calls` result.
+
+**Checking Rust test attribution.** Run `phr-mcp graph status` first. If the
+graph is stale or uses an older format, run `phr-mcp graph rebuild` before
+querying saved edges. The resolver follows named imports in their declaring scope.
+For example, after `use crate::api::check as verify;`, a test calling
+`verify::<u8>(value)` can give `check` a direct `tested_by` edge. If the test
+binds a local closure named `verify` instead, calls to that closure give
+`check` no such edge.
+
+Macro arguments are scanned without expansion. Simple type arguments such as
+`assert!(verify::<u8>(value))` are recognized, but nested type arguments can
+be missed. A helper inside a test-only module may appear in the raw
+`tested_by` relation. The evidence report follows real test entries through
+identified helpers. A Cargo binary launch is listed separately because it
+does not identify which subcommand ran. Use per-test coverage to confirm execution.
 
 ---
 

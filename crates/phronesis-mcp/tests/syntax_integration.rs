@@ -54,6 +54,193 @@ fn edit_payload(path: &str, new_content: &str) -> String {
 }
 
 #[test]
+fn evidence_aware_rust_risky_call_without_evidence_still_warns() {
+    let dir = tempfile::tempdir().expect("project");
+    init_pack(dir.path(), "structural");
+    let source = "pub fn risky(value: Option<u8>) -> u8 { value.unwrap() }\n";
+    std::fs::create_dir_all(dir.path().join("src")).expect("src");
+    std::fs::write(dir.path().join("src/lib.rs"), source).expect("source");
+    phronesis_mcp::graph::sync::rebuild(dir.path()).expect("fresh graph");
+
+    let (code, stderr) = run_hook_with_root(&edit_payload("src/lib.rs", source), dir.path());
+    assert_eq!(
+        code, 1,
+        "truly untested risky function should warn: {stderr}"
+    );
+    assert!(
+        stderr.contains("rust:crate::risky"),
+        "warning must name function: {stderr}"
+    );
+    assert!(
+        stderr.contains("phr-mcp graph evidence"),
+        "warning should point to query: {stderr}"
+    );
+}
+
+#[test]
+fn evidence_aware_rust_hook_scopes_the_warning_to_the_edited_file() {
+    let dir = tempfile::tempdir().expect("project");
+    init_pack(dir.path(), "structural");
+    let risky = "pub fn risky(value: Option<u8>) -> u8 { value.unwrap() }\n";
+    let safe = "pub fn safe() -> u8 { 1 }\n";
+    std::fs::create_dir_all(dir.path().join("src")).expect("src");
+    std::fs::write(dir.path().join("src/risky.rs"), risky).expect("risky");
+    std::fs::write(dir.path().join("src/safe.rs"), safe).expect("safe");
+    phronesis_mcp::graph::sync::rebuild(dir.path()).expect("fresh graph");
+
+    let (safe_code, safe_stderr) =
+        run_hook_with_root(&edit_payload("src/safe.rs", safe), dir.path());
+    assert_eq!(
+        safe_code, 0,
+        "editing safe file must not surface another file: {safe_stderr}"
+    );
+    let (risky_code, risky_stderr) =
+        run_hook_with_root(&edit_payload("src/risky.rs", risky), dir.path());
+    assert_eq!(
+        risky_code, 1,
+        "editing risky file should warn: {risky_stderr}"
+    );
+    assert!(risky_stderr.contains("rust:crate::risky"), "{risky_stderr}");
+}
+
+#[test]
+fn evidence_aware_rust_risky_call_is_suppressed_by_static_reach() {
+    let dir = tempfile::tempdir().expect("project");
+    init_pack(dir.path(), "structural");
+    let source = "pub fn risky(value: Option<u8>) -> u8 { value.unwrap() }\nfn helper() { let _ = risky(Some(1)); }\n#[cfg(test)] mod tests { #[test] fn reaches_risky() { super::helper(); } }\n";
+    std::fs::create_dir_all(dir.path().join("src")).expect("src");
+    std::fs::write(dir.path().join("src/lib.rs"), source).expect("source");
+    phronesis_mcp::graph::sync::rebuild(dir.path()).expect("fresh graph");
+    assert!(
+        phronesis_mcp::test_evidence::production_without_test(dir.path())
+            .iter()
+            .all(|function| !function.ends_with("::risky")),
+        "fixture test must reach the risky function"
+    );
+
+    let (code, stderr) = run_hook_with_root(&edit_payload("src/lib.rs", source), dir.path());
+    assert_eq!(
+        code, 0,
+        "static reach should suppress the warning: {stderr}"
+    );
+    assert!(!stderr.contains("panicking API"), "stderr: {stderr}");
+}
+
+#[test]
+fn evidence_aware_typescript_warning_requires_a_current_observation() {
+    use phronesis_coverage::{CoverageIndex, HitRecord, region_map, store};
+
+    fn git(root: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .expect("git");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    }
+
+    let dir = tempfile::tempdir().expect("project");
+    init_pack(dir.path(), "structural");
+    let source = "export function risky(value?: string): string { return value!.trim(); }\n";
+    std::fs::create_dir_all(dir.path().join("src")).expect("src");
+    std::fs::write(dir.path().join("src/service.ts"), source).expect("source");
+    git(dir.path(), &["init", "-q"]);
+    git(dir.path(), &["add", "src/service.ts"]);
+    git(
+        dir.path(),
+        &[
+            "-c",
+            "user.name=rules-test",
+            "-c",
+            "user.email=rules-test@example.invalid",
+            "commit",
+            "-q",
+            "-m",
+            "source",
+        ],
+    );
+    phronesis_mcp::graph::sync::rebuild(dir.path()).expect("fresh graph");
+    let revision = git(dir.path(), &["rev-parse", "HEAD"]);
+    let site = region_map::extract_function_sites_for("src/service.ts", source)
+        .expect("function sites")
+        .into_iter()
+        .find(|site| site.item_path == "risky")
+        .expect("risky region");
+    store::write_store(
+        dir.path(),
+        &[HitRecord {
+            v: 1,
+            kind: "hit".into(),
+            test: "typescript:app#test:service::covers_risky".into(),
+            region: site.region_id("src/service.ts"),
+            file: "src/service.ts".into(),
+            start_line: site.start_line,
+            end_line: site.end_line,
+            hit_kind: "region".into(),
+            revision,
+            tool: "vitest".into(),
+        }],
+        &CoverageIndex {
+            format: 1,
+            revision: git(dir.path(), &["rev-parse", "HEAD"]),
+            imported_at: 1,
+            tool: "vitest".into(),
+        },
+    )
+    .expect("coverage store");
+    assert!(
+        phronesis_mcp::test_evidence::production_without_test(dir.path())
+            .iter()
+            .all(|function| !function.ends_with("::risky")),
+        "current observation should suppress absence"
+    );
+
+    let payload = edit_payload("src/service.ts", source);
+    let (current_code, current_stderr) = run_hook_with_root(&payload, dir.path());
+    assert_eq!(
+        current_code, 0,
+        "current observation should suppress: {current_stderr}"
+    );
+    assert!(
+        !current_stderr.contains("non-null assertion"),
+        "{current_stderr}"
+    );
+
+    std::fs::write(dir.path().join("README.md"), "new revision\n").expect("readme");
+    git(dir.path(), &["add", "README.md"]);
+    git(
+        dir.path(),
+        &[
+            "-c",
+            "user.name=rules-test",
+            "-c",
+            "user.email=rules-test@example.invalid",
+            "commit",
+            "-q",
+            "-m",
+            "new HEAD",
+        ],
+    );
+    assert!(
+        phronesis_mcp::test_evidence::production_without_test(dir.path())
+            .iter()
+            .any(|function| function.ends_with("::risky")),
+        "stale observation must not suppress absence"
+    );
+    let (stale_code, stale_stderr) = run_hook_with_root(&payload, dir.path());
+    assert_eq!(stale_code, 1, "stale observation must warn: {stale_stderr}");
+    assert!(
+        stale_stderr.contains("non-null assertion"),
+        "{stale_stderr}"
+    );
+}
+
+#[test]
 fn generated_typescript_pack_warns_once_for_a_real_explicit_any() {
     let dir = tempfile::tempdir().unwrap();
     init_pack(dir.path(), "typescript");

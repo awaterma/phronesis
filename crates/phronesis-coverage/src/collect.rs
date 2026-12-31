@@ -21,7 +21,10 @@ use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
-use crate::region_map::{BranchSite, FunctionSite, extract_branch_sites};
+use crate::region_map::{
+    AsyncFunctionBodySite, BranchSite, FunctionSite, extract_async_function_body_sites,
+    extract_branch_sites, function_region_id,
+};
 use crate::store::HitRecord;
 
 /// One llvm-cov JSON export: `{"data": [{files, functions, totals}]}`.
@@ -41,15 +44,23 @@ struct LlvmCovFunction {
     name: String,
     #[serde(default)]
     count: u64,
-    /// `[start_line, start_col, end_line, end_col, count, ...]` (1-based
-    /// lines, 0-based cols).
+    /// Lines and columns are one-based. The zero-based file ID follows
+    /// the count at index 5. Only primary source regions are attributable.
     #[serde(default)]
     regions: Vec<Vec<u64>>,
-    /// `[start_line, start_col, end_line, end_col, count]`.
+    /// Branches have two counts (true and false) before the file ID at 6.
     #[serde(default)]
     branches: Vec<Vec<u64>>,
     #[serde(default)]
     filenames: Vec<String>,
+}
+
+impl LlvmCovFunction {
+    /// Expansion coordinates are relative to their own file. Older five-field
+    /// rows have an implicit primary file only in a single-file document.
+    fn in_primary_file(&self, row: &[u64], file_id_slot: usize) -> bool {
+        row.get(file_id_slot) == Some(&0) || (row.len() == 5 && self.filenames.len() == 1)
+    }
 }
 
 /// Leaf identifier from a demangled path, filtered to what tree-sitter would
@@ -60,7 +71,17 @@ struct LlvmCovFunction {
 /// Public because the leaf-ident contract is part of the collector's
 /// testable surface (impl methods pass; closures do not).
 pub fn leaf_ident(demangled: &str) -> Option<String> {
-    let leaf = demangled.rsplit("::").next()?.trim();
+    let mut parts = path_segments(demangled)?;
+    if parts.last().is_some_and(|part| is_generic_arguments(part)) {
+        parts.pop();
+    }
+    if parts
+        .iter()
+        .any(|part| part.starts_with("<impl ") || part.starts_with("{closure#"))
+    {
+        return None;
+    }
+    let leaf = parts.last()?.trim();
     let mut chars = leaf.chars();
     if !chars
         .next()
@@ -71,6 +92,86 @@ pub fn leaf_ident(demangled: &str) -> Option<String> {
         return None;
     }
     Some(leaf.to_string())
+}
+
+/// Split a rustc-demangled path at a delimiter only when it is outside
+/// nested type, tuple, array, and anonymous-item groups. Reject malformed
+/// group structure instead of recovering a suffix from the inside of a type.
+fn split_top_level<'a>(input: &'a str, delimiter: &str) -> Option<Vec<&'a str>> {
+    if delimiter.is_empty() {
+        return None;
+    }
+    let bytes = input.as_bytes();
+    let mut pieces = Vec::new();
+    let mut groups = Vec::new();
+    let mut start = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'<' | b'(' | b'[' | b'{' => groups.push(bytes[i]),
+            b'>' if i == 0 || bytes[i - 1] != b'-' => {
+                if groups.pop() != Some(b'<') {
+                    return None;
+                }
+            }
+            b')' => {
+                if groups.pop() != Some(b'(') {
+                    return None;
+                }
+            }
+            b']' => {
+                if groups.pop() != Some(b'[') {
+                    return None;
+                }
+            }
+            b'}' => {
+                if groups.pop() != Some(b'{') {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+        if groups.is_empty() && bytes[i..].starts_with(delimiter.as_bytes()) {
+            pieces.push(input.get(start..i)?);
+            i += delimiter.len();
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    if !groups.is_empty() {
+        return None;
+    }
+    pieces.push(input.get(start..)?);
+    Some(pieces)
+}
+
+fn path_segments(path: &str) -> Option<Vec<&str>> {
+    let parts = split_top_level(path, "::")?;
+    if parts.iter().any(|part| part.trim().is_empty()) {
+        return None;
+    }
+    Some(parts.into_iter().map(str::trim).collect())
+}
+
+/// True for a complete final `::<...>` component with at least one
+/// non-empty argument. Path splitting has already checked its delimiters.
+fn is_generic_arguments(part: &str) -> bool {
+    let Some(inner) = part
+        .strip_prefix('<')
+        .and_then(|value| value.strip_suffix('>'))
+    else {
+        return false;
+    };
+    if inner.trim().is_empty() {
+        return false;
+    }
+    let Some(args) = split_top_level(inner, ",") else {
+        return false;
+    };
+    args.iter()
+        .enumerate()
+        .all(|(index, arg)| !arg.trim().is_empty() || index + 1 == args.len())
 }
 
 /// llvm-cov path -> repo-root-relative source path. Anchored on the last
@@ -91,6 +192,65 @@ pub fn repo_rel(path: &str) -> Option<String> {
 /// benches, and build scripts is not production evidence.
 pub(super) fn is_wanted_source(rel: &str) -> bool {
     crate::language::language_for_path(rel).is_some_and(|l| (l.is_wanted_source)(rel))
+}
+
+/// Compare nominal type names. The source spells generic parameters while
+/// rustc emits concrete arguments and may include crate disambiguators.
+fn nominal_type(path: &str) -> Option<&str> {
+    let mut parts = path_segments(path)?;
+    if parts.last().is_some_and(|part| is_generic_arguments(part)) {
+        parts.pop();
+    }
+    let name = parts.last()?.split('<').next()?.trim();
+    (!name.is_empty()).then_some(name)
+}
+
+/// A plain module path says nothing about the receiver. Only rustc's
+/// explicit `<Type>` or `<Type as Trait>` can contradict the parsed method.
+fn matches_async_qualifier(symbol: &str, body: &AsyncFunctionBodySite) -> bool {
+    let symbol = symbol.trim();
+    if !symbol.starts_with('<') {
+        return true;
+    }
+    let Some(qualifier) = path_segments(symbol)
+        .and_then(|parts| parts.first().copied())
+        .and_then(|part| part.strip_prefix('<')?.strip_suffix('>'))
+        .and_then(|part| split_top_level(part, " as "))
+    else {
+        return false;
+    };
+    let receiver = body.receiver.as_deref().and_then(nominal_type);
+    let source_trait = body.trait_name.as_deref().and_then(nominal_type);
+    match qualifier.as_slice() {
+        [ty] => receiver.is_some() && receiver == nominal_type(ty),
+        // A trait's default method has no concrete receiver in the source.
+        [ty, tr] => {
+            source_trait.is_some()
+                && source_trait == nominal_type(tr)
+                && (body.receiver.is_none() || (receiver.is_some() && receiver == nominal_type(ty)))
+        }
+        _ => false,
+    }
+}
+
+/// The shortest span on a line may belong to a different method. Keep a
+/// plain symbol on a shared signature line only if both its position and
+/// its explicit method qualifier rule out the async constructor.
+fn could_be_constructor(
+    body: &AsyncFunctionBodySite,
+    site: &FunctionSite,
+    symbol: &str,
+    point: (u64, u64),
+) -> bool {
+    if body.item_path == site.item_path {
+        return true;
+    }
+    if body.name != site.name() || !(body.declaration.0..=body.start_line).contains(&point.0) {
+        return false;
+    }
+    point.1 == 0
+        || (body.declaration..=(body.start_line, body.start_column)).contains(&point)
+        || matches_async_qualifier(symbol, body)
 }
 
 /// Convert already-collected llvm-cov JSON exports into per-test hit
@@ -118,6 +278,7 @@ pub fn collect_from_documents_with_provider(
     let mut out: Vec<HitRecord> = Vec::new();
     let mut seen = BTreeSet::new();
     let mut fn_maps: HashMap<String, Vec<FunctionSite>> = HashMap::new();
+    let mut async_body_maps: HashMap<String, Vec<AsyncFunctionBodySite>> = HashMap::new();
     let mut branch_maps: HashMap<String, Vec<BranchSite>> = HashMap::new();
 
     for (test, doc) in docs {
@@ -134,38 +295,84 @@ pub fn collect_from_documents_with_provider(
             if !is_wanted_source(&rel) {
                 continue;
             }
-            let dem = rustc_demangle::demangle(&f.name).to_string();
-            let Some(ident) = leaf_ident(&dem) else {
+            let Some(first_region) = f
+                .regions
+                .first()
+                .filter(|region| f.in_primary_file(region, 5))
+            else {
                 continue;
             };
-            if f.regions.is_empty() {
-                continue;
-            }
-            let start = f.regions[0].first().copied().unwrap_or(1);
+            let start = first_region[0];
             let end = f
                 .regions
-                .last()
-                .and_then(|s| s.get(2))
+                .iter()
+                .rfind(|region| f.in_primary_file(region, 5))
+                .and_then(|region| region.get(2))
                 .copied()
                 .unwrap_or(start);
-            // The leaf name narrows the candidates; the span picks the site.
-            // Same-named functions (two `new`s in one file under different
-            // impls, a nested `fn helper`) are told apart by which site's
-            // span holds the function's first region — tightest wins.
-            let fns = fn_map(root, &mut fn_maps, &rel, packs)?;
-            let Some(site) = fns
-                .iter()
-                .filter(|s| s.name() == ident)
-                .filter(|s| start >= s.start_line && start <= s.end_line)
-                .min_by_key(|s| (s.end_line.saturating_sub(s.start_line), s.start_line))
-            else {
+            let dem = rustc_demangle::demangle(&f.name).to_string();
+            let (region, item_path) = if let Some(ident) = leaf_ident(&dem) {
+                let fns = fn_map(root, &mut fn_maps, &rel, packs)?;
+                // Async function symbols cover only future construction. Their
+                // body is attributed below from the compiler's closure#0 token.
+                let Some(site) = fns
+                    .iter()
+                    .filter(|site| site.name() == ident)
+                    .filter(|site| start >= site.start_line && start <= site.end_line)
+                    .min_by_key(|site| {
+                        (
+                            site.end_line.saturating_sub(site.start_line),
+                            site.start_line,
+                        )
+                    })
+                else {
+                    continue;
+                };
+                if rel.ends_with(".rs")
+                    && async_body_map(root, &mut async_body_maps, &rel)?
+                        .iter()
+                        .any(|body| {
+                            could_be_constructor(body, site, &dem, (start, first_region[1]))
+                        })
+                {
+                    continue;
+                }
+                (site.region_id(&rel), site.item_path.as_str())
+            } else if let Some(ident) = async_closure_parent_ident(&dem) {
+                // A closure token is eligible only when its first positive
+                // region starts at the exact opening brace of one named async
+                // function in this same file. Nested/ordinary closures cannot
+                // satisfy both the terminal symbol shape and source position.
+                if !rel.ends_with(".rs") || first_region.get(5) != Some(&0) || first_region[4] == 0
+                {
+                    continue;
+                }
+                let start_column = first_region[1];
+                let matching_bodies: Vec<&AsyncFunctionBodySite> =
+                    async_body_map(root, &mut async_body_maps, &rel)?
+                        .iter()
+                        .filter(|body| {
+                            body.name == ident
+                                && body.start_line == start
+                                && body.start_column == start_column
+                                && matches_async_qualifier(&dem, body)
+                        })
+                        .collect();
+                let [body] = matching_bodies.as_slice() else {
+                    continue;
+                };
+                (
+                    function_region_id(&rel, &body.item_path),
+                    body.item_path.as_str(),
+                )
+            } else {
                 continue;
             };
             let rec = HitRecord {
                 v: crate::store::COVERAGE_FORMAT,
                 kind: "hit".into(),
                 test: test.clone(),
-                region: site.region_id(&rel),
+                region,
                 file: rel.clone(),
                 start_line: start,
                 end_line: end,
@@ -176,10 +383,9 @@ pub fn collect_from_documents_with_provider(
             if seen.insert((test.clone(), rec.region.clone(), rec.file.clone())) {
                 out.push(rec);
             }
-            let item_path = site.item_path.clone();
             let sites = branch_map(root, &mut branch_maps, &rel)?;
             for br in &f.branches {
-                if br.len() < 5 || br[4] == 0 {
+                if !f.in_primary_file(br, 6) || br[4] == 0 {
                     continue;
                 }
                 let (line, _col, eline, _ecol, _count) = (br[0], br[1], br[2], br[3], br[4]);
@@ -207,7 +413,49 @@ pub fn collect_from_documents_with_provider(
             }
         }
     }
+    // A valid pre-upgrade store at this same revision may count construction
+    // of a future. Label the batch only if it includes an async body hit.
+    // Every branch already has a function hit, and imports require one tool.
+    let async_regions: BTreeSet<_> = async_body_maps
+        .iter()
+        .flat_map(|(file, bodies)| {
+            bodies
+                .iter()
+                .map(move |body| function_region_id(file, &body.item_path))
+        })
+        .collect();
+    if !async_regions.is_empty() && out.iter().any(|hit| async_regions.contains(&hit.region)) {
+        for hit in &mut out {
+            hit.tool.push_str("+body-v1");
+        }
+    }
     Ok(out)
+}
+
+/// Extract a closure parent only for the compiler-generated outer async
+/// body token. Preserve the public leaf_ident rule that rejects closures.
+fn async_closure_parent_ident(demangled: &str) -> Option<String> {
+    let mut parts = path_segments(demangled)?;
+    if parts.pop()? != "{closure#0}" {
+        return None;
+    }
+    leaf_ident(&parts.join("::"))
+}
+
+fn async_body_map<'m>(
+    root: &Path,
+    cache: &'m mut HashMap<String, Vec<AsyncFunctionBodySite>>,
+    rel: &str,
+) -> Result<&'m [AsyncFunctionBodySite]> {
+    if !cache.contains_key(rel) {
+        let source = std::fs::read_to_string(root.join(rel))
+            .with_context(|| format!("reading covered source: {rel}"))?;
+        cache.insert(rel.to_string(), extract_async_function_body_sites(&source)?);
+    }
+    cache
+        .get(rel)
+        .map(Vec::as_slice)
+        .context("Rust async body sites missing after insertion")
 }
 
 fn fn_map<'m>(
@@ -395,5 +643,55 @@ mod python_source_tests {
         assert!(!is_wanted_source("test_root.py"));
         assert!(!is_wanted_source("pkg/conftest.py"));
         assert!(!is_wanted_source("README.md"));
+    }
+}
+
+#[cfg(test)]
+mod generic_leaf_tests {
+    use super::leaf_ident;
+
+    #[test]
+    fn extracts_only_the_function_before_balanced_final_generic_arguments() {
+        assert_eq!(
+            leaf_ident("generic::unpack::<alloc::vec::Vec<core::option::Option<u8>>>").as_deref(),
+            Some("unpack")
+        );
+        assert_eq!(
+            leaf_ident("crate::module::finish::<(alpha::Left, beta::Right)>").as_deref(),
+            Some("finish")
+        );
+        assert_eq!(
+            leaf_ident("std::vec::Vec::<core::option::Option<u8>>::new").as_deref(),
+            Some("new")
+        );
+        assert_eq!(
+            leaf_ident("generic::accept::<generic::make::{closure#0}>").as_deref(),
+            Some("accept")
+        );
+        assert_eq!(
+            leaf_ident("generic::call::<fn() -> core::option::Option<u8>>").as_deref(),
+            Some("call")
+        );
+        assert_eq!(
+            leaf_ident("<WhenClause as Deserialize<'de>>::deserialize::<alloc::vec::Vec<u8>>")
+                .as_deref(),
+            Some("deserialize")
+        );
+    }
+
+    #[test]
+    fn rejects_closures_anonymous_wrappers_and_malformed_generic_groups() {
+        for name in [
+            "a::b::compact::{closure#0}",
+            "<impl Iterator>::next",
+            "<alloc::vec::Vec<core::option::Option<u8>>>",
+            "generic::unpack::<Vec<Option<u8>>",
+            "generic::unpack::<(u8, u16>",
+            "generic::unpack::<,>",
+            "generic::unpack::<T,,U>",
+            "generic::unpack::<T><U>",
+        ] {
+            assert_eq!(leaf_ident(name), None, "{name}");
+        }
     }
 }

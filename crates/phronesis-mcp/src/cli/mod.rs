@@ -130,7 +130,10 @@ pub(super) async fn run() -> anyhow::Result<()> {
         } => handle_wiki_drift(path, wiki_dir, json, suggest),
         Command::Decision { cmd } => handle_decision(cmd),
         Command::Context { cmd } => handle_context(cmd).await,
-        Command::Graph { cmd } => handle_graph(cmd),
+        Command::Graph { cmd } => match handle_graph(cmd)? {
+            0 => Ok(()),
+            code => std::process::exit(code),
+        },
         Command::Pack { cmd } => handle_pack(cmd),
         Command::State { path, json } => handle_state(path, json),
         Command::Clean { cache, path } => handle_clean(cache, path),

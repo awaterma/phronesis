@@ -189,6 +189,130 @@ fn structural_rules_cover_typescript() {
 }
 
 #[test]
+fn rules_only_sync_uses_default_starters_and_preserves_customized_rules() {
+    let dir = tempfile::tempdir().expect("project");
+    let initial = InitOpts {
+        project_root: dir.path().to_path_buf(),
+        packs: vec![Pack::Structural],
+        force: false,
+        dry_run: false,
+        rules_only: false,
+        hooks_only: false,
+    };
+    run(initial).expect("initial default starter install");
+
+    let path = dir.path().join(".phronesis/rules.json");
+    let mut current: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("read rules"))
+            .expect("rules JSON");
+    let risky = current["rules"]
+        .as_array_mut()
+        .expect("rules array")
+        .iter_mut()
+        .find(|rule| rule["id"] == "warn-untested-risky-call")
+        .expect("risky starter");
+    let warning = risky["then"]["warn"].as_str().expect("warning");
+    risky["then"]["warn"] = format!("{warning} Local review note.").into();
+    current["rules"]
+        .as_array_mut()
+        .expect("rules array")
+        .push(serde_json::json!({
+            "id": "local-custom-rule",
+            "phase": "pre",
+            "priority": 9,
+            "when": [{"file_path_matches": "local-only"}],
+            "then": {"warn": "Keep this project rule."}
+        }));
+    std::fs::write(
+        &path,
+        serde_json::to_vec_pretty(&current).expect("serialize rules"),
+    )
+    .expect("write customized rules");
+
+    let report = run(InitOpts {
+        project_root: dir.path().to_path_buf(),
+        packs: vec![Pack::Structural],
+        force: false,
+        dry_run: false,
+        rules_only: true,
+        hooks_only: false,
+    })
+    .expect("rules-only sync");
+    let synced: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("read synced rules"))
+            .expect("synced rules JSON");
+    assert!(
+        synced["rules"]
+            .as_array()
+            .expect("rules array")
+            .iter()
+            .any(|rule| {
+                rule["id"] == "warn-untested-risky-call"
+                    && rule["then"]["warn"].as_str().is_some_and(|message| {
+                        message.contains("Local review note.")
+                            && message.contains("no direct, static-reach, binary-reach")
+                    })
+            }),
+        "customized default starter must be preserved: {}",
+        synced
+    );
+    assert!(
+        synced["rules"]
+            .as_array()
+            .expect("rules array")
+            .iter()
+            .any(|rule| rule["id"] == "local-custom-rule"),
+        "local-only rule must survive: {synced}"
+    );
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("warn-untested-risky-call")),
+        "customized starter should be reported: {:?}",
+        report.warnings
+    );
+}
+
+#[test]
+fn risky_call_starters_use_available_evidence_and_preserve_their_contract() {
+    let rules = structural_rules_vec();
+    for (id, required_term) in [
+        ("warn-untested-risky-call", "panicking API"),
+        ("warn-ts-untested-risky-call", "non-null assertion"),
+    ] {
+        let rule = rules
+            .iter()
+            .find(|rule| rule["id"] == id)
+            .unwrap_or_else(|| panic!("missing starter {id}"));
+        assert_eq!(rule["phase"], "pre", "{id}");
+        assert_eq!(rule["priority"], 20, "{id}");
+        assert_eq!(rule["audit"], true, "{id}");
+        let conditions = rule["when"].as_array().expect("conditions");
+        assert!(
+            conditions
+                .iter()
+                .any(|condition| condition.get("no_test_evidence").is_some()),
+            "{id} must use evidence-aware absence: {conditions:?}"
+        );
+        assert!(
+            conditions
+                .iter()
+                .all(|condition| condition.get("no_direct_test").is_none()),
+            "{id} must not retain direct-only absence: {conditions:?}"
+        );
+        let message = rule["then"]["warn"].as_str().expect("warning message");
+        assert!(message.contains("?func"), "{id} must name the function");
+        assert!(message.contains(required_term), "{id}: {message}");
+        assert!(
+            message.contains("phr-mcp graph evidence"),
+            "{id}: {message}"
+        );
+        assert!(message.contains("risky case"), "{id}: {message}");
+    }
+}
+
+#[test]
 fn structural_rules_only_warn() {
     // Spec §5.3: nothing blocks until a second corpus is measured. A
     // heuristic that has never been measured must not be able to stop work.
@@ -237,7 +361,7 @@ fn structural_rules_reference_only_graph_relations() {
             return;
         }
         assert!(
-            relations.contains(&key.as_str()),
+            relations.contains(&key.as_str()) || key == crate::graph::hydrate::NO_TEST_EVIDENCE,
             "rule {rule_id} uses unknown relation {key}"
         );
     }

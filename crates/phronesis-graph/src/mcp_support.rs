@@ -8,6 +8,9 @@ use std::path::Path;
 /// Index-key prefix of embedded-pack freshness inputs.
 pub const BUILTIN_PACK_KEY_PREFIX: &str = crate::sync::BUILTIN_PACK_KEY_PREFIX;
 
+/// Virtual index key for Rust inclusion-context freshness metadata.
+pub const RUST_MODULE_CONTEXT_INDEX_KEY: &str = crate::sync::RUST_MODULE_CONTEXT_INDEX_KEY;
+
 /// `path` relative to `root`, or `None` when it is outside the project.
 pub fn repo_relative(root: &Path, path: &str) -> Option<String> {
     crate::hydrate::repo_relative(root, path)

@@ -236,6 +236,21 @@ pub fn hydrate_with_provider(
     edited_file: Option<&str>,
     provider: &dyn PackGraphProvider,
 ) -> Hydration {
+    hydrate_with_provider_and_fresh_graph(root, rules, edited_file, provider, |_, _| {})
+}
+
+/// Hydrate requested relations and project over the same checked graph when
+/// it is fresh. The callback is skipped when no graph relation is demanded,
+/// freshness fails, the indexed graph bytes changed during the check, or any
+/// graph row was malformed. Hosts can derive additional facts without a
+/// second graph read or freshness walk.
+pub fn hydrate_with_provider_and_fresh_graph(
+    root: &Path,
+    rules: &[Rule],
+    edited_file: Option<&str>,
+    provider: &dyn PackGraphProvider,
+    on_fresh: impl FnOnce(&super::sync::Index, &[Edge]),
+) -> Hydration {
     let needed = needed_relations(rules);
     if needed.is_empty() {
         return Hydration {
@@ -252,10 +267,7 @@ pub fn hydrate_with_provider(
     // index must describe the same bytes. An unreadable graph yields no
     // edges, and its hash cannot match, so it is never mistaken for fresh.
     let graph_body = std::fs::read_to_string(store::graph_path(root)).ok();
-    let edges: Vec<Edge> = graph_body
-        .as_deref()
-        .map(|body| parse_jsonl(body).0)
-        .unwrap_or_default();
+    let (edges, rejected_rows) = graph_body.as_deref().map(parse_jsonl).unwrap_or_default();
     let index = load_index(&index_path(root)).unwrap_or_default();
     let (mut fresh, mut drifted, outdated) =
         match check_freshness_with_provider(root, &index, provider) {
@@ -272,6 +284,10 @@ pub fn hydrate_with_provider(
     {
         fresh = false;
         drifted.push(store::GRAPH_REL_PATH.to_string());
+    }
+
+    if fresh && rejected_rows == 0 {
+        on_fresh(&index, &edges);
     }
 
     let mut facts: Vec<Fact> = edges
@@ -467,6 +483,65 @@ mod tests {
     fn a_rule_that_ignores_the_graph_is_never_downgraded() {
         let ids = graph_rule_ids(&[rule_using("file_path")]);
         assert!(ids.is_empty());
+    }
+
+    #[test]
+    fn fresh_graph_callback_receives_the_indexed_edges_used_by_hydration() {
+        let d = project_with_graph();
+        let body = std::fs::read_to_string(store::graph_path(d.path())).expect("graph body");
+        let mut received = None;
+        let h = hydrate_with_provider_and_fresh_graph(
+            d.path(),
+            &[rule_using("defines_fn")],
+            None,
+            &NoopPackGraphProvider,
+            |index, edges| {
+                assert_eq!(
+                    index.entries.get(store::GRAPH_REL_PATH),
+                    Some(&hash_content(&body)),
+                    "callback index must certify the graph body hydrated above"
+                );
+                assert!(
+                    edges.iter().any(|edge| edge.p == "defines_fn"),
+                    "callback must receive the same parsed graph relations"
+                );
+                received = Some(edges.len());
+            },
+        );
+        assert!(h.verified_fresh);
+        assert!(
+            received.is_some(),
+            "fresh validated graph callback must run"
+        );
+    }
+
+    #[test]
+    fn fresh_graph_callback_does_not_accept_malformed_graph_rows() {
+        let d = project_with_graph();
+        let graph_path = store::graph_path(d.path());
+        let mut body = std::fs::read_to_string(&graph_path).expect("graph body");
+        body.push_str("not-json\n");
+        std::fs::write(&graph_path, &body).expect("write malformed graph row");
+        let path = index_path(d.path());
+        let mut index = load_index(&path).expect("index");
+        index
+            .entries
+            .insert(store::GRAPH_REL_PATH.to_string(), hash_content(&body));
+        super::super::sync::save_index(&path, &index).expect("update graph checksum");
+
+        let mut called = false;
+        let h = hydrate_with_provider_and_fresh_graph(
+            d.path(),
+            &[rule_using("defines_fn")],
+            None,
+            &NoopPackGraphProvider,
+            |_, _| called = true,
+        );
+        assert!(
+            h.fresh,
+            "the index is current and matches the malformed body"
+        );
+        assert!(!called, "malformed graph rows cannot establish absence");
     }
 }
 

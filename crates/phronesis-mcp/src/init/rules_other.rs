@@ -88,9 +88,9 @@ pub(super) fn structural_rules() -> Value {
                         {"calls_api": ["?func", "todo"]},
                         {"calls_api": ["?func", "unimplemented"]}
                     ]},
-                    {"no_direct_test": ["?func"]}
+                    {"no_test_evidence": ["?func"]}
                 ],
-                "then": {"warn": "`?func` (in ?file) calls a panicking API from the unwrap/expect/panic/todo/unimplemented family, and no test calls it directly. A panicking path with no test is where a crash reaches a user unnoticed — add a test that exercises this function, or handle the failure case explicitly. Coverage is matched by direct call only, so a function covered transitively may still be flagged."}
+                "then": {"warn": "`?func` (in ?file) calls a panicking API from the unwrap/expect/panic/todo/unimplemented family, and Phronesis found no direct, static-reach, binary-reach, or current observed test evidence for this function. Available evidence cannot prove that the risky case is exercised. Check `phr-mcp graph evidence ?func` and add or review a test for the risky case."}
             },
             {
                 "id": "warn-import-cycle",
@@ -114,9 +114,9 @@ pub(super) fn structural_rules() -> Value {
                     {"file_type": ["?file", "production"]},
                     {"defines_fn": ["?file", "?func"]},
                     {"calls_api": ["?func", "non_null_assertion"]},
-                    {"no_direct_test": ["?func"]}
+                    {"no_test_evidence": ["?func"]}
                 ],
-                "then": {"warn": "`?func` uses a non-null assertion (`!`) and has no direct test. `!` tells the compiler a value cannot be null and produces no runtime check, so when the assumption is wrong the failure surfaces later and elsewhere, usually as a TypeError. Add a test that exercises the null case, or narrow the type so the assertion is unnecessary."}
+                "then": {"warn": "`?func` uses a non-null assertion (`!`), and Phronesis found no direct, static-reach, binary-reach, or current observed test evidence for this function. Available evidence cannot prove that the null case is exercised. Check `phr-mcp graph evidence ?func` and test the risky case, or narrow the type so the assertion is unnecessary."}
             },
             {
                 "id": "warn-unconsumed-config-key",

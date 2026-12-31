@@ -118,6 +118,10 @@ const RESERVED_EXACT: &[&str] = &[
     "bug_check_outcome",
     // Store-integrity diagnostics.
     "store_corrupt",
+    // Host-derived test absence and internal Rust graph classification metadata.
+    "no_test_evidence",
+    "rust_test_helper",
+    "rust_module_target",
     // What a target durably did; asserted only by `observe_effect`.
     phronesis_governance::effect::OBSERVED_EFFECT_PREDICATE,
     crate::rule_layers::OVERRIDE_PREDICATE,
@@ -539,6 +543,9 @@ mod reserved_tests {
             "signal_anything_new",
             "journey_anything_new",
             "observed_effect",
+            "no_test_evidence",
+            "rust_test_helper",
+            "rust_module_target",
         ] {
             let script = format!("emit_fact(\"{host_owned}\", []);");
             assert!(

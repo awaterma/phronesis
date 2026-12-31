@@ -13,7 +13,7 @@
 //! network makes disagreement impossible by construction.
 
 use phr::{Fact, Rule};
-use phronesis_graph::hydrate::{EDITED_FILE, GRAPH_RELATIONS};
+use phronesis_graph::hydrate::EDITED_FILE;
 use phronesis_graph::model::Edge;
 use phronesis_graph::{ownership, store};
 use std::collections::BTreeSet;
@@ -76,9 +76,7 @@ pub struct GraphHit {
 /// True when `rule` reads the structural graph and so cannot be evaluated by
 /// the file-scanning audit loop.
 pub fn is_graph_rule(rule: &Rule) -> bool {
-    rule.conditions
-        .iter()
-        .any(|c| GRAPH_RELATIONS.contains(&c.predicate.as_str()))
+    !crate::graph::hydrate::needed_relations(std::slice::from_ref(rule)).is_empty()
 }
 
 /// Whether a structural rule may participate in whole-tree audit output.
@@ -131,7 +129,25 @@ pub async fn audit_graph_rules(root: &Path, rules: &[Rule]) -> Vec<GraphHit> {
     if graph_rules.is_empty() {
         return Vec::new();
     }
-    let edges = store::load(&store::graph_path(root)).unwrap_or_default();
+    let needs_test_evidence = graph_rules.iter().any(|rule| {
+        rule.conditions
+            .iter()
+            .any(|condition| condition.predicate == crate::graph::hydrate::NO_TEST_EVIDENCE)
+    });
+    let snapshot = needs_test_evidence.then(|| crate::test_evidence::graph_snapshot(root));
+    let fallback_edges = if snapshot.as_ref().is_some_and(|snapshot| {
+        snapshot.status == crate::test_evidence::GraphStatus::Current && snapshot.edges.is_some()
+    }) {
+        None
+    } else {
+        Some(store::load(&store::graph_path(root)).unwrap_or_default())
+    };
+    let edges: &[Edge] = match snapshot.as_ref() {
+        Some(snapshot) if snapshot.status == crate::test_evidence::GraphStatus::Current => {
+            snapshot.edges.as_deref().unwrap_or(&[])
+        }
+        _ => fallback_edges.as_deref().unwrap_or(&[]),
+    };
     if edges.is_empty() {
         return Vec::new();
     }
@@ -143,12 +159,36 @@ pub async fn audit_graph_rules(root: &Path, rules: &[Rule]) -> Vec<GraphHit> {
         }
     }
 
-    for edge in &edges {
-        let _ = network.assert_fact(edge.to_fact()).await;
+    for edge in edges {
+        // Host-derived evidence is never read from durable graph rows. A
+        // forged or legacy row must not stand in for the checked resolver.
+        if edge.p != crate::graph::hydrate::NO_TEST_EVIDENCE {
+            let _ = network.assert_fact(edge.to_fact()).await;
+        }
+    }
+    if let Some(snapshot) = snapshot
+        .as_ref()
+        .filter(|snapshot| snapshot.status == crate::test_evidence::GraphStatus::Current)
+        && let (Some(checked_edges), Some(index)) =
+            (snapshot.edges.as_deref(), snapshot.index.as_ref())
+    {
+        for function in
+            crate::test_evidence::production_without_test_from_graph(root, checked_edges, index)
+        {
+            let _ = network
+                .assert_fact(Fact {
+                    id: format!("{}:{function}", crate::graph::hydrate::NO_TEST_EVIDENCE),
+                    predicate: crate::graph::hydrate::NO_TEST_EVIDENCE.to_string(),
+                    args: vec![function],
+                    timestamp: 0,
+                    source: Some("graph:evidence".to_string()),
+                })
+                .await;
+        }
     }
     // The audit's defining move: every file is the edited file, so rules
     // scoped to the current edit match everywhere instead of nowhere.
-    for file in files_in_graph(&edges) {
+    for file in files_in_graph(edges) {
         let _ = network
             .assert_fact(Fact {
                 id: format!("{EDITED_FILE}:{file}"),
@@ -232,6 +272,41 @@ mod tests {
         }
     }
 
+    fn evidence_only_rule() -> Rule {
+        Rule {
+            id: "evidence-only".into(),
+            priority: 1,
+            conditions: vec![
+                cond(EDITED_FILE, &["?file"]),
+                cond("no_test_evidence", &["?func"]),
+            ],
+            actions: vec![Action {
+                action_type: "constraint_warning".into(),
+                params: vec!["`?func` lacks test evidence".into()],
+                data: None,
+            }],
+        }
+    }
+
+    fn evidence_scoped_risky_rule() -> Rule {
+        Rule {
+            id: "evidence-scoped-risk".into(),
+            priority: 1,
+            conditions: vec![
+                cond(EDITED_FILE, &["?file"]),
+                cond("file_type", &["?file", "production"]),
+                cond("defines_fn", &["?file", "?func"]),
+                cond("calls_api", &["?func", "unwrap"]),
+                cond("no_test_evidence", &["?func"]),
+            ],
+            actions: vec![Action {
+                action_type: "constraint_warning".into(),
+                params: vec!["`?func` has no available test evidence".into()],
+                data: None,
+            }],
+        }
+    }
+
     fn content_rule() -> Rule {
         Rule {
             id: "content-only".into(),
@@ -282,6 +357,173 @@ mod tests {
         phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
             .expect("rebuild");
         d
+    }
+
+    #[test]
+    fn demanded_evidence_is_graph_hydration_without_a_persisted_relation() {
+        let rule = evidence_only_rule();
+        assert!(is_graph_rule(&rule));
+        assert!(is_audit_eligible_graph_rule(&rule));
+        assert!(crate::graph::hydrate::needed_relations(&[rule]).contains("no_test_evidence"));
+        assert!(
+            !crate::graph::hydrate::GRAPH_RELATIONS.contains(&"no_test_evidence"),
+            "host-derived evidence must not enter persisted graph vocabulary"
+        );
+    }
+
+    #[tokio::test]
+    async fn binary_reach_suppresses_risky_function_in_audit() {
+        let d = TempDir::new().expect("tempdir");
+        std::fs::create_dir_all(d.path().join("src")).expect("src");
+        std::fs::create_dir_all(d.path().join("tests")).expect("tests");
+        std::fs::write(
+            d.path().join("Cargo.toml"),
+            "[package]\nname = \"evidence_fixture\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[[bin]]\nname = \"runner\"\npath = \"src/main.rs\"\n",
+        )
+        .expect("manifest");
+        std::fs::write(
+            d.path().join("src/lib.rs"),
+            "pub fn risky(value: Option<u8>) -> u8 { value.unwrap() }\n",
+        )
+        .expect("library");
+        std::fs::write(
+            d.path().join("src/main.rs"),
+            "fn main() { let _ = evidence_fixture::risky(Some(1)); }\n",
+        )
+        .expect("binary");
+        std::fs::write(
+            d.path().join("tests/cli.rs"),
+            "#[test] fn launches() { let _ = std::process::Command::new(env!(\"CARGO_BIN_EXE_runner\")).status(); }\n",
+        )
+        .expect("test");
+        phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
+            .expect("graph");
+
+        let hits = audit_graph_rules(d.path(), &[evidence_scoped_risky_rule()]).await;
+        assert!(
+            hits.iter().all(|hit| !hit.detail.contains("risky")),
+            "binary reach should suppress the risky function: {hits:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn stale_evidence_demand_preserves_unrelated_graph_audit_rules() {
+        let d = TempDir::new().expect("tempdir");
+        std::fs::create_dir_all(d.path().join("src")).expect("src");
+        std::fs::write(d.path().join("src/lib.rs"), "pub fn uncovered() {}\n").expect("source");
+        phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
+            .expect("graph");
+        std::fs::write(
+            d.path().join("src/lib.rs"),
+            "pub fn uncovered() { let _ = 1; }\n",
+        )
+        .expect("make graph stale");
+
+        let ordinary = Rule {
+            id: "ordinary-graph-rule".into(),
+            priority: 1,
+            conditions: vec![
+                cond("file_type", &["?file", "production"]),
+                cond("defines_fn", &["?file", "?func"]),
+            ],
+            actions: vec![Action {
+                action_type: "constraint_warning".into(),
+                params: vec!["ordinary graph match".into()],
+                data: None,
+            }],
+        };
+        let hits = audit_graph_rules(d.path(), &[ordinary, evidence_only_rule()]).await;
+        assert!(
+            hits.iter()
+                .any(|hit| { hit.rule_id == "ordinary-graph-rule" && hit.file == "src/lib.rs" }),
+            "stale evidence must not suppress unrelated audit over existing graph rows: {hits:?}"
+        );
+        assert!(
+            hits.iter().all(|hit| hit.rule_id != "evidence-only"),
+            "stale graph cannot establish absence: {hits:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn persisted_no_test_evidence_rows_are_ignored() {
+        let d = TempDir::new().expect("tempdir");
+        std::fs::create_dir_all(d.path().join("src")).expect("src");
+        std::fs::write(
+            d.path().join("src/lib.rs"),
+            "pub fn covered() {}\n#[cfg(test)] mod tests { #[test] fn calls_covered() { super::covered(); } }\n",
+        )
+        .expect("source");
+        phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
+            .expect("graph");
+        let graph_path = crate::graph::store::graph_path(d.path());
+        let mut edges = crate::graph::store::load(&graph_path).expect("load graph");
+        edges.push(phronesis_graph::model::Edge::base(
+            "no_test_evidence",
+            &["rust:crate::covered"],
+            "src/lib.rs",
+        ));
+        crate::graph::store::write_atomic(&graph_path, &edges).expect("write forged graph row");
+        let bytes = std::fs::read(&graph_path).expect("graph bytes");
+        let index_path = crate::graph::sync::index_path(d.path());
+        let mut index = crate::graph::sync::load_index(&index_path).expect("index");
+        index.entries.insert(
+            crate::graph::store::GRAPH_REL_PATH.to_string(),
+            crate::graph::sync::hash_bytes(&bytes),
+        );
+        crate::graph::sync::save_index(&index_path, &index).expect("index forged row");
+
+        let hits = audit_graph_rules(d.path(), &[evidence_only_rule()]).await;
+        assert!(
+            hits.is_empty(),
+            "persisted host-only fact was trusted: {hits:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn edited_file_and_unary_evidence_are_sufficient_for_a_graph_rule() {
+        let d = TempDir::new().expect("tempdir");
+        std::fs::create_dir_all(d.path().join("src")).expect("src");
+        std::fs::write(d.path().join("src/lib.rs"), "pub fn uncovered() {}\n").expect("source");
+        phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
+            .expect("graph");
+
+        let hits = audit_graph_rules(d.path(), &[evidence_only_rule()]).await;
+        assert!(
+            hits.iter()
+                .any(|hit| hit.file == "src/lib.rs" && hit.detail.contains("uncovered")),
+            "bare edited_file plus unary host evidence should match: {hits:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn indirect_test_evidence_suppresses_risky_function_in_audit() {
+        let d = TempDir::new().expect("tempdir");
+        std::fs::create_dir_all(d.path().join("src")).expect("src");
+        std::fs::write(
+            d.path().join("src/lib.rs"),
+            "pub fn danger_uncovered(v: Option<u8>) -> u8 { v.unwrap() }\npub fn danger_reached(v: Option<u8>) -> u8 { v.unwrap() }\nfn helper() { let _ = danger_reached(Some(1)); }\n#[cfg(test)] mod tests { #[test] fn reaches() { super::helper(); } }\n",
+        )
+        .expect("source");
+        std::fs::write(d.path().join("src/safe.rs"), "pub fn safe() -> u8 { 1 }\n")
+            .expect("safe file");
+        phronesis_graph::sync::rebuild_with_provider(d.path(), &LanguagePackGraphProvider)
+            .expect("graph");
+
+        let hits = audit_graph_rules(d.path(), &[evidence_scoped_risky_rule()]).await;
+        assert!(
+            hits.iter()
+                .any(|hit| hit.detail.contains("danger_uncovered")),
+            "uncovered risky function should warn: {hits:?}"
+        );
+        assert!(
+            hits.iter()
+                .all(|hit| !hit.detail.contains("danger_reached")),
+            "static reach through a helper should suppress the warning: {hits:?}"
+        );
+        assert!(
+            hits.iter().all(|hit| hit.file == "src/lib.rs"),
+            "audit should scope the risky function to its defining file: {hits:?}"
+        );
     }
 
     #[test]

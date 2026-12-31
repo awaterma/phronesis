@@ -51,7 +51,7 @@ Statuses are reconciled by code inspection (module + test paths) and, for releas
 | [SPEC-rust-ownership-evidence-DECISIONS](SPEC-rust-ownership-evidence-DECISIONS.md) | shipped (companion record) | 0.29.0 (parent) |
 | [SPEC-starter-rule-evidence-modernization](SPEC-starter-rule-evidence-modernization.md) | partial (evidence-named ids observed; ten-rule audit incomplete) | — |
 | [SPEC-structural-rule-migration](SPEC-structural-rule-migration.md) | shipped | migrate-extracted-rules: 0.16.2 |
-| [SPEC-test-evidence](SPEC-test-evidence.md) | shipped | tested_by 0.23.0; hydration 0.36.0 |
+| [SPEC-test-evidence](SPEC-test-evidence.md) | shipped | — |
 | [SPEC-triple-store-rete](SPEC-triple-store-rete.md) | shipped | 0.23.0 |
 | [SPEC-verification-artifact-generation](SPEC-verification-artifact-generation.md) | partial (Verus harness shipped; host pipeline unverified) | — |
 | [SPEC-wiki-drift](SPEC-wiki-drift.md) | shipped | detector: 0.9.1 |

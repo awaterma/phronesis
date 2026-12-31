@@ -3,6 +3,7 @@
 use super::EpistemeMcp;
 use crate::security;
 use crate::security::validate_string;
+use crate::server_params::GetTestEvidenceParams;
 use crate::server_params::OwnershipEvidenceParams;
 use crate::server_params::QueryCodeGraphParams;
 use crate::server_params::SelectTestsParams;
@@ -80,6 +81,8 @@ impl EpistemeMcp {
                 .keys()
                 .filter(|file| {
                     file.as_str() != store::GRAPH_REL_PATH
+                        && file.as_str()
+                            != phronesis_graph::mcp_support::RUST_MODULE_CONTEXT_INDEX_KEY
                         && !file.starts_with(phronesis_graph::mcp_support::BUILTIN_PACK_KEY_PREFIX)
                 })
                 .count(),
@@ -114,6 +117,30 @@ impl EpistemeMcp {
         let report =
             ownership::load(root, function, limit).map_err(|e| Self::err(e.to_string()))?;
         serde_json::to_value(&report).map_err(|e| Self::err(e.to_string()))
+    }
+
+    /// Return the shared resolver report without changing either evidence store.
+    pub(super) fn test_evidence_payload(
+        root: &std::path::Path,
+        function: &str,
+    ) -> Result<serde_json::Value, McpError> {
+        let report = crate::test_evidence::query(root, function);
+        serde_json::to_value(report).map_err(|e| Self::err(e.to_string()))
+    }
+
+    pub(super) async fn get_test_evidence_impl(
+        &self,
+        params: GetTestEvidenceParams,
+    ) -> Result<CallToolResult, McpError> {
+        validate_string(&params.function, "function").map_err(|e| Self::err(e.to_string()))?;
+        let root = security::project_root();
+        let payload = Self::test_evidence_payload(&root, &params.function)?;
+        let evidence_count = payload["evidence"].as_array().map_or(0, Vec::len);
+        Self::log_event("get_test_evidence", |e| {
+            e.with("function", params.function.clone())
+                .with("evidence_rows", evidence_count)
+        });
+        Self::ok_json(payload)
     }
 
     pub(super) async fn query_code_graph_impl(
@@ -369,6 +396,23 @@ mod ownership_evidence_tool_tests {
             ),
         ];
         store::write_atomic(&store::graph_path(root), &edges).expect("write graph");
+    }
+
+    #[test]
+    fn test_evidence_payload_is_the_shared_resolver_json_object() {
+        let root = tempfile::TempDir::new().expect("tempdir");
+        let expected = serde_json::to_value(crate::test_evidence::query(
+            root.path(),
+            "rust:demo::missing",
+        ))
+        .expect("serialize shared query");
+        let actual = EpistemeMcp::test_evidence_payload(root.path(), "rust:demo::missing")
+            .expect("MCP payload");
+        assert_eq!(actual, expected);
+        assert!(
+            actual.is_object(),
+            "the structured MCP result must be an object"
+        );
     }
 
     /// §13.2: CLI and MCP must return identical grouped evidence. Today the

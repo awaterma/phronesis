@@ -74,7 +74,22 @@ pub const RESOLUTION_STATS_REL_PATH: &str = ".phronesis/graph.resolution.json";
 /// `Cargo.toml` becomes a freshness input.
 /// 23 — language-pack declarations, written references/imports, uniquely
 /// resolved calls, and installed/context/embedded pack freshness inputs.
-pub const GRAPH_FORMAT: u32 = 23;
+/// 24 — initial extraction of Rust generic calls and named imports.
+/// 25 — resolve imports in their declaring scopes and respect local value
+/// shadowing. Format 24 can credit an unrelated function on unchanged source.
+/// 26 — external Rust module targets and parent-gated test helper attribution
+/// are explicit graph inputs; prior extraction semantics must be rebuilt.
+/// 27 — inner Rust `cfg(test)` gates affect helper attribution. The index also
+/// records durable Rust inclusion context so body-only module-owner saves can
+/// avoid a full rebuild without trusting stale test-only classification.
+/// 28 — resolve Rust module links against the saved buffer. Format 27 can
+/// contain disk-derived links alongside the hash of a newer buffer, so even
+/// matching file hashes do not establish that test-only context is correct.
+pub const GRAPH_FORMAT: u32 = 28;
+
+/// Reserved virtual index key for the canonical Rust inclusion-context hash.
+/// Format 27 indexes without this marker are untrusted and rebuild on save.
+pub(super) const RUST_MODULE_CONTEXT_INDEX_KEY: &str = "@rust-module-context";
 
 /// Header line stamping the format into the index file.
 const FORMAT_KEY: &str = "# format";
@@ -222,6 +237,10 @@ pub fn index_path(root: &Path) -> PathBuf {
 #[cfg(test)]
 mod binary_tests;
 #[cfg(test)]
+mod buffered_owner_tests;
+#[cfg(test)]
 mod java_tests;
+#[cfg(test)]
+mod rust_modules_tests;
 #[cfg(test)]
 mod tests;

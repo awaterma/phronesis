@@ -47,6 +47,11 @@ fn lcov_directory_imports_python_body_hits_and_refuses_revision_mismatch() {
     copy_dir(&fixture, root);
     std::fs::create_dir_all(root.join(".phronesis")).unwrap();
     std::fs::write(root.join(".phronesis/rules.json"), r#"{"rules":[]}"#).unwrap();
+    std::fs::write(root.join("notes.txt"), "clean\n").unwrap();
+    let manifest_path = root.join("cov/manifest.json");
+    if manifest_path.exists() {
+        std::fs::remove_file(manifest_path).unwrap();
+    }
     git(root, &["init", "-q"]);
     git(root, &["add", "."]);
     git(root, &["commit", "-q", "-m", "fixture"]);
@@ -85,11 +90,31 @@ fn lcov_directory_imports_python_body_hits_and_refuses_revision_mismatch() {
     );
     let store = std::fs::read_to_string(root.join(".phronesis/coverage.jsonl")).unwrap();
     assert!(store.contains("fn:pkg/store.py::load"), "{store}");
+    assert!(!store.contains("coverage.py+unverified"), "{store}");
     assert!(!store.contains("fn:pkg/store.py::save"), "{store}");
     assert!(
         store.contains("python:pkg::tests::test_store::test_load"),
         "{store}"
     );
+    std::fs::write(root.join("notes.txt"), "dirty\n").unwrap();
+    let dirty = phr(
+        root,
+        &[
+            "--format",
+            "lcov-dir",
+            "--tool",
+            "coverage.py",
+            "--allow-dirty",
+            "cov",
+        ],
+    );
+    assert!(
+        dirty.status.success(),
+        "allowed dirty tree should preserve import behavior: {}",
+        String::from_utf8_lossy(&dirty.stderr)
+    );
+    let store = std::fs::read_to_string(root.join(".phronesis/coverage.jsonl")).unwrap();
+    assert!(store.contains("coverage.py+unverified"), "{store}");
     let before = store;
     std::fs::write(
         root.join("cov/manifest.json"),
