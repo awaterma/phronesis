@@ -115,34 +115,19 @@ publishes dependent packages after the new crate is available in the registry.
 For example, `phronesis-governance` was bootstrapped at 0.40.0 before the
 shared 0.41.0 release; the MCP dependency on governance is mandatory.
 
-#### Pending: `phronesis-syntax`, `phronesis-drift`, `phronesis-graph`, `phronesis-coverage`
+#### Bootstrapping several crates at once
 
-These four crates were extracted from `phronesis-mcp` and must be
-bootstrapped by hand before the next workspace release. Publish them in this
-order, because each may depend on the ones before it:
+Publish new crates in dependency order, one short-lived, crate-scoped token at
+a time. `phronesis-syntax`, `phronesis-drift`, `phronesis-graph` and
+`phronesis-coverage` were bootstrapped by hand in that order at 0.43.0 on
+2026-12-26. All four then published 0.44.0 through the normal OIDC path, so
+no bootstrap is pending for them.
 
-1. `phronesis-syntax` (needs `phronesis`)
-2. `phronesis-drift` (needs `phronesis`, `phronesis-governance`)
-3. `phronesis-graph` (needs `phronesis`, `phronesis-governance`,
-   `phronesis-syntax`, `phronesis-drift`)
-4. `phronesis-coverage` (needs `phronesis-syntax`, `phronesis-graph`)
-
-From a clean checkout of the merged commit on `main`, run the following for
-each crate in turn, with a short-lived token scoped to that crate:
-
-```bash
-CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-syntax
-CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-drift
-CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-graph
-CARGO_REGISTRY_TOKEN=<short-lived-token> cargo publish --locked -p phronesis-coverage
-```
-
-Then revoke the tokens and register trusted publishing for all four (steps
-3–5 above). Publishing requires the workspace versions of `phronesis` and
-`phronesis-governance` that these crates depend on to be on crates.io, with
-the APIs the new crates use. If either has changed since its last release, the
-publish verification build fails; in that case publish the changed dependency
-at a new shared version first rather than using `--no-verify`.
+Publishing requires the workspace versions of the crates a new crate depends
+on to be on crates.io, with the APIs it uses. If one has changed since its
+last release, the publish verification build fails; in that case publish the
+changed dependency at a new shared version first rather than using
+`--no-verify`.
 
 Before merging a new crate, add its explicit `[[package]]` entry with
 `version_group = "workspace"` to `release-plz.toml`, update the crate lists
