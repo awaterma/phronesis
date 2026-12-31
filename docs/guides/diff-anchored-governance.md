@@ -18,8 +18,9 @@ The exact fields, facts, messages and file locations are in the
 
 - **Change set**: every file `git status` reports as different from `HEAD`
   when the check runs. That is the whole working tree: modified, deleted and
-  new untracked files, staged or not. Ignored files and anything under
-  `.phronesis/` are left out.
+  new untracked files, staged or not. Git-ignored files and a small
+  allowlist of untracked generated Phronesis runtime outputs are left out.
+  Tracked policies and tracked runtime files remain in scope.
 - **Kind**: how a file in the change set differs. It is `added`, `modified`
   or `deleted`. A rename shows as one `deleted` and one `added`.
 - **Change-set fact**: a fact `pre-check` asserts about the change set, such
@@ -370,8 +371,13 @@ facts. The rules:
   "then": { "block": "protected: ?p" } }
 ```
 
-A `protected` glob under `.phronesis/` works for `path_protected` but never
-for `change_protected`, because `.phronesis/` is left out of the change set.
+A `protected` glob under `.phronesis/` applies to both the file tool and
+the commit-time change set for tracked policies and other non-runtime changes.
+Untracked generated runtime files have a narrow exclusion for an index-only
+commit; staging them makes them ordinary tracked changes. If your project
+is inside a larger Git repository, the scope globs still apply relative to
+the project and a change elsewhere in the repository is outside its scope
+(and cannot be certified by that project's local test receipt).
 
 #### Test evidence and `test_suite`
 
@@ -385,24 +391,53 @@ How a run is recorded:
   Phronesis how to recognise a build or test command and how to read its
   result. Some are built in; a project adds its own in
   `.phronesis/toolchains.json`.
-- When a definition recognises the command and its output gives a test
-  count, the run is recorded as passed or failed. The record includes a
-  digest of the change set at that moment.
-- Each new record replaces the last one.
+- An eligible, allowed pre-check records the candidate identity and
+  governance-file digests. The corresponding post-check must match the
+  same host, session, tool call and input, and observe the same identity.
+  A legacy host without call IDs can use a single unambiguous matching
+  invocation. A recognized test output alone is not a receipt.
+- A new declared-suite attempt supersedes older suite evidence, even
+  when the new attempt reports zero executions or no result. An
+  unrelated empty diagnostic with no recognized test outcome does not
+  by itself invalidate a qualified suite. Nonzero/ambiguous test failures
+  still withdraw older evidence. A post-only record from an older version is historical evidence,
+  not eligible for the strict candidate gate.
 
 To check that your test command is recognised, run `phr-mcp toolchains`. It
 lists each active definition with the pattern it matches commands against.
 
 At a HEAD-moving command with at least one change, `change_untested` is
-asserted unless the last recorded run passed on exactly the same change set. Change any file after
-the tests pass, even an unrelated untracked one, and the fact comes back.
+asserted unless the last passing receipt matches the proposed commit identity.
+Stage the files first, run the tests on the clean staged candidate, then use
+a literal-message index commit. The receipt binds the HEAD parent, index
+tree, changed-file content and modes, and governance-file digests.
+Changing the candidate during or after testing or using unsupported
+commit syntax prevents acceptance; a passing
+dirty-working-tree run cannot attest different staged bytes.
+
+Literal multi-line messages, repeated `-m` or `--message` options, and
+quiet/signoff/signing flags are supported, for example:
+
+```sh
+git commit -m 'Title
+
+Body' -s
+```
+
+Other forms (pathspecs, amend, shell substitution, `git -C`, or arbitrary
+compound commands) also assert `change_commit_form_unsupported(reason)`
+so a rule can give actionable diagnostics. Rerunning tests cannot make
+an unsupported form eligible. The legacy literal
+`git add -A && git commit -m work` is accepted only in a constrained
+non-normalizing, unmixed tree case; do not use it when generation produces
+untracked runtime files. Stage only the intended files separately instead.
 Without `confidence.json` no run is ever recorded, so `change_untested`
 holds at every HEAD-moving command that has changes.
 
 ```json
 { "id": "block-untested-change", "phase": "pre", "priority": 40,
   "when": [ { "change_untested": true } ],
-  "then": { "block": "the tree changed since the last passing test run" } }
+  "then": { "block": "No matching tested candidate. Stage and test the intended files; use a supported literal commit form." } }
 ```
 
 `test_suite` is a regular expression for the full suite command:
@@ -412,7 +447,8 @@ holds at every HEAD-moving command that has changes.
 ```
 
 It has no visible effect without a rule. A passing run of one test file
-still clears `change_untested`. What `test_suite` adds is a second fact,
+can clear `change_untested` only if the candidate checks above succeed.
+What `test_suite` adds is a second fact,
 `last_test_partial`, asserted when the last passing run did not match the
 expression. To insist on the full suite, add a rule on that fact:
 
@@ -432,7 +468,8 @@ Without `test_suite`, every recognised run counts as the suite.
 
 Phronesis records a digest of each pinned file. If one later changes outside
 Phronesis, every judged call is blocked until a person runs
-`phr-mcp seal reset`.
+`phr-mcp seal reset`. Once the person accepts the changes, run a fresh
+suite: the reset also discards earlier test receipt authority.
 
 The pinned files are exactly these:
 

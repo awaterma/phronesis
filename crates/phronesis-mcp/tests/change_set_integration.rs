@@ -470,19 +470,23 @@ struct ParityProject {
     dir: tempfile::TempDir,
     seals: tempfile::TempDir,
     adapter: Adapter,
+    project_root: std::path::PathBuf,
 }
 
 impl ParityProject {
     fn new(adapter: Adapter, scope: &str) -> Self {
+        let dir = project(scope);
+        let project_root = dir.path().to_path_buf();
         Self {
-            dir: project(scope),
+            dir,
             seals: tempfile::tempdir().expect("isolated seal"),
             adapter,
+            project_root,
         }
     }
 
     fn root(&self) -> &Path {
-        self.dir.path()
+        &self.project_root
     }
 
     // Same project, rules and simulated host payloads for all paths. Only the
@@ -656,6 +660,186 @@ fn parity_tested_in_scope_staged_path_can_commit() {
     }
 }
 
+// These fixtures exercise the same strict change_untested rule in every
+// adapter. Outcome payloads are intentionally synthetic, while the Git index,
+// working tree, content and parent changes are real.
+fn assert_untested_commit(p: &ParityProject, command: &str) {
+    let (blocked, message) = p.pre(command);
+    assert!(
+        blocked && message.contains("the tree changed since the last passing test run"),
+        "{:?}: {message}",
+        p.adapter
+    );
+}
+
+#[test]
+fn parity_dirty_worktree_cannot_attest_the_different_staged_candidate() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/thing.py";
+        let path = p.root().join(rel);
+        // Neither direction is trustworthy without testing a materialized
+        // index snapshot: bad staged with passing worktree, or vice versa.
+        for (index_content, worktree_content) in [
+            (
+                "def thing():\n    return 0\n",
+                "def thing():\n    return 2\n",
+            ),
+            (
+                "def thing():\n    return 2\n",
+                "def thing():\n    return 0\n",
+            ),
+        ] {
+            std::fs::write(&path, index_content).unwrap();
+            git(p.root(), &["add", rel]);
+            std::fs::write(&path, worktree_content).unwrap();
+            // Stage an in-scope test annotation too, ensuring the staged
+            // candidate has a change even when thing.py equals HEAD.
+            edit(p.root(), "tests/test_thing.py", "# staged test\n");
+            git(p.root(), &["add", "tests/test_thing.py"]);
+            p.suite();
+            assert_untested_commit(&p, "git commit -q -m work");
+            assert_untested_commit(&p, "git add -A && git commit -q -m work");
+        }
+    }
+}
+
+#[test]
+fn parity_staging_after_a_worktree_test_requires_a_matching_index_receipt() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/thing.py";
+        edit(p.root(), rel, "# worktree tested before staging\n");
+        p.suite();
+        git(p.root(), &["add", rel]);
+        assert_untested_commit(&p, "git commit -q -m work");
+        p.suite();
+        let (blocked, message) = p.pre("git commit -q -m work");
+        assert!(!blocked && message.is_empty(), "{adapter:?}: {message}");
+    }
+}
+
+#[test]
+fn parity_same_diff_against_a_different_parent_requires_new_evidence() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/thing.py";
+        edit(p.root(), rel, "# test the staged change\n");
+        git(p.root(), &["add", rel]);
+        p.suite();
+        // Move HEAD with an empty commit while keeping the same source bytes
+        // and change set, then restore the same index. The parent alone moves.
+        git(p.root(), &["reset", "--mixed", "HEAD"]);
+        git(
+            p.root(),
+            &["commit", "--allow-empty", "-q", "-m", "intervening"],
+        );
+        git(p.root(), &["add", rel]);
+        assert_untested_commit(&p, "git commit -q -m work");
+        p.suite();
+        assert!(!p.pre("git commit -q -m work").0, "{adapter:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn parity_staged_mode_change_invalidates_the_unchanged_content_receipt() {
+    use std::os::unix::fs::PermissionsExt;
+
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/thing.py";
+        edit(p.root(), rel, "# tested content\n");
+        git(p.root(), &["add", rel]);
+        p.suite();
+        let path = p.root().join(rel);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(p.root(), &["add", rel]);
+        assert_untested_commit(&p, "git commit -q -m work");
+        p.suite();
+        assert!(!p.pre("git commit -q -m work").0, "{adapter:?}");
+    }
+}
+
+#[test]
+fn parity_unsupported_commit_form_cannot_reuse_a_plain_index_receipt() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/thing.py";
+        edit(p.root(), rel, "# tested index\n");
+        git(p.root(), &["add", rel]);
+        p.suite();
+        assert!(!p.pre("git commit -q -m work").0, "{adapter:?}");
+        assert_untested_commit(&p, "git commit -q -m work -- src/app/feature/thing.py");
+        assert_untested_commit(&p, "git commit --amend -m work");
+        assert_untested_commit(&p, "git status && git commit -q -m work");
+    }
+}
+
+// The actual Git stage transforms CRLF into LF on these paths, so the
+// worktree result cannot be used to attest the hypothetical stage-all tree.
+#[test]
+fn parity_stage_all_cannot_attest_a_normalized_candidate() {
+    for adapter in ADAPTERS {
+        for change_attributes in [false, true] {
+            let p = ParityProject::new(adapter, SCOPE);
+            let attrs = "src/app/feature/.gitattributes";
+            let rel = "src/app/feature/data.txt";
+            let path = p.root().join(rel);
+            let initial = if change_attributes {
+                "*.txt -text\n"
+            } else {
+                "*.txt text eol=lf\n"
+            };
+            std::fs::write(p.root().join(attrs), initial).unwrap();
+            std::fs::write(&path, b"base\n").unwrap();
+            git(p.root(), &["add", attrs, rel]);
+            git(p.root(), &["commit", "-q", "-m", "attributes fixture"]);
+            if change_attributes {
+                std::fs::write(p.root().join(attrs), "*.txt text eol=lf\n").unwrap();
+            }
+            std::fs::write(&path, b"raw worktree\r\n").unwrap();
+            // Measure what the exact staged input would be in this disposable
+            // fixture, then restore the working-tree-only state. No commit.
+            git(p.root(), &["add", "-A"]);
+            let staged = Command::new("git")
+                .args(["show", &format!(":{rel}")])
+                .current_dir(p.root())
+                .output()
+                .unwrap();
+            assert!(staged.status.success());
+            assert_eq!(staged.stdout, b"raw worktree\n");
+            git(p.root(), &["reset", "--mixed", "HEAD"]);
+            assert_eq!(std::fs::read(&path).unwrap(), b"raw worktree\r\n");
+            p.suite();
+            assert_untested_commit(&p, "git add -A && git commit -q -m work");
+        }
+    }
+}
+
+#[test]
+fn parity_stage_all_cannot_attest_with_autocrlf_enabled() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/data.txt";
+        git(p.root(), &["config", "core.autocrlf", "true"]);
+        let path = p.root().join(rel);
+        std::fs::write(&path, b"raw worktree\r\n").unwrap();
+        git(p.root(), &["add", rel]);
+        let staged = Command::new("git")
+            .args(["show", &format!(":{rel}")])
+            .current_dir(p.root())
+            .output()
+            .unwrap();
+        assert!(staged.status.success());
+        assert_eq!(staged.stdout, b"raw worktree\n");
+        git(p.root(), &["reset", "--mixed", "HEAD"]);
+        assert_eq!(std::fs::read(&path).unwrap(), b"raw worktree\r\n");
+        p.suite();
+        assert_untested_commit(&p, "git add -A && git commit -q -m work");
+    }
+}
+
 #[test]
 fn parity_changed_pinned_policy_blocks_even_with_empty_rules() {
     let pinned = SCOPE.replace(
@@ -808,6 +992,174 @@ fn parity_empty_new_file_must_still_be_scoped() {
         let (blocked, message) = p.tool(true, tool, input, None);
         assert!(
             blocked && message.contains("write outside scope: src/app/core/new.py"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
+
+#[test]
+fn compat_literal_commit_messages_and_non_tree_options_are_supported() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        let rel = "src/app/feature/thing.py";
+        edit(p.root(), rel, "# staged and tested\n");
+        git(p.root(), &["add", rel]);
+        p.suite();
+        for command in [
+            "git commit -m 'a title\n\na body'",
+            "git commit -m \"a title\n\na body\"",
+            "git commit -m title -m 'body'",
+            "git commit --message='a title\n\na body'",
+            "git commit -s -m title",
+            "git commit -m title -S",
+            "git commit --quiet --signoff --gpg-sign --message title",
+            "git commit -mtitle",
+            "git commit -m 'literal $var; and && pipe |'",
+        ] {
+            let (blocked, message) = p.pre(command);
+            assert!(!blocked, "{adapter:?}: {command:?}: {message}");
+        }
+        // The widening is lexical, not an invitation to expand a message or
+        // infer what a path-limited/compound command would actually promote.
+        for command in [
+            "git commit -m \"$(printf title)\"",
+            "git commit -m \"$MESSAGE\"",
+            "git commit -m title src/app/feature/thing.py",
+            "git commit -a -m title",
+            "git commit -m title && git add -A",
+            "git add src/app/feature/thing.py && git commit -m title",
+            "git commit -m title; printf bad > src/app/feature/thing.py",
+            "git commit -m title\nprintf bad > src/app/feature/thing.py",
+        ] {
+            assert_untested_commit(&p, command);
+        }
+    }
+}
+
+#[test]
+fn compat_unsupported_form_is_distinguished_from_stale_evidence() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        std::fs::write(
+            p.root().join(".phronesis/rules.json"),
+            r#"{"rules":[{"id":"unsupported-only","phase":"pre","priority":40,
+              "when":[{"change_commit_form_unsupported":"?reason"}],
+              "then":{"block":"unsupported commit form: ?reason"}}]}"#,
+        )
+        .unwrap();
+        edit(p.root(), "src/app/feature/thing.py", "# changed\n");
+        // Stale/missing receipt with plain syntax is not an unsupported form.
+        assert!(!p.pre("git commit -m title").0);
+        let (blocked, message) = p.pre("git commit --amend -m title");
+        assert!(
+            blocked && message.contains("unsupported commit form"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
+
+#[test]
+fn compat_merge_base_is_read_only_even_with_changes() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, SCOPE);
+        std::fs::write(
+            p.root().join(".phronesis/rules.json"),
+            r#"{"rules":[{"id":"untested","phase":"pre","priority":40,
+              "when":[{"change_untested":true}],"then":{"block":"missing receipt"}}]}"#,
+        )
+        .unwrap();
+        edit(p.root(), "src/app/feature/thing.py", "# untested\n");
+        assert!(!p.pre("git merge-base HEAD HEAD").0, "{adapter:?}");
+        assert!(
+            p.pre("git merge-base HEAD HEAD && git commit -m title").0,
+            "{adapter:?}"
+        );
+    }
+}
+
+#[test]
+fn compat_nested_projects_use_repo_top_for_identity_and_project_scope_for_rules() {
+    for adapter in ADAPTERS {
+        let mut p = ParityProject::new(adapter, SCOPE);
+        // Turn this fixture into a project inside one larger Git repository.
+        let top = p.dir.path();
+        let nested = top.join("packages/app");
+        std::fs::create_dir_all(&nested).unwrap();
+        for name in ["src", "tests", "docs", ".gitignore", ".phronesis"] {
+            std::fs::rename(top.join(name), nested.join(name)).unwrap();
+        }
+        std::fs::write(top.join("sibling.txt"), "original\n").unwrap();
+        git(top, &["add", "-A"]);
+        git(top, &["commit", "-q", "-m", "nested base"]);
+        p.project_root = nested;
+        let rel = "src/app/feature/thing.py";
+        edit(p.root(), rel, "# staged and tested\n");
+        git(p.root(), &["add", rel]);
+        p.suite();
+        let (blocked, message) = p.pre("git commit -m title");
+        assert!(!blocked, "{adapter:?}: {message}");
+        edit(p.root(), rel, "# not tested\n");
+        git(p.root(), &["add", rel]);
+        assert_untested_commit(&p, "git commit -m title");
+        p.suite();
+        let (blocked, message) = p.pre("git commit -m title");
+        assert!(!blocked, "{adapter:?}: {message}");
+        // Never turn a sibling change into a path inside the nested project.
+        edit(p.dir.path(), "sibling.txt", "outside project\n");
+        git(p.dir.path(), &["add", "sibling.txt"]);
+        p.suite();
+        let (blocked, message) = p.pre("git commit -m title");
+        assert!(
+            blocked && message.contains("outside scope: ../../sibling.txt"),
+            "{adapter:?}: {message}"
+        );
+    }
+}
+
+#[test]
+fn compat_versioned_policy_with_untracked_runtime_can_commit_but_not_stage_all() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, r#"{"version":1}"#);
+        let root = p.root();
+        // A project tracks its authored governance configuration, not its
+        // generated logs, snapshots, or journey state.
+        std::fs::write(root.join(".gitignore"), "").unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "-q", "-m", "versioned policies"]);
+        let rel = "src/app/feature/thing.py";
+        edit(root, rel, "# source change\n");
+        edit(root, ".phronesis/rules.json", "\n");
+        git(root, &["add", rel, ".phronesis/rules.json"]);
+        // suite() checks a declared suite only when one exists; with none
+        // every recognized test command is the suite.
+        p.suite();
+        let (blocked, message) = p.pre("git commit -m title");
+        assert!(!blocked, "{adapter:?}: {message}");
+        assert_untested_commit(&p, "git add -A && git commit -m title");
+        edit(root, ".phronesis/rules.json", "\n");
+        git(root, &["add", ".phronesis/rules.json"]);
+        assert_untested_commit(&p, "git commit -m title");
+        // Unknown files in .phronesis are NOT runtime exemptions.
+        p.suite();
+        std::fs::write(root.join(".phronesis/journey/extra-input.txt"), "new input").unwrap();
+        assert_untested_commit(&p, "git commit -m title");
+    }
+}
+
+#[test]
+fn compat_tracked_policy_still_participates_in_protected_scope_and_pin() {
+    for adapter in ADAPTERS {
+        let p = ParityProject::new(adapter, r#"{"version":1,"protected":[".phronesis/**"]}"#);
+        let root = p.root();
+        std::fs::write(root.join(".gitignore"), "").unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "-q", "-m", "versioned policies"]);
+        edit(root, ".phronesis/rules.json", "\n");
+        git(root, &["add", ".phronesis/rules.json"]);
+        p.suite();
+        let (blocked, message) = p.pre("git commit -m title");
+        assert!(
+            blocked && message.contains("protected: .phronesis/rules.json"),
             "{adapter:?}: {message}"
         );
     }

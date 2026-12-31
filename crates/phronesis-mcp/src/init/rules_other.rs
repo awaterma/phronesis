@@ -510,7 +510,7 @@ pub(super) fn guard_rules() -> Value {
                     {"bash_command_matches": GUARD_COMMIT},
                     {"change_untested": true}
                 ],
-                "then": {"warn": "No passing test run is recorded on exactly this change. Run the tests, then commit."}
+                "then": {"warn": "No matching passing evidence for the proposed commit. Stage and test the candidate, then use a supported literal git commit command; rerunning tests cannot clear an unsupported command form."}
             }
         ]
     })

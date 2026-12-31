@@ -14,7 +14,7 @@ pub fn is_shell_tool(tool_name: &str) -> bool {
 fn prefilter() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"\bgit\b[^\n|;&]*\b(commit|cherry-pick|revert|merge|rebase)\b")
+        Regex::new(r"\bgit\b[^\n|;&]*\b(commit|cherry-pick|revert|merge|rebase)(?:$|[^\w-])")
             .expect("static prefilter regex is a compile-time invariant")
     })
 }

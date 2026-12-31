@@ -69,6 +69,10 @@ pub struct Selection {
     pub changed_functions: Vec<String>,
     /// Changed branch region IDs (e.g. `branch:src/lib.rs::safe_divide:cd6054b02dde`).
     pub changed_branches: Vec<String>,
+    /// Changed paths for which a text comparison was unavailable (e.g. binary
+    /// or unreadable files). Tests selected for other paths remain useful,
+    /// but this is an incomplete plan: run the declared full suite.
+    pub unmapped_files: Vec<String>,
     /// Selected tests, sorted by name then evidence kind. A test may appear
     /// twice: once per evidence kind.
     pub tests: Vec<SelectedTest>,
@@ -95,57 +99,103 @@ pub struct Selection {
     pub functions_without_dynamic_evidence: Vec<String>,
 }
 
-/// Run `git diff` to get the unstaged working-tree changes for tracked files.
+/// Compare tracked working-tree text against HEAD, including staged edits.
+/// This is the source on disk, not a snapshot of the Git index.
 /// Returns `(path, old_content, new_content)` triples. Files with no tracked
 /// version use `None` for old content (treated as a new file).
+///
+/// This compatibility helper cannot express gaps in its return type, so it
+/// errors rather than silently returning a partial diff. Selection uses the
+/// partitioned comparison to retain readable files and expose every gap.
 pub fn working_tree_diffs(root: &Path) -> Result<Vec<FileDiff>> {
-    let tracked = git_diff_names(root)?;
-    let mut diffs = Vec::new();
-    for path in &tracked {
-        let old = git_show_head(root, path).ok();
-        let new = match std::fs::read_to_string(root.join(path)) {
-            Ok(content) => content,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(error) => return Err(error).context(format!("reading working tree file: {path}")),
-        };
-        if old.as_deref() != Some(new.as_str()) {
-            diffs.push(FileDiff {
-                path: path.clone(),
-                old,
-                new,
-            });
+    let comparison = compare_working_tree(root)?;
+    anyhow::ensure!(
+        comparison.unmapped_files.is_empty(),
+        "cannot compare tracked file(s) as text: {}",
+        comparison.unmapped_files.join(", ")
+    );
+    Ok(comparison.diffs)
+}
+
+#[derive(Default)]
+struct WorkingTreeComparison {
+    diffs: Vec<FileDiff>,
+    unmapped_files: Vec<String>,
+}
+
+fn compare_working_tree(root: &Path) -> Result<WorkingTreeComparison> {
+    // Enumeration failure is a global error, not evidence of a clean tree.
+    let tracked = crate::collect::dirty_tracked_paths(root)?;
+    let canonical_root = root.canonicalize().context("resolving project root")?;
+    let mut comparison = WorkingTreeComparison::default();
+    for path in tracked {
+        match (
+            git_show_head(root, &path),
+            read_worktree_text(root, &canonical_root, &path),
+        ) {
+            (Ok(old), Ok(new)) => {
+                if old.as_deref() != Some(new.as_str()) {
+                    comparison.diffs.push(FileDiff { path, old, new });
+                }
+            }
+            // An unreadable or binary side is a whole-file change. Never
+            // decode it lossily, drop the path, or abort other text diffs.
+            _ => comparison.unmapped_files.push(path),
         }
     }
-    Ok(diffs)
+    comparison.unmapped_files.sort();
+    comparison.unmapped_files.dedup();
+    Ok(comparison)
 }
 
-fn git_diff_names(root: &Path) -> Result<Vec<String>> {
-    let output = Command::new("git")
-        .args(["diff", "--name-only"])
-        .current_dir(root)
-        .output()
-        .context("running git diff --name-only")?;
-    if !output.status.success() {
-        return Ok(Vec::new());
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    Ok(stdout
-        .lines()
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect())
+fn decode_text(bytes: Vec<u8>) -> Result<String> {
+    anyhow::ensure!(!bytes.contains(&0), "binary content contains NUL");
+    String::from_utf8(bytes).context("content is not UTF-8")
 }
 
-fn git_show_head(root: &Path, path: &str) -> Result<String> {
+fn read_worktree_text(root: &Path, canonical_root: &Path, path: &str) -> Result<String> {
+    let file = root.join(path);
+    let meta = match file.symlink_metadata() {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(error) => return Err(error).context(format!("reading working tree file: {path}")),
+    };
+    // A symlink, directory (including a submodule), or path escaping the
+    // project through a symlink is not a readable text source.
+    anyhow::ensure!(meta.is_file(), "non-regular working tree file: {path}");
+    let canonical = file.canonicalize()?;
+    anyhow::ensure!(
+        canonical.starts_with(canonical_root),
+        "working tree file escapes project: {path}"
+    );
+    decode_text(std::fs::read(canonical)?)
+}
+
+fn git_show_head(root: &Path, path: &str) -> Result<Option<String>> {
+    // `dirty_tracked_paths` returns project-relative paths; git revision
+    // syntax `HEAD:./...` resolves against the invocation directory, not
+    // the repository top. This matters for a project nested in a repo.
     let output = Command::new("git")
-        .args(["show", &format!("HEAD:{path}")])
+        .args(["show", &format!("HEAD:./{path}")])
         .current_dir(root)
         .output()
-        .context(format!("running git show HEAD:{path}"))?;
-    if !output.status.success() {
-        return Err(anyhow::anyhow!("git show failed for {path}"));
+        .context(format!("running git show HEAD:./{path}"))?;
+    if output.status.success() {
+        return decode_text(output.stdout).map(Some);
     }
-    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+
+    // A failed blob read is not in itself a new path: the HEAD object can
+    // also be missing or inaccessible. Confirm absence in the HEAD tree.
+    let entry = Command::new("git")
+        .args(["--literal-pathspecs", "ls-tree", "-z", "HEAD", "--", path])
+        .current_dir(root)
+        .output()
+        .context(format!("looking up HEAD entry: {path}"))?;
+    anyhow::ensure!(
+        entry.status.success() && entry.stdout.is_empty(),
+        "cannot read HEAD entry: {path}"
+    );
+    Ok(None)
 }
 
 /// Compute changed regions from a set of file diffs.
@@ -204,8 +254,12 @@ pub fn select_with_provider(
         }
     };
 
-    let diffs = working_tree_diffs(root).unwrap_or_default();
-    let regions = changed_regions_from_diffs_with(&diffs, |diff| {
+    // An unavailable comparison is not proof of a clean tree.
+    let WorkingTreeComparison {
+        diffs,
+        unmapped_files,
+    } = compare_working_tree(root).context("enumerating tracked working-tree changes")?;
+    let mut regions = changed_regions_from_diffs_with(&diffs, |diff| {
         crate::region_map::changed_regions_in_with_provider(
             root,
             &diff.path,
@@ -214,6 +268,14 @@ pub fn select_with_provider(
             packs,
         )
     })?;
+    // Existing whole-file joins over-select any known hits/edges in those
+    // paths. Unknown resource dependencies still cannot be inferred: the
+    // explicit unmapped list tells callers the plan is incomplete.
+    regions
+        .files
+        .extend(unmapped_files.iter().map(|path| file_region_id(path)));
+    regions.files.sort();
+    regions.files.dedup();
     let no_coverage_semantics = evaluated_no_coverage_files(&diffs);
 
     // --- Dynamic half: coverage store ---
@@ -447,6 +509,7 @@ pub fn select_with_provider(
         change,
         changed_functions: regions.functions,
         changed_branches: regions.branches,
+        unmapped_files,
         tests,
         static_reach_available: static_available,
         static_note,
@@ -624,6 +687,12 @@ fn graph_freshness_status(
 /// Render the selection as a human-readable table.
 pub fn render_table(sel: &Selection) -> String {
     let mut out = String::new();
+    if !sel.unmapped_files.is_empty() {
+        out.push_str(&format!(
+            "Unmapped changed files (binary or unreadable): {}. Selection is incomplete; run the declared full suite.\n",
+            sel.unmapped_files.join(", ")
+        ));
+    }
     if !sel.functions_without_dynamic_evidence.is_empty() {
         out.push_str(&format!(
             "Functions without fresh dynamic evidence: {}\n",
@@ -761,6 +830,7 @@ pub fn to_json(sel: &Selection) -> serde_json::Value {
         "changed_functions": sel.changed_functions,
         "functions_without_dynamic_evidence": sel.functions_without_dynamic_evidence,
         "changed_branches": sel.changed_branches,
+        "unmapped_files": sel.unmapped_files,
         "no_coverage_semantics": sel.no_coverage_semantics,
         "dynamic_coverage_unsupported": sel.dynamic_coverage_unsupported,
         "static_reach_available": sel.static_reach_available,
@@ -920,3 +990,296 @@ mod static_helper_selection_tests {
 #[cfg(test)]
 #[path = "select/unverified_runner_selection_tests.rs"]
 mod unverified_runner_selection_tests;
+
+#[cfg(test)]
+mod selection_diff_regression {
+    use super::*;
+
+    fn git(root: &Path, args: &[&str]) {
+        let output = Command::new("git")
+            .current_dir(root)
+            .args([
+                "-c",
+                "user.name=selector-test",
+                "-c",
+                "user.email=selector-test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .expect("git");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    const BASE_FEE: &str = "pub fn fee() -> i32 { 5 }\n\
+                           #[cfg(test)]\n\
+                           mod checks {\n\
+                               #[test]\n\
+                               fn exact_fee() { let actual = super::fee(); assert_eq!(actual, 5); }\n\
+                           }\n";
+
+    fn project() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("fixture");
+        let root = dir.path();
+        std::fs::create_dir(root.join("src")).expect("source directory");
+        std::fs::write(
+            root.join("Cargo.toml"),
+            "[package]\nname = \"selector-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .expect("manifest");
+        std::fs::write(root.join("src/lib.rs"), BASE_FEE).expect("source");
+        std::fs::write(
+            root.join("src/quote space.rs"),
+            "pub fn quote() -> i32 { 2 }\n",
+        )
+        .expect("other source");
+        git(root, &["init", "-q"]);
+        git(root, &["add", "."]);
+        git(root, &["commit", "-qm", "base"]);
+        dir
+    }
+
+    fn edit_fee(root: &Path, value: i32) {
+        std::fs::write(
+            root.join("src/lib.rs"),
+            BASE_FEE.replace("{ 5 }", &format!("{{ {value} }}")),
+        )
+        .expect("edit source");
+    }
+
+    #[test]
+    fn selection_diff_staging_same_edit_keeps_changed_functions_and_tests() {
+        let dir = project();
+        let root = dir.path();
+        edit_fee(root, 7);
+        // Refresh from the edited source, then keep its bytes fixed through staging.
+        phronesis_graph::sync::rebuild(root).expect("fresh graph");
+        let unstaged = select(root, None).expect("unstaged selection");
+        assert_eq!(unstaged.changed_functions, ["fn:src/lib.rs::fee"]);
+        assert!(
+            unstaged.tests.iter().any(|test| {
+                test.test.ends_with("::checks::exact_fee") && test.evidence == STATIC_REACH
+            }),
+            "expected a nonempty static selection: {:?}",
+            unstaged.tests
+        );
+        git(root, &["add", "src/lib.rs"]);
+        let staged = select(root, None).expect("staged selection");
+        assert_eq!(staged, unstaged);
+    }
+
+    #[test]
+    fn selection_diff_mixed_changes_keep_both_paths_and_original_head() {
+        let dir = project();
+        let root = dir.path();
+        edit_fee(root, 7);
+        git(root, &["add", "src/lib.rs"]);
+        edit_fee(root, 9);
+        std::fs::write(
+            root.join("src/quote space.rs"),
+            "pub fn quote() -> i32 { 3 }\n",
+        )
+        .expect("other edit");
+        let diffs = working_tree_diffs(root).expect("working tree diffs");
+        let fee = diffs
+            .iter()
+            .find(|d| d.path == "src/lib.rs")
+            .expect("fee path");
+        let quote = diffs
+            .iter()
+            .find(|d| d.path == "src/quote space.rs")
+            .expect("quote path");
+        assert_eq!(diffs.len(), 2);
+        assert_eq!(fee.old.as_deref(), Some(BASE_FEE));
+        assert!(
+            fee.new.contains("{ 9 }"),
+            "compare on-disk content, not index"
+        );
+        assert_eq!(quote.old.as_deref(), Some("pub fn quote() -> i32 { 2 }\n"));
+        assert_eq!(quote.new, "pub fn quote() -> i32 { 3 }\n");
+    }
+
+    #[test]
+    fn selection_diff_staged_only_and_unstaged_paths_are_both_present() {
+        let dir = project();
+        let root = dir.path();
+        edit_fee(root, 7);
+        git(root, &["add", "src/lib.rs"]);
+        std::fs::write(
+            root.join("src/quote space.rs"),
+            "pub fn quote() -> i32 { 3 }\n",
+        )
+        .expect("other edit");
+        let diffs = working_tree_diffs(root).expect("working tree diffs");
+        assert_eq!(
+            diffs
+                .iter()
+                .map(|d| d.path.as_str())
+                .collect::<BTreeSet<_>>(),
+            BTreeSet::from(["src/lib.rs", "src/quote space.rs"]),
+        );
+    }
+
+    #[test]
+    fn selection_diff_staged_rename_has_old_and_new_path() {
+        let dir = project();
+        let root = dir.path();
+        git(root, &["mv", "src/lib.rs", "src/fee.rs"]);
+        let diffs = working_tree_diffs(root).expect("working tree diffs");
+        assert_eq!(diffs.len(), 2);
+        let old = diffs
+            .iter()
+            .find(|d| d.path == "src/lib.rs")
+            .expect("old path");
+        let new = diffs
+            .iter()
+            .find(|d| d.path == "src/fee.rs")
+            .expect("new path");
+        assert_eq!(old.old.as_deref(), Some(BASE_FEE));
+        assert!(old.new.is_empty());
+        assert!(new.old.is_none());
+        assert_eq!(new.new, BASE_FEE);
+        let regions = changed_regions_from_diffs(&diffs).expect("changed regions");
+        assert!(regions.functions.contains(&"fn:src/lib.rs::fee".into()));
+        assert!(regions.functions.contains(&"fn:src/fee.rs::fee".into()));
+    }
+
+    #[test]
+    fn selection_diff_clean_final_tree_even_with_staged_intermediate() {
+        let dir = project();
+        let root = dir.path();
+        edit_fee(root, 7);
+        git(root, &["add", "src/lib.rs"]);
+        std::fs::write(root.join("src/lib.rs"), BASE_FEE).expect("restore");
+        assert!(
+            working_tree_diffs(root)
+                .expect("working tree diffs")
+                .is_empty()
+        );
+        assert!(
+            select(root, None)
+                .expect("selection")
+                .changed_functions
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn selection_diff_unborn_head_is_not_a_clean_selection() {
+        let dir = tempfile::tempdir().expect("fixture");
+        git(dir.path(), &["init", "-q"]);
+        let error = select(dir.path(), None).expect_err("missing comparison base");
+        assert!(format!("{error:#}").contains("git diff HEAD"));
+    }
+
+    #[test]
+    fn selection_diff_unreadable_changed_file_is_not_a_clean_selection() {
+        let dir = project();
+        let root = dir.path();
+        edit_fee(root, 7);
+        std::fs::write(root.join("src/quote space.rs"), [0xff, 0xfe]).expect("non-UTF8 source");
+        let selection = select(root, None).expect("readable source must still be selected");
+        assert_eq!(selection.changed_functions, ["fn:src/lib.rs::fee"]);
+        assert_eq!(
+            to_json(&selection)["unmapped_files"],
+            serde_json::json!(["src/quote space.rs"])
+        );
+        assert!(render_table(&selection).contains("run the declared full suite"));
+    }
+
+    #[test]
+    fn selection_diff_png_keeps_source_selection_and_reports_gap_after_stage() {
+        let dir = project();
+        let root = dir.path();
+        let image = root.join("diagram.png");
+        std::fs::write(&image, [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 1]).expect("old image");
+        git(root, &["add", "diagram.png"]);
+        git(root, &["commit", "-qm", "binary resource"]);
+        edit_fee(root, 7);
+        std::fs::write(&image, [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 2]).expect("changed image");
+        phronesis_graph::sync::rebuild(root).expect("fresh graph");
+
+        let selection = select(root, None).expect("mixed selection");
+        assert_eq!(selection.changed_functions, ["fn:src/lib.rs::fee"]);
+        assert!(selection.tests.iter().any(|test| {
+            test.test.ends_with("::checks::exact_fee") && test.evidence == STATIC_REACH
+        }));
+        assert_eq!(
+            to_json(&selection)["unmapped_files"],
+            serde_json::json!(["diagram.png"])
+        );
+        assert!(render_table(&selection).contains("run the declared full suite"));
+        git(root, &["add", "diagram.png", "src/lib.rs"]);
+        assert_eq!(select(root, None).expect("staged selection"), selection);
+    }
+
+    #[test]
+    fn selection_diff_deleted_binary_and_old_binary_side_are_explicit_gaps() {
+        let dir = project();
+        let root = dir.path();
+        std::fs::write(root.join("deleted.png"), [0xff, 0xfe]).expect("binary");
+        std::fs::write(root.join("src/binary.rs"), [0xff, 0xfe]).expect("binary source");
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "-qm", "binary inputs"]);
+        git(root, &["rm", "deleted.png"]);
+        std::fs::write(root.join("src/binary.rs"), "pub fn now_text() {}").expect("text");
+        let selection = select(root, None).expect("old opaque bytes");
+        assert_eq!(
+            to_json(&selection)["unmapped_files"],
+            serde_json::json!(["deleted.png", "src/binary.rs"])
+        );
+        assert!(render_table(&selection).contains("run the declared full suite"));
+    }
+
+    #[test]
+    fn selection_diff_binary_valid_utf8_with_nul_is_explicit_gap() {
+        let dir = project();
+        let root = dir.path();
+        let data = root.join("binary.dat");
+        std::fs::write(&data, b"a\0b").expect("old binary");
+        git(root, &["add", "binary.dat"]);
+        git(root, &["commit", "-qm", "binary with nul"]);
+        std::fs::write(&data, b"a\0c").expect("new binary");
+        let selection = select(root, None).expect("binary-only selection");
+        assert_eq!(
+            to_json(&selection)["unmapped_files"],
+            serde_json::json!(["binary.dat"])
+        );
+        assert!(render_table(&selection).contains("run the declared full suite"));
+    }
+
+    #[test]
+    fn selection_diff_nested_project_uses_project_relative_paths_and_head_blobs() {
+        let dir = project();
+        let repo = dir.path();
+        let root = repo.join("app");
+        std::fs::create_dir(&root).expect("nested project");
+        std::fs::rename(repo.join("src"), root.join("src")).expect("nested source");
+        std::fs::rename(repo.join("Cargo.toml"), root.join("Cargo.toml")).expect("nested manifest");
+        std::fs::write(repo.join("outside.txt"), "before").expect("outside path");
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-qm", "nested project"]);
+
+        edit_fee(&root, 7);
+        std::fs::write(repo.join("outside.txt"), "after").expect("outside edit");
+        let diffs = working_tree_diffs(&root).expect("nested project diff");
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(diffs[0].path, "src/lib.rs");
+        assert_eq!(diffs[0].old.as_deref(), Some(BASE_FEE));
+        assert!(diffs[0].new.contains("{ 7 }"));
+        let selection = select(&root, None).expect("nested selection");
+        assert_eq!(selection.changed_functions, ["fn:src/lib.rs::fee"]);
+        git(&root, &["add", "src/lib.rs"]);
+        assert_eq!(
+            select(&root, None).expect("nested staged selection"),
+            selection
+        );
+    }
+}
