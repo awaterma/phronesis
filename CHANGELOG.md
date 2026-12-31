@@ -18,7 +18,7 @@ and coverage identity.
 - **Function test evidence ([#207](https://github.com/awaterma/phronesis/pull/207)).** `phr-mcp graph evidence <function> [--path <root>] [--json]`
   and MCP `get_test_evidence` distinguish direct calls, static reach, binary
   reach and current per-test execution. The report includes source status,
-  revision and region IDs where available. See [test evidence](docs/reference/TEST-EVIDENCE.md).
+  revision and region IDs where available. See [test evidence](https://github.com/awaterma/phronesis/blob/main/docs/reference/TEST-EVIDENCE.md).
 - **Evidence-aware structural checks ([#207](https://github.com/awaterma/phronesis/pull/207)).** The Rust and TypeScript risky-call
   starters now use `no_test_evidence` in hooks and audit. A stale graph cannot
   establish absence. Hooks limit evidence lookups to the relevant API callers
@@ -32,7 +32,7 @@ and coverage identity.
   markers and `GIT_NO_REPLACE_OBJECTS=1`. Adds `phr-mcp log status`,
   `phr-mcp log verify [--remote <remote>]`, and `phr-mcp log push <remote>`.
   Independent of and complementary to `seal_state` — a project can enable
-  either or both. See [docs/reference/GIT-LOG.md](docs/reference/GIT-LOG.md).
+  either or both. See [docs/reference/GIT-LOG.md](https://github.com/awaterma/phronesis/blob/main/docs/reference/GIT-LOG.md).
 
 ### Fixed
 
