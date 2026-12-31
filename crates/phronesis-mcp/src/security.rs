@@ -397,6 +397,73 @@ pub fn resolve_safe_path(user_path: &str, project_root: &Path) -> Result<PathBuf
     Ok(canonical)
 }
 
+/// `user_path` as rules name it: relative to `project_root`.
+///
+/// A relative path is returned as written. An absolute one loses the part
+/// that names the root, under whatever name reaches it. Unlike
+/// [`resolve_safe_path`] the file need not exist: the nearest existing
+/// ancestor decides, so a new file cannot leave the root through a symlinked
+/// directory. A dangling symlink is refused, since a write would follow it.
+pub fn project_relative(user_path: &str, project_root: &Path) -> Result<String, SecurityError> {
+    if user_path.is_empty() {
+        return Err(SecurityError::EmptyPath);
+    }
+    if user_path
+        .split(['/', std::path::MAIN_SEPARATOR])
+        .any(|component| component == "..")
+    {
+        return Err(SecurityError::PathTraversal(user_path.to_string()));
+    }
+    let io_error = |source| SecurityError::Io {
+        path: user_path.to_string(),
+        source,
+    };
+    let outside = || SecurityError::PathOutsideRoot(user_path.to_string());
+    let root = project_root.canonicalize().map_err(io_error)?;
+    // `join` keeps an absolute `user_path` as it is.
+    let candidate = root.join(user_path);
+
+    let mut existing = None;
+    for ancestor in candidate.ancestors() {
+        match ancestor.symlink_metadata() {
+            Ok(_) => {
+                existing = Some(ancestor);
+                break;
+            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) => {}
+            Err(e) => return Err(io_error(e)),
+        }
+    }
+    let existing = existing.ok_or_else(outside)?;
+    let canonical = match existing.canonicalize() {
+        Ok(path) => path,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(outside()),
+        Err(e) => return Err(io_error(e)),
+    };
+    let inside = canonical.strip_prefix(&root).map_err(|_| outside())?;
+    if !Path::new(user_path).is_absolute() {
+        return Ok(user_path.to_string());
+    }
+    // Keep the names below the root as written, as for a relative path. The
+    // outermost ancestor that is the root wins.
+    let named = candidate
+        .ancestors()
+        .filter(|ancestor| ancestor.canonicalize().is_ok_and(|path| path == root))
+        .last()
+        .and_then(|ancestor| candidate.strip_prefix(ancestor).ok())
+        .map(Path::to_path_buf);
+    let relative = named.unwrap_or_else(|| {
+        // Reached through a link to something below the root.
+        let rest = candidate.strip_prefix(existing).unwrap_or(Path::new(""));
+        inside.join(rest)
+    });
+    Ok(relative.to_string_lossy().into_owned())
+}
+
 /// Require that a path ends with the given extension (without dot).
 pub fn require_extension(path: &Path, expected: &str) -> Result<(), SecurityError> {
     let matches = path

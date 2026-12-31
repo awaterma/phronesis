@@ -164,7 +164,9 @@ specialized or hosted tool paths may not traverse local lifecycle hooks.
 
 Codex observes unified shell execution as `Bash`, file edits as `apply_patch`,
 and can expose other local or MCP tools. Phronesis v0.30 governs only `Bash` and
-`apply_patch`; unsupported tools are safe no-ops.
+`apply_patch`; unsupported tools are safe no-ops. A patch may name a file by its
+absolute path: rules see it relative to the project. A patch path that contains
+`..` or leaves the project, also through a symlink, is refused.
 
 The Codex adapter always exits 0 after producing valid JSON. A pre-tool block
 is represented by `hookSpecificOutput.permissionDecision = "deny"`; an

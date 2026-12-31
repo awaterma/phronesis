@@ -53,6 +53,12 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   matched under Codex, so rules that depend on them saw no history: a
   "not seen this session" rule always fired and a "seen" rule or context
   nudge never did.
+- **Codex patches with full paths.** An `apply_patch` that names a file inside
+  the project by its absolute path is no longer refused. Rules, scope checks,
+  the action log and the journal see the path relative to the project. Paths
+  that leave the project are still refused, now including a new file under a
+  symlinked directory that leads outside, and the message says that the path
+  is the problem.
 - **Rust test attribution.** The graph now follows explicit generic calls
   such as `check::<u8>()`, including simple cases in assertions. It resolves
   named imports in their declaring scope, including aliases and private

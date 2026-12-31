@@ -949,32 +949,53 @@ fn extract_patch_text(payload: &CodexPayload) -> &str {
         .unwrap_or("")
 }
 
-/// Block on traversal. NotFound is fine — Add File targets don't exist yet;
-/// only genuine escape attempts (.. segments, outside root) block.
-fn reject_unsafe_patch_paths(files: &[PatchFile], root: &Path) -> Option<CodexDecision> {
-    for pf in files {
-        if Path::new(&pf.path).is_absolute()
-            || pf
-                .path
-                .split(['/', std::path::MAIN_SEPARATOR])
-                .any(|part| part == "..")
-        {
-            return Some(block_decision(format!(
-                "unsafe patch path blocked: {}",
-                pf.path
-            )));
-        }
-        if let Err(
-            security::SecurityError::PathTraversal(_) | security::SecurityError::PathOutsideRoot(_),
-        ) = security::resolve_safe_path(&pf.path, root)
-        {
-            return Some(block_decision(format!(
-                "path traversal blocked: {}",
-                pf.path
-            )));
+/// The patch's files, each path relative to the project root so that rules see
+/// what they would for a relative patch. `Err` when a path leaves the project.
+fn project_patch(input: &str, root: &Path) -> Result<Vec<PatchFile>, CodexDecision> {
+    let mut files = codex_patch::parse_patch(input);
+    for file in &mut files {
+        file.path = security::project_relative(&file.path, root)
+            .map_err(|error| refuse_patch_path(&file.path, root, &error))?;
+    }
+    Ok(files)
+}
+
+/// The same for a call that already ran, or for the record of a refused one:
+/// a path that leaves the project stays as Codex wrote it.
+fn recorded_patch(input: &str, root: &Path) -> Vec<PatchFile> {
+    let mut files = codex_patch::parse_patch(input);
+    for file in &mut files {
+        if let Ok(path) = security::project_relative(&file.path, root) {
+            file.path = path;
         }
     }
-    None
+    files
+}
+
+/// Say that the path is the problem: an agent that takes this for one of the
+/// project's rules looks for the wrong way out.
+fn refuse_patch_path(path: &str, root: &Path, error: &security::SecurityError) -> CodexDecision {
+    let (reason, advice) = match error {
+        security::SecurityError::PathTraversal(_) => (
+            "contains `..`".to_string(),
+            "Write the path without `..` and send the patch again.",
+        ),
+        security::SecurityError::PathOutsideRoot(_) => (
+            format!("is outside the project ({})", root.display()),
+            "Patches may only change files inside the project.",
+        ),
+        security::SecurityError::EmptyPath => (
+            "is empty".to_string(),
+            "Name the file and send the patch again.",
+        ),
+        other => (
+            format!("could not be checked ({other})"),
+            "Fix the path and send the patch again.",
+        ),
+    };
+    block_decision(format!(
+        "patch path refused: `{path}` {reason}. This is about the path, not a project rule. {advice}"
+    ))
 }
 
 async fn handle_pre_patch(
@@ -982,14 +1003,11 @@ async fn handle_pre_patch(
     root: &Path,
     scope: Option<&crate::change_set::Scope>,
 ) -> Result<CodexDecision, CodexDecision> {
-    let files = codex_patch::parse_patch(extract_patch_text(payload));
+    let files = project_patch(extract_patch_text(payload), root)?;
     if files.is_empty() {
         return Err(block_decision(
             "malformed apply_patch input: no file blocks".to_string(),
         ));
-    }
-    if let Some(decision) = reject_unsafe_patch_paths(&files, root) {
-        return Err(decision);
     }
     let paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
 
@@ -1258,7 +1276,7 @@ async fn evaluate_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
     if let Err(error) = crate::predicate_provider::assert_facts(
         &network,
         root,
-        &post_provider_event(&call, &command),
+        &post_provider_event(&call, root, &command),
     )
     .await
     {
@@ -1281,7 +1299,7 @@ async fn evaluate_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
 /// `apply_patch` writes several files at once, so each is recorded.
 fn record_post_edits(call: &ToolCall<'_>, root: &Path) {
     if call.tool_name == "apply_patch" {
-        for file in codex_patch::parse_patch(&extract_bash_command(call.payload)) {
+        for file in recorded_patch(&extract_bash_command(call.payload), root) {
             crate::graph::sync::record_from_disk(root, &file.path);
         }
     } else if !call.file_path.is_empty() {
@@ -1311,11 +1329,12 @@ async fn check_post_bash_command(
 /// Post-phase provider event; `apply_patch` calls list every patched file.
 fn post_provider_event(
     call: &ToolCall<'_>,
+    root: &Path,
     command: &str,
 ) -> crate::predicate_provider::ProviderEvent {
     let mut provider_event = codex_provider_event(call, "post", command);
     if call.tool_name == "apply_patch" {
-        provider_event.files = codex_patch::parse_patch(&extract_bash_command(call.payload))
+        provider_event.files = recorded_patch(&extract_bash_command(call.payload), root)
             .into_iter()
             .map(|file| file.path)
             .collect();
@@ -1664,7 +1683,7 @@ fn log_event(phase: &str, call: &ToolCall<'_>, outcome: LogOutcome<'_>) {
         entry = entry.with("subject", subject);
     }
     let affected_files = if tool_name == "apply_patch" {
-        codex_patch::parse_patch(&extract_bash_command(payload))
+        recorded_patch(&extract_bash_command(payload), &root)
             .into_iter()
             .map(|file| file.path)
             .collect::<Vec<_>>()
@@ -1713,7 +1732,7 @@ fn log_event(phase: &str, call: &ToolCall<'_>, outcome: LogOutcome<'_>) {
 async fn journal_supported_post(payload: &CodexPayload, file_path: &str, inflight_ts: Option<u64>) {
     if payload.tool_name.as_deref() == Some("apply_patch") {
         let patch = extract_bash_command(payload);
-        let files = codex_patch::parse_patch(&patch);
+        let files = recorded_patch(&patch, &security::project_root());
         for file in files {
             journal_post(payload, &file.path, inflight_ts).await;
         }
