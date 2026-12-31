@@ -914,6 +914,16 @@ cargo clippy --workspace -- -D warnings
 cargo fmt --all
 ```
 
+### Before Opening a Pull Request
+
+Run the `maintain-phronesis-docs` skill
+(`.agents/skills/maintain-phronesis-docs/SKILL.md`) for every pull request and
+include the documentation changes it calls for. The local
+`warn-docs-skill-before-pr` and `warn-docs-skill-for-next-pr` hook rules remind
+agents when no `scripts/check-docs.sh` run is recorded; they do not prove the
+skill was followed. See the
+[decision](docs/decisions/2026-12-31-docs-skill-before-pull-requests.md).
+
 ### Code Review Checklist
 
 - [ ] Tests pass (`cargo test --workspace`)

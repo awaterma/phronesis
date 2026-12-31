@@ -144,6 +144,25 @@
           "file_extension_is": "sh"
         }
       ]
+    },
+    {
+      "tag": "docs-check",
+      "when": [
+        {
+          "bash_command_matches": "(?:^|[;&|(\\n]\\s*)(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*(?:(?:ba)?sh\\s+)?(?:\\S*/)?scripts/check-docs\\.sh(?:\\s|$)"
+        }
+      ]
+    },
+    {
+      "tag": "pr-open",
+      "when": [
+        {
+          "bash_command_matches": "(?:^|[;&|(\\n]\\s*)(?:[A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)*gh\\s+(?:pr\\s+(?:create|new)(?:\\s|$)|api\\s[^;&|]*?/pulls[\\\"']?(?:\\s|$))"
+        },
+        {
+          "bash_command_matches": "gh\\s+pr\\s+(?:create|new)|title=|--input|\\bPOST\\b"
+        }
+      ]
     }
   ],
   "modules": []
