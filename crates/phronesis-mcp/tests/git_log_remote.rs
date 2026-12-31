@@ -244,7 +244,7 @@ fn push_uses_the_same_ref_name_on_the_remote() {
     assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
 
     let reference = git_log::ref_name(dir.path()).unwrap();
-    assert_eq!(reference, "refs/heads/phronesis/log");
+    assert!(reference.starts_with("refs/heads/phronesis/log-"));
     let out = git(remote.path(), &["show-ref", "--verify", &reference]);
     assert!(
         out.status.success(),
@@ -408,18 +408,20 @@ fn a_linked_work_tree_pushes_its_own_ref() {
     assert_eq!(code, 0, "stdout={stdout} stderr={stderr}");
 
     let wt_ref = git_log::ref_name(&wt_path).unwrap();
-    assert!(wt_ref.starts_with("refs/heads/phronesis/log-wt/"));
+    assert!(wt_ref.starts_with("refs/heads/phronesis/log-"));
     let out = git(remote.path(), &["show-ref", "--verify", &wt_ref]);
     assert!(
         out.status.success(),
         "remote missing the work tree's own ref {wt_ref}: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    // The main work tree's ref was never appended to and never pushed.
-    let main_ref = git_log::ref_name(dir.path()).unwrap();
-    assert_ne!(main_ref, wt_ref);
-    let main_on_remote = git(remote.path(), &["show-ref", "--verify", &main_ref]);
-    assert!(!main_on_remote.status.success());
+    // The main work tree never appended, so it has no chain to push.
+    assert!(matches!(
+        git_log::ref_name(dir.path()),
+        Err(git_log::GitLogError::NoChain)
+    ));
+    let pushed = git(remote.path(), &["for-each-ref", "refs/heads/phronesis/"]);
+    assert_eq!(String::from_utf8_lossy(&pushed.stdout).lines().count(), 1);
 }
 
 // ─────────────────────────────────────────────────────────────────────

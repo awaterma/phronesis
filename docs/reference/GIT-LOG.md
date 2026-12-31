@@ -32,20 +32,30 @@ when the chain starts are not in the chain and `verify` reports them as
 
 ## Where the chain lives
 
-One chain per work tree, because each work tree has its own `log.jsonl`.
+One chain per `log.jsonl`: each clone, each linked work tree and each
+project in a subdirectory has its own log, so each has its own branch,
+`refs/heads/phronesis/log-<id>`.
 
-| Work tree | Branch |
-|---|---|
-| Main | `refs/heads/phronesis/log` |
-| Linked | `refs/heads/phronesis/log-wt/<id>` |
+`<id>` is the first 16 hex characters of the SHA-256 of two things: a random
+identifier for the work tree, and the project's path inside it. The first
+append writes the identifier to `phronesis-log-id` in the work tree's git
+dir (`.git/`, or `.git/worktrees/<name>/` for a linked one). Git does not
+copy that file, so a new clone starts a new chain and any number of clones
+can push to one remote. `phr-mcp log status` prints the branch in use.
 
-`<id>` is the first 16 hex characters of the SHA-256 of the canonical path
-of the work tree's git dir.
+A directory copied with its `.git`, rather than cloned, keeps the
+identifier. Delete `phronesis-log-id` and the project's `log.jsonl` files in
+the copy before both are used with one remote.
+
+A subdirectory project follows its own `scope.json`: turning the chain on
+at the repository root does not turn it on there.
 
 The chain is a branch on purpose. git's `receive.denyNonFastForwards` and
 `receive.denyDeletes`, and branch protection on hosted services, apply only
-to `refs/heads/*`. The cost is that `phronesis/log` shows in `git branch`
-and is pushed by `git push --all`. Do not check it out or commit to it.
+to `refs/heads/*`. The cost is that the `phronesis/log-<id>` branches
+show in `git branch` and are pushed by `git push --all`. Do not check them
+out or commit to them. A branch named exactly `phronesis` makes git refuse
+them, and every append then fails with a warning.
 
 One commit per entry. Its tree is git's empty tree, its parent is the
 previous entry's commit, and its author is
@@ -91,7 +101,7 @@ nothing.
 ### `phr-mcp log status`
 
 ```
-ref: refs/heads/phronesis/log
+ref: refs/heads/phronesis/log-4f0c1d9a7be35286
 head: <sha>
 seq: 12
 opted in: true
@@ -99,7 +109,7 @@ opted in: true
 
 | Exit | When |
 |---|---|
-| 0 | a chain exists, or the project is opted in |
+| 0 | a chain exists, or the project is opted in (before the first append, `ref: none`) |
 | 1 | no chain and not opted in; not inside a git work tree; or the head commit is malformed (`chain broken: …`) |
 
 ### `phr-mcp log verify`
@@ -112,7 +122,7 @@ in force it prints `git log chain not enabled here`, `OK`, and exits 0.
 | Kind | Meaning |
 |---|---|
 | `FILE_MISSING` | the chain has entries and neither log file exists |
-| `REF_MISSING` | the project is opted in and the branch does not resolve |
+| `REF_MISSING` | the project is opted in and the branch does not resolve, or `phronesis-log-id` is absent; also reported before the first append |
 | `LINE_CHANGED` | a line differs from the chain entry at its position |
 | `LINE_MISSING` | the chain has an entry with no line on disk |
 | `LINE_EXTRA` | a line on disk has no chain entry |
@@ -151,8 +161,7 @@ git -C <remote> config receive.denyNonFastForwards true
 git -C <remote> config receive.denyDeletes true
 ```
 
-On a hosted service, protect the branches `phronesis/log` and
-`phronesis/log-wt/*` against force pushes and deletion. With that in
+On a hosted service, protect the branches `phronesis/log-*` against force pushes and deletion. With that in
 place a rewritten chain cannot replace the pushed one, by
 `phr-mcp log push` or by a hand-run `git push --force`.
 
@@ -180,6 +189,13 @@ change shows up.
 - **Deleting the branch and switching `git_log` off together.** Locally
   the chain is then simply not in force. `verify --remote` reports
   `BEHIND` if the chain was pushed.
+- **Deleting `phronesis-log-id` and switching `git_log` off together.** The
+  same as deleting the branch, and `verify --remote` can no longer tell
+  which remote chain is this project's: it exits 1 with
+  `no chain has been started here`. If the log is deleted too and logging
+  continues, a new chain starts under a new name, and `verify --remote`
+  reports `NO_REMOTE_CHAIN` until it is pushed. The old branch stays on the
+  remote.
 - **Entries since the last push.** They can be removed with no trace on
   the remote.
 - **A remote that allows forced pushes or deletion.** It protects nothing.
@@ -207,6 +223,9 @@ hook calls each on one machine:
 
 So the chain adds about 67 ms to each logged hook call. The measurement is
 the ignored test `measure_append_cost_with_chain_off_and_on`.
+
+`verify` reads the whole chain through one git process, so the number of
+processes does not grow with the chain. The chain itself is never trimmed.
 
 ## Relation to the runtime-state seal
 

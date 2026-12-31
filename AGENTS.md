@@ -399,7 +399,7 @@ See `crates/phronesis-mcp/docs/RUST-PATTERNS-GUIDE.md`:
 | `crates/phronesis-syntax/src/diff_extract.rs` | Regex-based diff facts (function_added, import_added, etc.) |
 | `crates/phronesis-mcp/src/change_set.rs` | Opt-in diff-anchored governance (`.phronesis/scope.json`): judges what changed on disk, not just what a tool call said |
 | `crates/phronesis-mcp/src/seal.rs` | Sealed runtime state outside the project, so the action log, journey journal, and change-set state can detect tampering |
-| `crates/phronesis-mcp/src/git_log.rs`, `git_log_remote.rs` | Opt-in git-anchored governance action log (`"git_log": true`): hash-chained commits on `refs/heads/phronesis/log` (or `log-wt/<id>`), local/remote verification, and non-force push |
+| `crates/phronesis-mcp/src/git_log.rs`, `git_log_remote.rs` | Opt-in git-anchored governance action log (`"git_log": true`): hash-chained commits on a branch per clone, work tree and project (`refs/heads/phronesis/log-<id>`), local/remote verification, and non-force push |
 | `crates/phronesis-syntax/src/` | Tree-sitter AST predicates (rust, swift, python, typescript), `parsed`, `fact_id`, `java_grammar` |
 | `crates/phronesis-syntax/src/python_imports.rs` | What a Python change imports and its uses of the import machinery, read from the syntax tree |
 | `crates/phronesis-coverage/src/` | Coverage evidence store, importers, region mapping, demand-gated hydration, test selection, collectors (`collect.rs`: llvm-cov JSON → per-test hits, validated against the region map) (SPEC-coverage-evidence.md) |

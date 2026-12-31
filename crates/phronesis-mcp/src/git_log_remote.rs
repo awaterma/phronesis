@@ -117,8 +117,8 @@ fn combined_output_message(stdout: &[u8], stderr: &[u8]) -> String {
 }
 
 /// The local tracking ref `verify --remote` fetches the remote's chain
-/// into: `refs/phronesis/remote/<remote>/...` mirroring the rest of
-/// `reference` (`log` or `log-wt/<id>`). Deliberately outside `refs/heads/*`
+/// into: `refs/phronesis/remote/<remote>/log-<id>`, mirroring the end of
+/// `reference`. Deliberately outside `refs/heads/*`
 /// — this is a read-only local mirror of someone else's ref, never a branch
 /// of its own.
 fn remote_tracking_ref(reference: &str, remote: &str) -> String {

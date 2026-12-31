@@ -18,7 +18,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-const MAIN_REF: &str = "refs/heads/phronesis/log";
+/// The branch the project at `root` chains into, as `log status` prints it.
+fn log_ref(root: &Path) -> String {
+    let (_, out) = phr(root, &["log", "status"]);
+    out.lines()
+        .find_map(|line| line.strip_prefix("ref: "))
+        .unwrap_or_else(|| panic!("no ref line: {out}"))
+        .to_string()
+}
 
 // ─────────────────────────────────────────────────────────────────────
 // Fixture
@@ -285,11 +292,11 @@ fn craft_chain(root: &Path, parent: Option<&str>, first_seq: usize, entries: &[S
 /// rest with forged ones, and write a matching file. Returns the new head.
 fn rebuild_from(root: &Path, keep: usize) -> String {
     let original = lines(root);
-    let shas = chain(root, MAIN_REF);
+    let shas = chain(root, &log_ref(root));
     let forged: Vec<String> = original[keep..].iter().map(|l| forge(l)).collect();
     let parent = keep.checked_sub(1).map(|i| shas[i].as_str());
     let head = craft_chain(root, parent, keep + 1, &forged);
-    git_ok(root, &["update-ref", MAIN_REF, &head]);
+    git_ok(root, &["update-ref", &log_ref(root), &head]);
     let mut new_file = original[..keep].to_vec();
     new_file.extend(forged);
     write_lines(root, &new_file);
@@ -301,7 +308,7 @@ fn chained(n: usize) -> tempfile::TempDir {
     let dir = init_repo();
     opt_in(dir.path());
     append(dir.path(), n);
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), n);
+    assert_eq!(chain(dir.path(), &log_ref(dir.path())).len(), n);
     assert_clean(dir.path());
     dir
 }
@@ -411,15 +418,15 @@ fn swapping_two_lines_is_detected() {
 #[test]
 fn deleting_the_ref_is_detected() {
     let dir = chained(3);
-    git_ok(dir.path(), &["update-ref", "-d", MAIN_REF]);
+    git_ok(dir.path(), &["update-ref", "-d", &log_ref(dir.path())]);
     assert_detected(dir.path(), "REF_MISSING");
 }
 
 #[test]
 fn rolling_the_ref_back_without_touching_the_file_is_detected() {
     let dir = chained(5);
-    let shas = chain(dir.path(), MAIN_REF);
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &shas[2]]);
+    let shas = chain(dir.path(), &log_ref(dir.path()));
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &shas[2]]);
     assert_detected(dir.path(), "LINE_EXTRA");
 }
 
@@ -429,7 +436,10 @@ fn pointing_the_ref_at_a_project_commit_is_detected() {
     opt_in(dir.path());
     append(dir.path(), 2);
     let project_head = git_ok(dir.path(), &["rev-parse", "HEAD"]);
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &project_head]);
+    git_ok(
+        dir.path(),
+        &["update-ref", &log_ref(dir.path()), &project_head],
+    );
     assert_detected(dir.path(), "CHAIN_BROKEN");
 }
 
@@ -438,7 +448,7 @@ fn a_hand_made_commit_whose_trailer_lies_is_detected() {
     // Append a commit whose body says one thing and whose Entry-Sha256
     // trailer says another, plus the matching file line.
     let dir = chained(2);
-    let parent = head_of(dir.path(), MAIN_REF).unwrap();
+    let parent = head_of(dir.path(), &log_ref(dir.path())).unwrap();
     let mut ls = lines(dir.path());
     let entry = forge(&ls[1]);
     let message = format!(
@@ -461,7 +471,7 @@ fn a_hand_made_commit_whose_trailer_lies_is_detected() {
     let sha = String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout)
         .trim()
         .to_string();
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &sha]);
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &sha]);
     ls.push(entry);
     write_lines(dir.path(), &ls);
     assert_detected(dir.path(), "CHAIN_BROKEN");
@@ -476,9 +486,9 @@ fn limit_rollback_of_ref_and_file_together_is_not_detected_locally() {
     // Stated limit 1: ref and file rewritten together, consistently, are not
     // detected until compared with a remote.
     let dir = chained(5);
-    let shas = chain(dir.path(), MAIN_REF);
+    let shas = chain(dir.path(), &log_ref(dir.path()));
     let ls = lines(dir.path());
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &shas[2]]);
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &shas[2]]);
     write_lines(dir.path(), &ls[..3]);
     assert_clean(dir.path());
 }
@@ -505,10 +515,10 @@ fn limit_deleting_ref_and_file_then_letting_the_hook_start_afresh_is_not_detecte
     // Stated limit 1, with no git plumbing beyond one `update-ref -d`: the
     // hook itself builds a fresh, self-consistent chain from seq 1.
     let dir = chained(4);
-    git_ok(dir.path(), &["update-ref", "-d", MAIN_REF]);
+    git_ok(dir.path(), &["update-ref", "-d", &log_ref(dir.path())]);
     std::fs::remove_file(log_file(dir.path())).unwrap();
     append_from(dir.path(), 100, 2);
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 2);
+    assert_eq!(chain(dir.path(), &log_ref(dir.path())).len(), 2);
     assert_clean(dir.path());
 }
 
@@ -520,10 +530,10 @@ fn limit_appending_a_forged_entry_to_both_file_and_chain_is_not_detected() {
     // later push is accepted and `verify --remote` reports AHEAD/EQUAL.
     let (dir, _remote) = chained_and_pushed(2, true);
     let mut ls = lines(dir.path());
-    let parent = head_of(dir.path(), MAIN_REF).unwrap();
+    let parent = head_of(dir.path(), &log_ref(dir.path())).unwrap();
     let entry = forge(&ls[1]);
     let head = craft_commit(dir.path(), Some(&parent), 3, &entry);
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &head]);
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &head]);
     ls.push(entry);
     write_lines(dir.path(), &ls);
     assert_clean(dir.path());
@@ -563,7 +573,7 @@ fn faking_a_rotation_hides_a_truncated_file() {
 /// Replace chain commit `index` (0-based) with a forged commit having the
 /// same parent, via `git replace`; the ref itself is never touched.
 fn replace_entry(root: &Path, index: usize) {
-    let shas = chain(root, MAIN_REF);
+    let shas = chain(root, &log_ref(root));
     let mut ls = lines(root);
     let forged = forge(&ls[index]);
     let parent = index.checked_sub(1).map(|i| shas[i].as_str());
@@ -583,9 +593,13 @@ fn git_replace_hides_an_edited_middle_line() {
     // holds the original line, and verify now reads it rather than the
     // replacement.
     let dir = chained(5);
-    let head_before = head_of(dir.path(), MAIN_REF);
+    let head_before = head_of(dir.path(), &log_ref(dir.path()));
     replace_entry(dir.path(), 2);
-    assert_eq!(head_of(dir.path(), MAIN_REF), head_before, "ref untouched");
+    assert_eq!(
+        head_of(dir.path(), &log_ref(dir.path())),
+        head_before,
+        "ref untouched"
+    );
     let (code, out) = verify(dir.path());
     assert_eq!(code, 1, "edited line hidden by git replace: {out}");
     assert!(out.contains("LINE_CHANGED"), "{out}");
@@ -624,7 +638,7 @@ fn switching_git_log_off_alone_keeps_the_chain_in_force() {
     assert_detected(dir.path(), "LINE_CHANGED");
     // And the hook keeps chaining new entries.
     append_from(dir.path(), 10, 1);
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 4);
+    assert_eq!(chain(dir.path(), &log_ref(dir.path())).len(), 4);
 }
 
 #[test]
@@ -658,7 +672,7 @@ fn switching_off_and_deleting_the_marker_disables_verify() {
     ls[1] = forge(&ls[1]);
     write_lines(dir.path(), &ls);
     assert!(
-        head_of(dir.path(), MAIN_REF).is_some(),
+        head_of(dir.path(), &log_ref(dir.path())).is_some(),
         "chain ref still exists"
     );
     assert_detected(dir.path(), "LINE_CHANGED");
@@ -670,8 +684,8 @@ fn switching_off_and_deleting_the_marker_disables_verify_remote() {
     // chain is reported BEHIND even after scope.json stops asking, because
     // stickiness no longer depends on a deletable marker file.
     let (dir, _remote) = chained_and_pushed(4, true);
-    let shas = chain(dir.path(), MAIN_REF);
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &shas[1]]);
+    let shas = chain(dir.path(), &log_ref(dir.path()));
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &shas[1]]);
     write_project_config(dir.path(), false);
     assert!(!marker(dir.path()).exists());
     let (code, out) = verify_remote(dir.path());
@@ -688,7 +702,7 @@ fn switching_off_and_deleting_the_marker_keeps_chaining_new_entries() {
     assert!(!marker(dir.path()).exists());
     append_from(dir.path(), 10, 2);
     assert_eq!(lines(dir.path()).len(), 4);
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 4);
+    assert_eq!(chain(dir.path(), &log_ref(dir.path())).len(), 4);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -703,13 +717,15 @@ fn limit_blocking_chain_appends_then_removing_the_unchained_lines_is_not_detecte
     // would report them as LINE_EXTRA — until the attacker deletes them and
     // the lock, after which nothing records that they ever existed.
     let dir = chained(2);
-    let lock = dir.path().join(".git/refs/heads/phronesis/log.lock");
+    let lock = dir
+        .path()
+        .join(format!(".git/{}.lock", log_ref(dir.path())));
     std::fs::write(&lock, "").unwrap();
     for i in 0..2 {
         let (code, stderr) = hook(dir.path(), &format!("src/secret{i}.rs"));
         assert_eq!(code, 0, "hook is fail-open: {stderr}");
     }
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 2);
+    assert_eq!(chain(dir.path(), &log_ref(dir.path())).len(), 2);
     assert_detected(dir.path(), "LINE_EXTRA");
     let ls = lines(dir.path());
     write_lines(dir.path(), &ls[..2]);
@@ -731,17 +747,25 @@ fn the_hook_does_not_notice_an_edited_log() {
     let (code, stderr) = hook(dir.path(), "src/after.rs");
     assert_eq!(code, 0, "{stderr}");
     assert!(!stderr.contains("MISMATCH"), "{stderr}");
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 4, "still chains");
+    assert_eq!(
+        chain(dir.path(), &log_ref(dir.path())).len(),
+        4,
+        "still chains"
+    );
     assert_detected(dir.path(), "LINE_CHANGED");
 }
 
 #[test]
 fn the_hook_does_not_notice_a_deleted_ref_and_starts_a_new_chain() {
     let dir = chained(3);
-    git_ok(dir.path(), &["update-ref", "-d", MAIN_REF]);
+    git_ok(dir.path(), &["update-ref", "-d", &log_ref(dir.path())]);
     let (code, stderr) = hook(dir.path(), "src/after.rs");
     assert_eq!(code, 0, "{stderr}");
-    assert_eq!(chain(dir.path(), MAIN_REF).len(), 1, "fresh chain at seq 1");
+    assert_eq!(
+        chain(dir.path(), &log_ref(dir.path())).len(),
+        1,
+        "fresh chain at seq 1"
+    );
     // verify still sees the four file lines against a one-entry chain.
     let (code, out) = verify(dir.path());
     assert_eq!(code, 1, "{out}");
@@ -750,7 +774,12 @@ fn the_hook_does_not_notice_a_deleted_ref_and_starts_a_new_chain() {
 #[test]
 fn the_hook_warns_but_passes_when_the_chain_append_fails() {
     let dir = chained(1);
-    std::fs::write(dir.path().join(".git/refs/heads/phronesis/log.lock"), "").unwrap();
+    std::fs::write(
+        dir.path()
+            .join(format!(".git/{}.lock", log_ref(dir.path()))),
+        "",
+    )
+    .unwrap();
     let (code, stderr) = hook(dir.path(), "src/after.rs");
     assert_eq!(code, 0);
     assert!(!stderr.trim().is_empty(), "a warning is printed to stderr");
@@ -761,15 +790,24 @@ fn the_hook_warns_but_passes_when_the_chain_append_fails() {
 // ─────────────────────────────────────────────────────────────────────
 
 fn remote_head(remote: &Path) -> Option<String> {
-    head_of(remote, MAIN_REF)
+    let refs = git_ok(
+        remote,
+        &[
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/heads/phronesis/",
+        ],
+    );
+    assert!(refs.lines().count() <= 1, "one chain expected: {refs}");
+    refs.lines().next().map(str::to_string)
 }
 
 #[test]
 fn protected_remote_rollback_is_refused_and_reported_behind() {
     let (dir, remote) = chained_and_pushed(4, true);
     let pushed = remote_head(remote.path());
-    let shas = chain(dir.path(), MAIN_REF);
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &shas[1]]);
+    let shas = chain(dir.path(), &log_ref(dir.path()));
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &shas[1]]);
     let (code, out) = push(dir.path());
     assert_eq!(code, 1, "{out}");
     assert_eq!(remote_head(remote.path()), pushed);
@@ -782,9 +820,9 @@ fn protected_remote_rollback_is_refused_and_reported_behind() {
 fn protected_remote_rollback_with_matching_file_is_reported_behind() {
     // Locally clean (limit 1); the remote comparison catches it (claim 3).
     let (dir, remote) = chained_and_pushed(4, true);
-    let shas = chain(dir.path(), MAIN_REF);
+    let shas = chain(dir.path(), &log_ref(dir.path()));
     let ls = lines(dir.path());
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &shas[1]]);
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &shas[1]]);
     write_lines(dir.path(), &ls[..2]);
     assert_clean(dir.path());
     let (code, out) = push(dir.path());
@@ -827,7 +865,7 @@ fn protected_remote_forged_whole_chain_is_refused_and_reported_diverged() {
 fn protected_remote_deleted_local_ref_is_reported() {
     let (dir, remote) = chained_and_pushed(3, true);
     let pushed = remote_head(remote.path());
-    git_ok(dir.path(), &["update-ref", "-d", MAIN_REF]);
+    git_ok(dir.path(), &["update-ref", "-d", &log_ref(dir.path())]);
     let (code, out) = push(dir.path());
     assert_eq!(code, 1, "{out}");
     assert_eq!(remote_head(remote.path()), pushed);
@@ -838,8 +876,7 @@ fn protected_remote_deleted_local_ref_is_reported() {
 
 // git's receive-pack applies receive.denyNonFastForwards and
 // receive.denyDeletes only to `refs/heads/*`. The chain ref now lives at
-// `refs/heads/phronesis/log` (and `refs/heads/phronesis/log-wt/<id>` for a
-// linked work tree) precisely so a "protected" remote really does protect
+// `refs/heads/phronesis/log-<id>` precisely so a "protected" remote really does protect
 // it: a hand `git push --force` or a hand ref deletion is refused by the
 // remote itself, not merely by the local `phr-mcp log push` client
 // declining to force.
@@ -857,7 +894,7 @@ fn protected_remote_refuses_a_hand_forced_push() {
             "push",
             "--force",
             "origin",
-            &format!("+{MAIN_REF}:{MAIN_REF}"),
+            &format!("+{0}:{0}", log_ref(dir.path())),
         ],
     );
     assert!(!out.status.success(), "forced push accepted");
@@ -872,7 +909,10 @@ fn protected_remote_refuses_a_hand_deletion_of_the_ref() {
     // Claim 4: a remote that refuses deletions keeps the pushed chain.
     let (dir, remote) = chained_and_pushed(2, true);
     let pushed = remote_head(remote.path());
-    let out = git(dir.path(), &["push", "origin", &format!(":{MAIN_REF}")]);
+    let out = git(
+        dir.path(),
+        &["push", "origin", &format!(":{}", log_ref(dir.path()))],
+    );
     assert!(!out.status.success(), "remote deletion accepted");
     assert_eq!(remote_head(remote.path()), pushed);
 }
@@ -894,7 +934,7 @@ fn protected_remote_rejection_of_log_push_comes_from_the_remote_itself() {
             "push",
             "--force",
             "origin",
-            &format!("+{MAIN_REF}:{MAIN_REF}"),
+            &format!("+{0}:{0}", log_ref(dir.path())),
         ],
     );
     assert!(
@@ -915,7 +955,7 @@ fn limit_removing_entries_appended_after_the_last_push_leaves_no_trace() {
     let pushed = remote_head(remote.path()).unwrap();
     let ls = lines(dir.path());
     append_from(dir.path(), 50, 3);
-    git_ok(dir.path(), &["update-ref", MAIN_REF, &pushed]);
+    git_ok(dir.path(), &["update-ref", &log_ref(dir.path()), &pushed]);
     write_lines(dir.path(), &ls);
     assert_clean(dir.path());
     let (code, out) = verify_remote(dir.path());
@@ -968,7 +1008,7 @@ fn limit_unprotected_remote_accepts_a_hand_forced_push() {
             "push",
             "--force",
             "origin",
-            &format!("+{MAIN_REF}:{MAIN_REF}"),
+            &format!("+{0}:{0}", log_ref(dir.path())),
         ],
     );
     assert!(out.status.success(), "{out:?}");
@@ -985,7 +1025,10 @@ fn limit_unprotected_remote_ref_deleted_by_hand_then_ordinary_push_of_a_forged_c
     // until the attacker pushes again; then `phr-mcp log push`, which never
     // forces, recreates it with the forged chain and all is EQUAL.
     let (dir, remote) = chained_and_pushed(3, false);
-    let out = git(dir.path(), &["push", "origin", &format!(":{MAIN_REF}")]);
+    let out = git(
+        dir.path(),
+        &["push", "origin", &format!(":{}", log_ref(dir.path()))],
+    );
     assert!(out.status.success(), "{out:?}");
     assert_eq!(remote_head(remote.path()), None);
     let (code, out) = verify_remote(dir.path());
@@ -1028,25 +1071,11 @@ fn main_and_linked() -> (tempfile::TempDir, tempfile::TempDir, PathBuf) {
     (dir, parent, wt)
 }
 
-fn wt_ref(wt: &Path) -> String {
-    git_ok(
-        wt,
-        &[
-            "for-each-ref",
-            "--format=%(refname)",
-            "refs/heads/phronesis/log-wt/",
-        ],
-    )
-}
-
 #[test]
 fn tampering_in_a_linked_work_tree_does_not_disturb_the_main_one() {
     let (dir, _parent, wt) = main_and_linked();
-    let reference = wt_ref(&wt);
-    assert!(
-        reference.starts_with("refs/heads/phronesis/log-wt/"),
-        "{reference}"
-    );
+    let reference = log_ref(&wt);
+    assert_ne!(reference, log_ref(dir.path()));
     let mut ls = lines(&wt);
     ls[1] = forge(&ls[1]);
     write_lines(&wt, &ls);
@@ -1069,8 +1098,8 @@ fn a_linked_work_tree_cannot_be_passed_off_with_the_main_chain() {
     // Point the linked work tree's ref at the main chain and copy the main
     // log over: a consistent rewrite (limit 1), so locally clean.
     let (dir, _parent, wt) = main_and_linked();
-    let reference = wt_ref(&wt);
-    let main_head = head_of(dir.path(), MAIN_REF).unwrap();
+    let reference = log_ref(&wt);
+    let main_head = head_of(dir.path(), &log_ref(dir.path())).unwrap();
     git_ok(&wt, &["update-ref", &reference, &main_head]);
     std::fs::copy(log_file(dir.path()), log_file(&wt)).unwrap();
     assert_clean(&wt);
@@ -1092,7 +1121,7 @@ fn time_appends(git_log: bool, n: usize) -> (Duration, Duration, Duration) {
         assert_eq!(code, 0);
     }
     assert_eq!(lines(dir.path()).len(), n);
-    let chained = head_of(dir.path(), MAIN_REF).is_some();
+    let chained = !git_ok(dir.path(), &["for-each-ref", "refs/heads/phronesis/"]).is_empty();
     assert_eq!(chained, git_log);
     let mean = times.iter().sum::<Duration>() / n as u32;
     times.sort();
@@ -1122,4 +1151,106 @@ fn measure_append_cost_with_chain_off_and_on() {
             ms(worst)
         );
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// One chain per clone and per project
+// ─────────────────────────────────────────────────────────────────────
+
+#[test]
+fn two_clones_push_their_own_chains_to_one_remote() {
+    let source = init_repo_with_commit();
+    let remote = bare_remote(true);
+    let url = remote.path().to_str().unwrap();
+    git_ok(source.path(), &["push", "-q", url, "HEAD:refs/heads/main"]);
+    let clones = tempfile::tempdir().unwrap();
+    let mut refs = Vec::new();
+    for name in ["one", "two"] {
+        git_ok(clones.path(), &["clone", "-q", "-b", "main", url, name]);
+        let root = clones.path().join(name);
+        opt_in(&root);
+        // Different entries, so the chains cannot be equal by coincidence.
+        append(&root, if name == "one" { 1 } else { 2 });
+        let (code, out) = push(&root);
+        assert_eq!(code, 0, "clone {name}: {out}");
+        let (code, out) = verify_remote(&root);
+        assert_eq!((code, out.contains("EQUAL")), (0, true), "{name}: {out}");
+        refs.push(log_ref(&root));
+    }
+    assert_ne!(refs[0], refs[1]);
+    // The first clone is still in step after the second one pushed.
+    let (code, out) = verify_remote(&clones.path().join("one"));
+    assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn projects_in_one_work_tree_do_not_share_a_chain() {
+    let dir = chained(2);
+    let sub = dir.path().join("packages/app");
+    write_project_config(&sub, true);
+    append(&sub, 3);
+    assert_clean(dir.path());
+    assert_clean(&sub);
+    assert_ne!(log_ref(dir.path()), log_ref(&sub));
+    assert_eq!(chain(dir.path(), &log_ref(dir.path())).len(), 2);
+    assert_eq!(chain(dir.path(), &log_ref(&sub)).len(), 3);
+}
+
+#[test]
+fn a_subdirectory_project_that_did_not_opt_in_is_not_chained() {
+    let dir = chained(2);
+    let sub = dir.path().join("packages/app");
+    write_project_config(&sub, false);
+    append(&sub, 2);
+    assert_clean(dir.path());
+    let (code, out) = verify(&sub);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("not enabled here"), "{out}");
+}
+
+#[test]
+fn deleting_the_id_file_is_detected_while_opted_in() {
+    let dir = chained(3);
+    std::fs::remove_file(dir.path().join(".git/phronesis-log-id")).unwrap();
+    assert_detected(dir.path(), "REF_MISSING");
+    // The next append starts a new chain, which lacks the earlier lines.
+    append(dir.path(), 1);
+    assert_detected(dir.path(), "LINE_EXTRA");
+}
+
+/// `log verify` must not start a process per entry. The wrapper counts the
+/// git processes one run starts, for a short and a longer chain.
+#[cfg(unix)]
+#[test]
+fn verify_starts_the_same_number_of_git_processes_for_any_length() {
+    use std::os::unix::fs::PermissionsExt;
+    let count = |entries: usize| -> usize {
+        let dir = chained(entries);
+        let bin = tempfile::tempdir().unwrap();
+        let calls = bin.path().join("calls");
+        let wrapper = bin.path().join("git");
+        std::fs::write(
+            &wrapper,
+            format!(
+                "#!/bin/sh\necho x >> '{}'\nPATH=${{PATH#*:}} exec git \"$@\"\n",
+                calls.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = format!(
+            "{}:{}",
+            bin.path().display(),
+            std::env::var("PATH").unwrap()
+        );
+        let out = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
+            .args(["log", "verify"])
+            .env("PHRONESIS_PROJECT_ROOT", dir.path())
+            .env("PATH", path)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        std::fs::read_to_string(&calls).unwrap().lines().count()
+    };
+    assert_eq!(count(2), count(12));
 }

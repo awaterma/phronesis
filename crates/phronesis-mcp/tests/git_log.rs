@@ -141,8 +141,12 @@ fn opted_out_no_ref_is_created_and_verify_is_a_no_op() {
 
     assert_eq!(run_pre_check(dir.path(), "src/a.rs"), 0);
     assert!(!git_log::enabled(dir.path()));
-    let reference = git_log::ref_name(dir.path()).unwrap();
-    assert_eq!(git_log::chain_head(dir.path(), &reference).unwrap(), None);
+    assert!(matches!(
+        git_log::ref_name(dir.path()),
+        Err(git_log::GitLogError::NoChain)
+    ));
+    let refs = git(dir.path(), &["for-each-ref"]);
+    assert!(refs.stdout.is_empty(), "{refs:?}");
 
     let report = git_log::verify(dir.path(), &log_path(dir.path())).unwrap();
     assert!(report.not_applicable);
@@ -379,9 +383,9 @@ fn a_linked_work_tree_gets_its_own_ref() {
 
     let main_ref = git_log::ref_name(dir.path()).unwrap();
     let wt_ref = git_log::ref_name(&wt_path).unwrap();
-    assert_eq!(main_ref, "refs/heads/phronesis/log");
+    assert!(main_ref.starts_with("refs/heads/phronesis/log-"));
     assert_ne!(wt_ref, main_ref);
-    assert!(wt_ref.starts_with("refs/heads/phronesis/log-wt/"));
+    assert!(wt_ref.starts_with("refs/heads/phronesis/log-"));
 
     // Each ref holds exactly its own work tree's one entry.
     assert_eq!(commit_count(dir.path(), &main_ref), 1);
@@ -861,6 +865,8 @@ fn mismatch_chain_broken_when_root_commit_seq_is_not_one() {
     let dir = init_git_repo();
     governed_with_git_log(dir.path());
     let root = dir.path();
+    // One real append gives the chain its branch name.
+    assert_eq!(run_pre_check(root, "src/a.rs"), 0);
     let reference = git_log::ref_name(root).unwrap();
     let tree = make_empty_tree(root);
     let sha = craft_chain_commit(
@@ -985,7 +991,7 @@ fn log_status_reports_ref_head_and_seq_when_opted_in() {
 
     let (code, stdout, _) = phr(dir.path(), &["log", "status"]);
     assert_eq!(code, 0, "stdout: {stdout}");
-    assert!(stdout.contains("ref: refs/heads/phronesis/log"));
+    assert!(stdout.contains("ref: refs/heads/phronesis/log-"));
     assert!(stdout.contains("seq: 1"));
     assert!(stdout.contains("opted in: true"));
 }
