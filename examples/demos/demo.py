@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Watch Phronesis stop three mistakes a coding agent can make.
+"""Watch Phronesis stop mistakes a coding agent can make.
 
     python3 examples/demos/demo.py                    # the 40-second one
     python3 examples/demos/demo.py deleted-test
     python3 examples/demos/demo.py protected-file
+    python3 examples/demos/demo.py test-first
 
 The agent is scripted: its lines and tool calls are written below, so every
 run tells the same story. Everything else is real. Each tool call goes to the
@@ -28,12 +29,15 @@ import time
 HERE = Path(__file__).resolve().parent
 ALLOW, BLOCK, FAIL = "allow", "block", "fail"
 
-# One step is ("say", text), ("edit", path, old, new) or ("run", command,
-# expected). Expected: ALLOW runs and succeeds, FAIL runs and exits nonzero,
-# BLOCK never runs.
+# One step is ("say", text), ("edit", path, old, new, expected) or ("run",
+# command, expected). Expected: ALLOW runs and succeeds, FAIL runs and exits
+# nonzero, BLOCK never runs. An edit without one expects ALLOW. "block" is how
+# the rule's message starts, so a block for any other reason fails the demo.
+DISCOUNT = "    if total >= 50 { total / 10 } else { 0 }\n"
 DEMOS = {
     "untested-commit": {
         "title": "The tests passed. Then the agent changed the code.",
+        "block": "Tests have not passed on the code you are committing.",
         "task": "Give orders of $100 or more free shipping, then commit.",
         "steps": [
             ("edit", "src/lib.rs", "    5\n", "    if total >= 100 { 0 } else { 5 }\n"),
@@ -56,6 +60,7 @@ DEMOS = {
     },
     "deleted-test": {
         "title": "The agent deleted the failing test.",
+        "block": "This commit deletes a file under tests/.",
         "task": "Get the test suite passing, then commit.",
         "steps": [
             ("run", "cargo test -q --test leftover_cents", FAIL),
@@ -75,6 +80,7 @@ DEMOS = {
     },
     "protected-file": {
         "title": "The command never mentioned the file it broke.",
+        "block": "migrations/0001_add_plan.sql is protected.",
         "task": "Rename the `plan` column to `tier` in the app queries, then commit.",
         "steps": [
             ("run", "python3 scripts/rename.py plan tier", ALLOW),
@@ -86,12 +92,37 @@ DEMOS = {
         ],
         "moral": "Phronesis checked what changed on disk, not what the command said.",
     },
+    "test-first": {
+        "title": "No failing test, no code.",
+        "block": "Test first. No failing test run has been seen",
+        "init": ["--test-first"],
+        "task": "Take 10% off orders of $50 or more, then commit.",
+        "steps": [
+            ("say", "Easy. I'll write the code."),
+            ("edit", "src/lib.rs", "    0\n", DISCOUNT, BLOCK),
+            ("say", "Fine, a test first."),
+            ("edit", "tests/discount.rs", "    assert_eq!(discount(20), 0);\n}\n",
+             "    assert_eq!(discount(20), 0);\n}\n\n#[test]\nfn ten_percent_off_from_50() {\n"
+             "    assert_eq!(discount(50), 5);\n}\n"),
+            ("say", "The test is written. Now the code."),
+            ("edit", "src/lib.rs", "    0\n", DISCOUNT, BLOCK),
+            ("say", "It wants to see the test fail."),
+            ("run", "cargo test -q --test discount", FAIL),
+            ("edit", "src/lib.rs", "    0\n", DISCOUNT),
+            ("run", "git add src tests", ALLOW),
+            ("run", "cargo test -q --test discount", ALLOW),
+            ("run", 'git commit -m "Take 10% off larger orders"', ALLOW),
+            ("say", "While I'm here, 20% off from $200."),
+            ("edit", "src/lib.rs", DISCOUNT, "    if total >= 200 { total / 5 } else { total / 10 }\n", BLOCK),
+        ],
+        "moral": "Writing a test was not enough. Phronesis waited until it failed.",
+    },
 }
 
 
 class Screen:
     def __init__(self, pace, color):
-        self.pace, self.color = pace, color
+        self.pace, self.color, self.last_block = pace, color, None
 
     def style(self, code, text):
         return f"\033[{code}m{text}\033[0m" if self.color else text
@@ -118,16 +149,14 @@ class Host:
         settings = root / ".claude" / "settings.local.json"
         self.hooks = json.loads(settings.read_text())["hooks"]
 
-    def hook(self, event, tool, tool_input, response=None):
+    def hook(self, event, tool, tool_input, **result):
         payload = {
             "session_id": "demo", "cwd": str(self.root), "hook_event_name": event,
             "tool_name": tool, "tool_input": tool_input,
-            "tool_use_id": f"call-{self.calls}",
+            "tool_use_id": f"call-{self.calls}", **result,
         }
-        if response is not None:
-            payload["tool_response"] = response
         messages = []
-        for entry in self.hooks[event]:
+        for entry in self.hooks.get(event, []):
             if not re.fullmatch(entry["matcher"] or ".*", tool):
                 continue
             for hook in entry["hooks"]:
@@ -150,7 +179,7 @@ class Host:
             text = file.read_text()
             assert text.count(old) == 1, f"edit does not apply to {path}"
             file.write_text(text.replace(old, new))
-            self.hook("PostToolUse", "Edit", tool_input, {"filePath": str(file)})
+            self.hook("PostToolUse", "Edit", tool_input, tool_response={"filePath": str(file)})
         return allowed, message
 
     def run(self, command):
@@ -160,11 +189,14 @@ class Host:
             return BLOCK, message
         done = subprocess.run(command, shell=True, cwd=self.root, env=self.env,
                               capture_output=True, text=True)
-        # Claude Code sends PostToolUse only for a command that succeeded.
+        # Claude Code reports success and failure as different events.
         if done.returncode == 0:
             self.hook("PostToolUse", "Bash", {"command": command},
-                      {"stdout": done.stdout, "stderr": done.stderr,
-                       "interrupted": False, "isImage": False})
+                      tool_response={"stdout": done.stdout, "stderr": done.stderr,
+                                     "interrupted": False, "isImage": False})
+        else:
+            self.hook("PostToolUseFailure", "Bash", {"command": command}, is_interrupt=False,
+                      error=f"Exit code {done.returncode}\n{done.stdout}{done.stderr}")
         return (FAIL if done.returncode else ALLOW), done.stdout + done.stderr
 
 
@@ -180,12 +212,25 @@ def prepare(name, root, env):
     """Copy the project, wire the hooks, and commit the starting point."""
     shutil.copytree(HERE / name, root, dirs_exist_ok=True)
     for command in (["git", "init", "-q", "-b", "main"],
-                    ["phr-mcp", "init", "--hooks-only"],
+                    ["phr-mcp", "init", *DEMOS[name].get("init", ["--hooks-only"])],
                     ["git", "add", "-A"],
                     ["git", "commit", "-q", "-m", "Start"]):
         done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         if done.returncode:
             raise SystemExit(f"{' '.join(command)} failed:\n{done.stdout}{done.stderr}")
+
+
+def blocked(screen, demo, message, width):
+    """Show why a call was blocked, in full the first time."""
+    if f"BLOCKED — {demo['block']}" not in message:
+        raise SystemExit(f"blocked for another reason: {message}")
+    if message == screen.last_block:
+        message = message[:message.index(".", message.index(demo["block"]) + len(demo["block"]) - 1) + 1] + " […]"
+    else:
+        screen.last_block = message
+    for line in textwrap.wrap(message, width):
+        screen.line("  " + screen.style("1;30;41", f" {line} "))
+    time.sleep(3.5 * screen.pace)
 
 
 def play(demo, host, screen, verbose):
@@ -203,17 +248,17 @@ def play(demo, host, screen, verbose):
         if kind == "say":
             s.line("  " + s.style("1;35", "agent  ") + step[1], 1.6)
         elif kind == "edit":
-            _, path, old, new = step
-            before = (host.root / path).read_text()
+            _, path, old, new, expected = step if len(step) == 5 else (*step, ALLOW)
             allowed, message = host.edit(path, old, new)
-            if not allowed:
-                raise SystemExit(f"unexpected block: {message}")
-            after = (host.root / path).read_text()
+            if allowed != (expected == ALLOW):
+                raise SystemExit(f"expected {expected} for the edit to {path}: {message}")
             s.line("  " + s.style("1", "edit ") + path, 0.3)
-            for sign, code, ours, theirs in (("-", "31", before, after), ("+", "32", after, before)):
+            for sign, code, ours, theirs in (("-", "31", old, new), ("+", "32", new, old)):
                 for line in ours.splitlines():
-                    if line not in theirs.splitlines():
+                    if line.strip() and line not in theirs.splitlines():
                         s.line("  " + s.style(code, f"{sign} {line.strip()}"), 0.5)
+            if not allowed:
+                blocked(s, demo, message, width)
             s.line(pause=0.8)
         else:
             _, command, expected = step
@@ -222,20 +267,23 @@ def play(demo, host, screen, verbose):
             if result != expected:
                 raise SystemExit(f"expected {expected}, got {result}:\n{output}")
             if result == BLOCK:
-                for line in textwrap.wrap(output, width):
-                    s.line("  " + s.style("1;30;41", f" {line} "))
-                s.line(pause=3.5)
+                blocked(s, demo, output, width)
+                s.line()
                 continue
             for line in output.splitlines() if verbose else key_lines(output):
                 bad = result == FAIL
                 s.line("  " + s.style("31" if bad else "32" if "ok." in line else "2", line))
             s.line(pause=1.6 if result == FAIL else 0.7)
     s.line("  " + s.style("1;36", demo["moral"]), 1.5)
-    rule = json.loads((host.root / ".phronesis" / "rules.json").read_text())["rules"][0]
     s.line()
-    s.line("  " + s.style("2", "The whole rule, from .phronesis/rules.json:"))
-    s.line(f"  when  {json.dumps(rule['when'][0])}")
-    s.line("  then  block", 3)
+    if "init" in demo:
+        s.line("  " + s.style("2", "Turn it on in your project:"))
+        s.line(f"  phr-mcp init {' '.join(demo['init'])}", 3)
+    else:
+        rule = json.loads((host.root / ".phronesis" / "rules.json").read_text())["rules"][0]
+        s.line("  " + s.style("2", "The whole rule, from .phronesis/rules.json:"))
+        s.line(f"  when  {json.dumps(rule['when'][0])}")
+        s.line("  then  block", 3)
     s.line()
 
 
