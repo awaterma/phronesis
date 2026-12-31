@@ -719,7 +719,7 @@ async fn handle_pre(payload: &CodexPayload, root: &Path) -> CodexDecision {
     // govern still makes the next prompt a `correction`.
     let sealed = crate::seal::enter(root);
     let key = pre_push_inflight(root, payload);
-    let decision = match evaluate_pre(payload, root, &sealed).await {
+    let mut decision = match evaluate_pre(payload, root, &sealed).await {
         Ok(decision) => decision,
         Err(blocked) => {
             let file_path = extract_file_path(payload.tool_input.as_ref());
@@ -727,12 +727,32 @@ async fn handle_pre(payload: &CodexPayload, root: &Path) -> CodexDecision {
             blocked
         }
     };
+    if decision.block_messages.is_empty() && payload.tool_name.as_deref() == Some("Bash") {
+        let command = extract_bash_command(payload);
+        if let Err(message) = crate::change_set::begin_test_run(root, &test_call(payload, &command))
+        {
+            decision = diff_gate_block("test_receipt", message.to_string());
+            let file_path = extract_file_path(payload.tool_input.as_ref());
+            log_unverdicted_block(&ToolCall::from_payload(payload, &file_path), &decision);
+        }
+    }
     if !decision.block_messages.is_empty() {
         // The tool never ran: a block is not an interrupt, so the entry must
         // not survive to fake one for the next 900 s.
         inflight::drop_entry(root, &key);
     }
     decision
+}
+
+fn test_call<'a>(payload: &'a CodexPayload, command: &'a str) -> crate::change_set::TestCall<'a> {
+    crate::change_set::TestCall {
+        host: "codex",
+        session_id: payload.session_id.as_deref(),
+        tool_use_id: payload.tool_use_id.as_deref(),
+        tool: payload.tool_name.as_deref().unwrap_or_default(),
+        tool_input: payload.tool_input.as_ref(),
+        command,
+    }
 }
 
 /// Read this payload as a shared [`inflight::Call`].
@@ -1700,7 +1720,16 @@ async fn journal_post(payload: &CodexPayload, file_path: &str, inflight_ts: Opti
         extract_post_outcomes(payload, &root, tool, inflight_ts);
     if tool == "Bash" {
         let command = extract_bash_command(payload);
-        crate::change_set::record_test_run(&root, &command, &outcome_tags);
+        crate::change_set::record_test_run(
+            &root,
+            &test_call(payload, &command),
+            inflight_ts.is_some()
+                && !payload
+                    .tool_response
+                    .as_ref()
+                    .is_some_and(|response| response["interrupted"] == true),
+            &outcome_tags,
+        );
     }
     let record = journey::journal::JournalRecord {
         // Tool records and lifecycle records share one schema version.

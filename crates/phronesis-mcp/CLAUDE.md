@@ -94,6 +94,8 @@ the `lua` pack's busted toolchain def, written merge-if-absent into
 "`<file>`: evaluated, not executed; the compile signal comes from `cue vet`
 / `helm lint` / the hook's Rhai evaluation" — and the `cue` / `helm3` packs
 ship matching toolchain defs (merge-if-absent) through `phr-mcp init`.
+Changed files it cannot read as text, such as images, are listed under
+`unmapped_files`; the selection is then incomplete, so run the full suite.
 
 ### Payload-contract corpus
 

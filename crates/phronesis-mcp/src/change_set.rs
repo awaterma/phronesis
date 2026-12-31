@@ -17,22 +17,29 @@
 //! | `change_unreadable(rel)` | a changed file too large or not UTF-8 to judge |
 //! | `change_imports(rel, module)` | at a HEAD-moving call: a changed Python file imports `module` and its `HEAD` version did not, read from the syntax tree (`crate::syntax::python_imports`) |
 //! | `change_dynamic_load(rel, what)` | the same, for a use of the import machinery the change adds (`module:importlib`, `name:exec`) |
-//! | `change_untested` | at a HEAD-moving call with changes: no passing test run was recorded on exactly this tree |
+//! | `change_untested` | no matching passing run, or the proposed commit identity cannot be established |
+//! | `change_commit_form_unsupported(reason)` | changed tree with a command outside the supported literal commit forms (also asserts `change_untested` for existing policies) |
 //! | `last_test_partial` | the last passing run did not match the declared `test_suite` |
 //!
 //! Predicate providers also run once per changed file at that moment, with
 //! `event.tool_name == "ChangeSet"`, so the facts they derive from content
 //! cover shell writes too.
 //!
-//! Post-check records each recognised test run (pass or fail) with a digest
-//! of the tree it ran on. With `"pin_governance": true`, the governance
-//! files' digests are recorded at the first hook call and any later change
-//! made outside Phronesis blocks every call until a human resolves it.
+//! A recognised test run has a matching allowed pre/post observation of
+//! HEAD, index tree, changed working-tree bytes and modes, and governance
+//! digests. Old post-only receipts are historical, not strict acceptance
+//! evidence. A staged commit cannot borrow evidence from a divergent
+//! working tree. With `"pin_governance": true`, the governance files' digests
+//! are pinned at the first hook call and later changes made outside
+//! Phronesis block every call until a human resolves them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
+use std::sync::LazyLock;
 
+use fs2::FileExt;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use phr::{Fact, ReteNetwork};
 use serde::{Deserialize, Serialize};
@@ -148,14 +155,49 @@ struct State {
     governance: Option<BTreeMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_test: Option<TestRun>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    test_attempts: Option<TestAttempts>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct TestAttempts {
+    next_seq: u64,
+    latest_required: u64,
+    pending: BTreeMap<String, PendingTest>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct PendingTest {
+    seq: u64,
+    fingerprint: String,
+    // More than one unmatched pre with the same key is ambiguous, even if
+    // their current snapshots happen to match. Do not credit either result.
+    remaining: u32,
+    before: Option<TestSnapshot>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct TestSnapshot {
+    tree: String,
+    git_identity: GitIdentity,
+    governance: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 struct TestRun {
     tree: String,
+    // Old receipts are retained as historical state, but cannot satisfy a
+    // new commit check without the additional Git identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    git_identity: Option<GitIdentity>,
     command: String,
     passed: bool,
     suite: bool,
+    // The former post-only receipts are historical, not promotion evidence.
+    #[serde(default)]
+    pre_bound: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    governance_identity: Option<BTreeMap<String, String>>,
 }
 
 fn state_path(root: &Path) -> PathBuf {
@@ -169,47 +211,204 @@ fn load_state(root: &Path) -> State {
         .unwrap_or_default()
 }
 
-fn save_state(root: &Path, state: &State) {
+fn save_state(root: &Path, state: &State) -> std::io::Result<()> {
     let path = state_path(root);
-    let tmp = path.with_extension("json.tmp");
-    if let Ok(text) = serde_json::to_string_pretty(state)
-        && std::fs::write(&tmp, text).is_ok()
-    {
-        let _ = std::fs::rename(&tmp, &path);
+    if state.governance.is_none() && state.last_test.is_none() && state.test_attempts.is_none() {
+        return match std::fs::remove_file(path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            result => result,
+        };
     }
+    let tmp = path.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(state).map_err(std::io::Error::other)?;
+    std::fs::write(&tmp, text)?;
+    let result = std::fs::rename(&tmp, &path);
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
+    }
+    result
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReceiptStateError {
+    #[error("change-set state lock: {0}")]
+    Lock(#[source] std::io::Error),
+    #[error("change-set state write: {0}")]
+    Write(#[source] std::io::Error),
+    #[error("test receipt scope: {0}")]
+    Scope(String),
+    #[error("too many unresolved test receipts; review the active calls and reset the seal")]
+    TooManyPending,
+}
+
+/// Every change-set read/modify/write transaction holds the same lock, even
+/// without optional runtime sealing. Readers see a whole state via rename.
+fn update_state<T>(
+    root: &Path,
+    f: impl FnOnce(&mut State) -> (bool, T),
+) -> Result<T, ReceiptStateError> {
+    let lock_path = root.join(".phronesis/change-set.lock");
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(lock_path)
+        .map_err(ReceiptStateError::Lock)?;
+    lock.lock_exclusive().map_err(ReceiptStateError::Lock)?;
+    let mut state = load_state(root);
+    let (changed, value) = f(&mut state);
+    if changed {
+        save_state(root, &state).map_err(ReceiptStateError::Write)?;
+    }
+    Ok(value)
 }
 
 fn sha_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-/// Paths `git status` reports, against HEAD, untracked files included:
-/// `(kind, rel)` with kind `added`, `modified` or `deleted`. `None` when the
-/// project is not a Git work tree or Git fails.
-fn git_changes(root: &Path) -> Option<Vec<(&'static str, String)>> {
-    let out = Command::new("git")
-        .args([
+/// Paths reported by Git, while retaining the distinction between index
+/// and working-tree changes. The path facts remain a conservative union of
+/// both (with untracked files), not a candidate-specific graph.
+#[derive(Default)]
+struct GitChanges {
+    // Git porcelain paths are repository-relative, not relative to the
+    // project that configured this hook. Keep both coordinate systems.
+    top: PathBuf,
+    project_prefix: String,
+    paths: Vec<(&'static str, String)>,
+    staged: bool,
+    worktree_dirty: bool,
+    // Known generated, *untracked* hook state is not promoted by an
+    // ordinary index commit, but a stage-all command would add it.
+    runtime_untracked: bool,
+}
+
+impl GitChanges {
+    fn in_project<'a>(&self, repo_rel: &'a str) -> Option<&'a str> {
+        if self.project_prefix.is_empty() {
+            Some(repo_rel)
+        } else {
+            repo_rel
+                .strip_prefix(&self.project_prefix)?
+                .strip_prefix('/')
+        }
+    }
+
+    fn scope_path(&self, repo_rel: &str) -> String {
+        if let Some(rel) = self.in_project(repo_rel) {
+            return rel.to_owned();
+        }
+        let up = "../".repeat(self.project_prefix.split('/').count());
+        format!("{up}{repo_rel}")
+    }
+}
+
+fn git_output(root: &Path, args: &[&str]) -> Option<Output> {
+    Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+}
+
+/// A small explicit list of generated hook outputs. An unknown path is a
+/// regular change even inside .phronesis; all tracked files (including
+/// runtime history and authored governance inputs) remain in the identity.
+fn untracked_runtime(rel: &str) -> bool {
+    if matches!(
+        rel,
+        ".phronesis/change-set.json"
+            | ".phronesis/change-set.json.tmp"
+            | ".phronesis/change-set.lock"
+            | ".phronesis/log.jsonl"
+            | ".phronesis/log.jsonl.1"
+            | ".phronesis/graph.jsonl"
+            | ".phronesis/graph.jsonl.tmp"
+            | ".phronesis/graph.index"
+            | ".phronesis/graph.index.tmp"
+            | ".phronesis/graph.resolution.json"
+            | ".phronesis/graph.resolution.json.tmp"
+            | ".phronesis/bindings.json"
+            | ".phronesis/bindings.json.tmp"
+            | ".phronesis/bindings.json.bak"
+            | ".phronesis/java-declarations.json"
+            | ".phronesis/journey/events.jsonl"
+            | ".phronesis/journey/events.jsonl.tmp"
+            | ".phronesis/journey/events.lock"
+            | ".phronesis/journey/session"
+            | ".phronesis/journey/session.lock"
+            | ".phronesis/journey/host"
+            | ".phronesis/journey/seq"
+            | ".phronesis/journey/agents"
+            | ".phronesis/journey/agents.lock"
+            | ".phronesis/journey/inflight"
+            | ".phronesis/journey/inflight.lock"
+            | ".phronesis/journey/turn"
+            | ".phronesis/journey/turn.lock"
+            | ".phronesis/journey/kalpa"
+            | ".phronesis/journey/kalpa.lock"
+            | ".phronesis/outcomes/current"
+    ) {
+        return true;
+    }
+    // Lifecycle session/host atomic replacements have a PID in their
+    // temporary names. Do not exempt arbitrary directory descendants.
+    [".phronesis/journey/session.", ".phronesis/journey/host."]
+        .into_iter()
+        .any(|prefix| {
+            rel.strip_prefix(prefix)
+                .and_then(|suffix| suffix.strip_suffix(".tmp"))
+                .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
+        })
+}
+
+fn git_changes(root: &Path) -> Option<GitChanges> {
+    let out = git_output(root, &["rev-parse", "--show-toplevel"])?;
+    let top = PathBuf::from(std::str::from_utf8(&out.stdout).ok()?.strip_suffix('\n')?)
+        .canonicalize()
+        .ok()?;
+    let project = root.canonicalize().ok()?;
+    let project_prefix = project
+        .strip_prefix(&top)
+        .ok()?
+        .components()
+        .map(|c| c.as_os_str().to_str())
+        .collect::<Option<Vec<_>>>()?
+        .join("/");
+    let out = git_output(
+        &top,
+        &[
             "status",
             "--porcelain=v1",
             "-z",
             "--untracked-files=all",
             "--no-renames",
-        ])
-        .current_dir(root)
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let mut changes = Vec::new();
-    for entry in out.stdout.split(|b| *b == 0) {
-        if entry.len() < 4 {
-            continue;
+            "--ignore-submodules=none",
+        ],
+    )?;
+    let mut changes = GitChanges {
+        top,
+        project_prefix,
+        ..GitChanges::default()
+    };
+    for entry in out.stdout.split(|b| *b == 0).filter(|e| !e.is_empty()) {
+        if entry.len() < 4 || entry[2] != b' ' {
+            return None;
         }
         let code = &entry[..2];
-        let rel = String::from_utf8_lossy(&entry[3..]).into_owned();
-        if rel.starts_with(".phronesis/") {
-            continue; // runtime state; governance files are pinned separately
+        // A lossy path is not safe evidence: it could alias a different file.
+        let rel = std::str::from_utf8(&entry[3..]).ok()?.to_owned();
+        if code == b"??" && changes.in_project(&rel).is_some_and(untracked_runtime) {
+            changes.runtime_untracked = true;
+            continue;
+        }
+        if code == b"??" {
+            changes.worktree_dirty = true;
+        } else {
+            changes.staged |= code[0] != b' ';
+            changes.worktree_dirty |= code[1] != b' ';
         }
         let kind = if code == b"??" || code.contains(&b'A') {
             "added"
@@ -218,9 +417,9 @@ fn git_changes(root: &Path) -> Option<Vec<(&'static str, String)>> {
         } else {
             "modified"
         };
-        changes.push((kind, rel));
+        changes.paths.push((kind, rel));
     }
-    changes.sort_by(|a, b| a.1.cmp(&b.1));
+    changes.paths.sort_by(|a, b| a.1.cmp(&b.1));
     Some(changes)
 }
 
@@ -257,20 +456,315 @@ fn governance_files(root: &Path) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// A digest of the working tree's difference from HEAD: changed paths and
-/// their content. Equal digests mean the same uncommitted change.
-fn tree_digest(root: &Path, changes: &[(&'static str, String)]) -> String {
+/// Read actual bytes and Git-relevant file type/mode, without following a
+/// symlink as if it were the file it points to. An unreadable/directory path
+/// (including a changed submodule) has no supported content identity.
+fn worktree_file(path: &Path) -> Option<(&'static str, Vec<u8>)> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if meta.file_type().is_symlink() {
+        let target = std::fs::read_link(path).ok()?;
+        Some(("120000", target.as_os_str().as_encoded_bytes().to_vec()))
+    } else if meta.is_file() {
+        #[cfg(unix)]
+        let mode = {
+            use std::os::unix::fs::PermissionsExt;
+            if meta.permissions().mode() & 0o100 != 0 {
+                "100755"
+            } else {
+                "100644"
+            }
+        };
+        #[cfg(not(unix))]
+        let mode = "regular"; // Git's index OID still includes executable mode.
+        Some((mode, std::fs::read(path).ok()?))
+    } else {
+        None
+    }
+}
+
+fn is_absent(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+}
+
+/// Digest changed working-tree paths, kinds, file modes and raw bytes. This
+/// is also retained for the legacy explicit stage-all workflow; unlike the
+/// index OID, it is not an exact Git tree identifier.
+fn tree_digest(root: &Path, changes: &[(&'static str, String)]) -> Option<String> {
     let mut hasher = Sha256::new();
+    hasher.update(b"phronesis-worktree-v2\0");
     for (kind, rel) in changes {
+        let path = root.join(rel);
         hasher.update(rel.as_bytes());
         hasher.update([0]);
         hasher.update(kind.as_bytes());
         hasher.update([0]);
-        if let Ok(bytes) = std::fs::read(root.join(rel)) {
+        if *kind == "deleted" {
+            if !is_absent(&path) {
+                return None;
+            }
+        } else {
+            let (mode, bytes) = worktree_file(&path)?;
+            hasher.update(mode.as_bytes());
+            hasher.update([0]);
             hasher.update(Sha256::digest(&bytes));
         }
     }
-    format!("{:x}", hasher.finalize())
+    Some(format!("{:x}", hasher.finalize()))
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct GitIdentity {
+    base_commit: String,
+    index_tree: String,
+}
+
+fn git_oid(root: &Path, args: &[&str]) -> Option<String> {
+    let out = git_output(root, args)?;
+    let oid = std::str::from_utf8(&out.stdout).ok()?.trim();
+    (matches!(oid.len(), 40 | 64) && oid.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| oid.to_owned())
+}
+
+/// Skip-worktree/assume-unchanged entries can hide divergence from status.
+/// Do not treat such an index as a verified representation of the worktree.
+fn index_visible(root: &Path) -> bool {
+    git_output(root, &["ls-files", "-v", "-z"]).is_some_and(|out| {
+        out.stdout
+            .split(|b| *b == 0)
+            .all(|entry| entry.is_empty() || entry.starts_with(b"H "))
+    })
+}
+
+fn receipt_identity(_root: &Path, changes: &GitChanges) -> Option<(String, GitIdentity)> {
+    let root = changes.top.as_path();
+    if !index_visible(root) {
+        return None;
+    }
+    let identity = GitIdentity {
+        base_commit: git_oid(root, &["rev-parse", "--verify", "HEAD^{commit}"])?,
+        index_tree: git_oid(root, &["write-tree"])?,
+    };
+    Some((tree_digest(root, &changes.paths)?, identity))
+}
+
+/// Object IDs Git would give these working-tree files with no filter applied.
+/// One process serves every path, so no name may hold a line break or start
+/// with a quote. `None` when any file cannot be hashed.
+fn raw_blob_oids(top: &Path, rels: &[&str]) -> Option<Vec<String>> {
+    if rels.is_empty() {
+        return Some(Vec::new());
+    }
+    let mut child = Command::new("git")
+        .args(["hash-object", "--no-filters", "--stdin-paths"])
+        .current_dir(top)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let input = rels.join("\n") + "\n";
+    // Write from another thread: Git answers while it still reads, and a
+    // full pipe on both sides would deadlock.
+    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()).is_ok());
+    let out = child.wait_with_output().ok()?;
+    if !writer.join().unwrap_or(false) || !out.status.success() {
+        return None;
+    }
+    let oids: Vec<String> = std::str::from_utf8(&out.stdout)
+        .ok()?
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    (oids.len() == rels.len()).then_some(oids)
+}
+
+/// In addition to Git's status result, compare each changed staged entry's
+/// raw blob and mode with the actual worktree. This refuses, for example,
+/// a clean-filtered file whose observed bytes differ from the index.
+///
+/// The index is listed once and regular files are hashed in one process, so
+/// a large staged change does not start Git once per file.
+fn staged_paths_match(changes: &GitChanges) -> bool {
+    let top = changes.top.as_path();
+    let Some(listing) = git_output(top, &["ls-files", "--stage", "-z"]) else {
+        return false;
+    };
+    let mut index: HashMap<&[u8], (&str, &str)> = HashMap::new();
+    for entry in listing.stdout.split(|b| *b == 0).filter(|e| !e.is_empty()) {
+        let Some(tab) = entry.iter().position(|b| *b == b'\t') else {
+            return false;
+        };
+        let Ok(fields) = std::str::from_utf8(&entry[..tab]) else {
+            return false;
+        };
+        let mut fields = fields.split_ascii_whitespace();
+        // A stage other than 0 is an unresolved merge.
+        let (Some(mode), Some(oid), Some("0"), None) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            return false;
+        };
+        index.insert(&entry[tab + 1..], (mode, oid));
+    }
+    let mut regular = Vec::new();
+    let mut expected = Vec::new();
+    for (kind, rel) in &changes.paths {
+        let path = top.join(rel);
+        let entry = index.get(rel.as_bytes());
+        if *kind == "deleted" {
+            if entry.is_some() || !is_absent(&path) {
+                return false;
+            }
+            continue;
+        }
+        let (Some((index_mode, oid)), Some((mode, bytes))) = (entry, worktree_file(&path)) else {
+            return false;
+        };
+        let mode_matches = mode == *index_mode
+            || (mode == "regular" && matches!(*index_mode, "100644" | "100755"));
+        if !mode_matches {
+            return false;
+        }
+        if mode == "120000" || rel.contains(['\n', '\r']) || rel.starts_with('"') {
+            // hash-object would follow a link, and its line-delimited input
+            // cannot spell such a name. Compare these few one at a time.
+            if git_output(top, &["cat-file", "blob", oid]).is_none_or(|out| out.stdout != bytes) {
+                return false;
+            }
+        } else {
+            regular.push(rel.as_str());
+            expected.push(*oid);
+        }
+    }
+    raw_blob_oids(top, &regular).is_some_and(|actual| actual == expected)
+}
+
+/// Legacy stage-all takes raw observed paths and will normalize them only
+/// when the eventual Git command runs. Do not invoke clean filters to guess
+/// the result: inspect the configuration and effective attributes read-only.
+fn stage_all_plain_inputs(changes: &GitChanges) -> bool {
+    let root = changes.top.as_path();
+    if changes.runtime_untracked {
+        return false;
+    }
+    for (key, default, expected) in [
+        ("core.autocrlf", "false", "false"),
+        ("core.filemode", "true", "true"),
+        ("core.symlinks", "true", "true"),
+    ] {
+        let Some(out) = git_output(
+            root,
+            &["config", "--type=bool", "--default", default, "--get", key],
+        ) else {
+            return false;
+        };
+        if !std::str::from_utf8(&out.stdout).is_ok_and(|value| value.trim() == expected) {
+            return false;
+        }
+    }
+    changes.paths.iter().all(|(kind, rel)| {
+        if rel == ".gitattributes" || rel.ends_with("/.gitattributes") {
+            return false;
+        }
+        if *kind == "deleted" {
+            return true;
+        }
+        let Some(out) = git_output(root, &["check-attr", "--all", "-z", "--", rel]) else {
+            return false;
+        };
+        // --all omits unspecified attributes. NUL triplets preserve names
+        // and values and avoid mistaking a literal value for a missing attr.
+        let fields: Vec<_> = out.stdout.split(|b| *b == 0).collect();
+        let Some((last, fields)) = fields.split_last() else {
+            return false;
+        };
+        let mut attrs = fields.chunks_exact(3);
+        last.is_empty()
+            && attrs.remainder().is_empty()
+            && attrs.all(|entry| {
+                if entry[0] != rel.as_bytes() {
+                    return false;
+                }
+                match entry[1] {
+                    b"text" | b"crlf" | b"ident" | b"eol" => entry[2] == b"unset",
+                    // A literal filter/encoding named "unset" is ambiguous
+                    // with explicit attr unset. Hold rather than run a filter.
+                    b"filter" | b"working-tree-encoding" => false,
+                    _ => true,
+                }
+            })
+    })
+}
+
+#[derive(Clone, Copy)]
+enum CommitForm {
+    Index,
+    StageAll,
+}
+
+/// Deliberately small command language for the evidence gate. Accept literal
+/// messages (including newlines inside quotes), repeated messages and
+/// tree-neutral signoff/signing/quiet options. Never treat substitutions,
+/// pathspecs, amend, -a, cwd changes or arbitrary shell composition as an
+/// observed index promotion.
+fn commit_form(command: &str) -> Option<CommitForm> {
+    static PLAIN: LazyLock<regex::Regex> = LazyLock::new(|| {
+        // A single-quoted word is literal; within double quotes, expansions
+        // and escapes remain unsupported. Bare arguments have no shell
+        // metacharacters. No newlines outside quotes are accepted.
+        let literal = r#"(?:[A-Za-z0-9_.+/-]+|'[^'\x00]*'|"[^"$`\\!\x00]*")"#;
+        let message = format!(
+            r"(?:-m[ \t]+{literal}|--message[ \t]+{literal}|--message={literal}|-m{literal})"
+        );
+        let flag = r"(?:-q|--quiet|-s|--signoff|-S|--gpg-sign|--no-gpg-sign)";
+        regex::Regex::new(&format!(
+            r"^git[ \t]+commit(?:[ \t]+{flag})*[ \t]+{message}(?:[ \t]+(?:{flag}|{message}))*$"
+        ))
+        .expect("static commit pattern")
+    });
+    let (form, commit) = if let Some(commit) = command.trim().strip_prefix("git add -A && ") {
+        (CommitForm::StageAll, commit)
+    } else {
+        (CommitForm::Index, command.trim())
+    };
+    PLAIN.is_match(commit).then_some(form)
+}
+
+fn tested_candidate(
+    root: &Path,
+    changes: &GitChanges,
+    command: &str,
+    run: Option<&TestRun>,
+) -> bool {
+    let Some(run) = run.filter(|r| {
+        r.passed && r.pre_bound && r.governance_identity.as_ref() == Some(&governance_files(root))
+    }) else {
+        return false;
+    };
+    // A project-local test receipt cannot certify proposed changes in a
+    // sibling project, even if the entire repository identity is available.
+    if changes
+        .paths
+        .iter()
+        .any(|(_, rel)| changes.in_project(rel).is_none())
+    {
+        return false;
+    }
+    let supported = match commit_form(command) {
+        Some(CommitForm::Index) => {
+            changes.staged && !changes.worktree_dirty && staged_paths_match(changes)
+        }
+        Some(CommitForm::StageAll) => {
+            (!changes.staged || (!changes.worktree_dirty && staged_paths_match(changes)))
+                && stage_all_plain_inputs(changes)
+        }
+        None => false,
+    };
+    supported
+        && receipt_identity(root, changes).is_some_and(|(tree, identity)| {
+            run.tree == tree && run.git_identity.as_ref() == Some(&identity)
+        })
 }
 
 fn fact(predicate: &str, args: Vec<String>) -> Fact {
@@ -303,58 +797,78 @@ fn landing(root: &Path, raw: &str) -> Option<String> {
 /// gone. The scope file is itself pinned, so rewriting or deleting it shows
 /// up here instead of switching the check off. A person accepts a changed
 /// file with `phr-mcp seal reset` ([`accept_governance`]).
-pub fn pinned_changes(root: &Path, scope: Option<&Scope>) -> Vec<String> {
-    let mut state = load_state(root);
-    let Some(pinned) = &state.governance else {
-        if scope.is_some_and(|s| s.pin_governance) {
-            state.governance = Some(governance_files(root));
-            save_state(root, &state);
-        }
-        return Vec::new();
-    };
-    let now = governance_files(root);
-    let mut changed: Vec<String> = now
-        .iter()
-        .filter(|(rel, digest)| pinned.get(*rel) != Some(*digest))
-        .map(|(rel, _)| rel.clone())
-        .collect();
-    // A pinned file that is no longer listed (a removed predicate provider).
-    changed.extend(
-        pinned
+pub fn pinned_changes(
+    root: &Path,
+    scope: Option<&Scope>,
+) -> Result<Vec<String>, ReceiptStateError> {
+    // No scope or pin: do not create runtime files for an unpinned project.
+    if load_state(root).governance.is_none() && !scope.is_some_and(|s| s.pin_governance) {
+        return Ok(Vec::new());
+    }
+    update_state(root, |state| {
+        let Some(pinned) = &state.governance else {
+            let should_pin = scope.is_some_and(|s| s.pin_governance);
+            if should_pin {
+                state.governance = Some(governance_files(root));
+            }
+            return (should_pin, Vec::new());
+        };
+        let now = governance_files(root);
+        let mut changed: Vec<String> = now
             .iter()
-            .filter(|(rel, digest)| !now.contains_key(*rel) && digest.as_str() != "absent")
-            .map(|(rel, _)| rel.clone()),
-    );
-    changed.sort();
-    changed
+            .filter(|(rel, digest)| pinned.get(*rel) != Some(*digest))
+            .map(|(rel, _)| rel.clone())
+            .collect();
+        // A pinned file that is no longer listed (a removed predicate provider).
+        changed.extend(
+            pinned
+                .iter()
+                .filter(|(rel, digest)| !now.contains_key(*rel) && digest.as_str() != "absent")
+                .map(|(rel, _)| rel.clone()),
+        );
+        changed.sort();
+        (false, changed)
+    })
 }
 
 /// `phr-mcp seal reset`: pin the governance files as they are now when the
 /// scope asks for a pin, and drop the pins when it does not. Returns a line
 /// saying which.
 pub fn accept_governance(root: &Path, scope: Option<&Scope>) -> String {
-    let mut state = load_state(root);
-    let had = state.governance.is_some();
-    if scope.is_some_and(|s| s.pin_governance) {
-        state.governance = Some(governance_files(root));
-        save_state(root, &state);
-        "governance files pinned as they are now".to_string()
-    } else if had {
-        state.governance = None;
-        save_state(root, &state);
-        "governance pin switched off: scope.json no longer asks for it".to_string()
-    } else {
-        "governance files are not pinned here".to_string()
-    }
+    update_state(root, |state| {
+        let had = state.governance.is_some();
+        // Human acceptance/reset must not carry pending or prior test
+        // authority across the policy boundary.
+        let cleared = state.last_test.take().is_some() | state.test_attempts.take().is_some();
+        if scope.is_some_and(|s| s.pin_governance) {
+            state.governance = Some(governance_files(root));
+            (true, "governance files pinned as they are now".to_string())
+        } else if had {
+            state.governance = None;
+            (
+                true,
+                "governance pin switched off: scope.json no longer asks for it".to_string(),
+            )
+        } else {
+            (cleared, "governance files are not pinned here".to_string())
+        }
+    })
+    .unwrap_or_else(|error| format!("governance pin update failed: {error}"))
 }
 
 /// Re-pin the governance files: called after Phronesis itself rewrites one
 /// (MCP autosave), so its own edits are not mistaken for tampering.
 pub fn repin(root: &Path) {
-    let mut state = load_state(root);
-    if state.governance.is_some() {
-        state.governance = Some(governance_files(root));
-        save_state(root, &state);
+    if load_state(root).governance.is_some()
+        && let Err(error) = update_state(root, |state| {
+            let pinned = state.governance.is_some();
+            if pinned {
+                state.governance = Some(governance_files(root));
+            }
+            (pinned, ())
+        })
+    {
+        eprintln!("phronesis: governance pin update failed: {error}");
     }
 }
 
@@ -386,7 +900,10 @@ pub(crate) fn check_preflight(
             message,
         });
     }
-    let pinned = pinned_changes(root, scope.as_ref());
+    let pinned = pinned_changes(root, scope.as_ref()).map_err(|error| PreflightFailure {
+        stage: "runtime_state",
+        message: error.to_string(),
+    })?;
     if !pinned.is_empty() {
         return Err(PreflightFailure {
             stage: "governance_pinned",
@@ -445,8 +962,15 @@ pub async fn assert_pre_facts(
     }
     let judge_change_set = is_shell_tool(call.tool_name)
         && crate::lifecycle::outcome::command_may_move_head(call.command);
-    if judge_change_set && let Some(changes) = git_changes(root) {
-        for (kind, rel) in &changes {
+    let snapshot = judge_change_set.then(|| git_changes(root)).flatten();
+    if judge_change_set && snapshot.is_none() {
+        // A strict policy must not silently accept on a failed Git probe.
+        facts.push(fact("change_untested", Vec::new()));
+    }
+    if let Some(snapshot) = snapshot {
+        let changes = &snapshot.paths;
+        for (kind, repo_rel) in changes {
+            let rel = snapshot.scope_path(repo_rel);
             facts.push(fact("changed_path", vec![rel.clone(), kind.to_string()]));
             let mut dir = Path::new(rel.as_str()).parent();
             while let Some(d) = dir.filter(|d| !d.as_os_str().is_empty()) {
@@ -454,21 +978,27 @@ pub async fn assert_pre_facts(
                 facts.push(fact("change_under", vec![under, kind.to_string()]));
                 dir = d.parent();
             }
-            if scope.outside(rel) {
+            if snapshot.in_project(repo_rel).is_none() || scope.outside(&rel) {
                 facts.push(fact("change_outside_scope", vec![rel.clone()]));
             }
-            if scope.protected(rel) {
+            if scope.protected(&rel) {
                 facts.push(fact("change_protected", vec![rel.clone()]));
             }
         }
-        if !changes.is_empty() {
+        let form = commit_form(call.command);
+        // An ordinary index commit cannot add untracked generated runtime
+        // output. Potential stage-all/unsupported forms may promote it.
+        if !changes.is_empty()
+            || (snapshot.runtime_untracked && !matches!(form, Some(CommitForm::Index)))
+        {
+            if form.is_none() {
+                facts.push(fact(
+                    "change_commit_form_unsupported",
+                    vec!["unsupported-shell-or-commit-options".to_string()],
+                ));
+            }
             let state = load_state(root);
-            let tree = tree_digest(root, &changes);
-            let tested = state
-                .last_test
-                .as_ref()
-                .is_some_and(|run| run.passed && run.tree == tree);
-            if !tested {
+            if !tested_candidate(root, &snapshot, call.command, state.last_test.as_ref()) {
                 facts.push(fact("change_untested", Vec::new()));
             }
             if state
@@ -482,7 +1012,7 @@ pub async fn assert_pre_facts(
         for fact in facts.drain(..) {
             network.assert_fact(fact).await.map_err(|e| e.to_string())?;
         }
-        judge_contents(network, root, &changes, call.phase).await?;
+        judge_contents(network, root, &snapshot, call.phase).await?;
     }
     for fact in facts {
         network.assert_fact(fact).await.map_err(|e| e.to_string())?;
@@ -494,10 +1024,10 @@ pub async fn assert_pre_facts(
 async fn judge_contents(
     network: &ReteNetwork,
     root: &Path,
-    changes: &[(&'static str, String)],
+    changes: &GitChanges,
     phase: &str,
 ) -> Result<(), String> {
-    for (rel, contents) in read_changed(root, changes) {
+    for (rel, path, contents) in read_changed(changes) {
         let Some((old_content, new_content)) = contents else {
             unreadable(network, &rel).await?;
             continue;
@@ -514,7 +1044,6 @@ async fn judge_contents(
                 network.assert_fact(item).await.map_err(|e| e.to_string())?;
             }
         }
-        let path = root.join(&rel);
         let event = crate::predicate_provider::ProviderEvent {
             phase: phase.to_string(),
             tool_name: "ChangeSet".to_string(),
@@ -534,20 +1063,21 @@ async fn judge_contents(
 }
 
 /// One changed file's `(old, new)` contents, or `None` when it cannot be judged.
-type Judged = (String, Option<(String, String)>);
+type Judged = (String, PathBuf, Option<(String, String)>);
 
 /// Read every changed file and its `HEAD` version. Kept out of the async path
 /// so all disk and `git` I/O happens in one synchronous place. Deleted files
 /// and non-files (a directory, a dangling symlink) are skipped; a file over
 /// the size cap or one that cannot be read is returned as `None` so the
 /// caller asserts `change_unreadable` for it.
-fn read_changed(root: &Path, changes: &[(&'static str, String)]) -> Vec<Judged> {
+fn read_changed(changes: &GitChanges) -> Vec<Judged> {
     let mut out = Vec::new();
-    for (kind, rel) in changes {
+    for (kind, repo_rel) in &changes.paths {
+        let rel = changes.scope_path(repo_rel);
         if *kind == "deleted" {
             continue;
         }
-        let path = root.join(rel);
+        let path = changes.top.join(repo_rel);
         let new_content = match std::fs::metadata(&path) {
             Ok(meta) if meta.is_file() && meta.len() <= MAX_JUDGED_BYTES => {
                 std::fs::read_to_string(&path).ok()
@@ -556,22 +1086,22 @@ fn read_changed(root: &Path, changes: &[(&'static str, String)]) -> Vec<Judged> 
             _ => continue,
         };
         let Some(new_content) = new_content else {
-            out.push((rel.clone(), None));
+            out.push((rel, path, None));
             continue;
         };
         let old_content = if *kind == "added" {
             String::new()
         } else {
             Command::new("git")
-                .args(["show", &format!("HEAD:{rel}")])
-                .current_dir(root)
+                .args(["show", &format!("HEAD:{repo_rel}")])
+                .current_dir(&changes.top)
                 .output()
                 .ok()
                 .filter(|out| out.status.success())
                 .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
                 .unwrap_or_default()
         };
-        out.push((rel.clone(), Some((old_content, new_content))));
+        out.push((rel, path, Some((old_content, new_content))));
     }
     out
 }
@@ -583,27 +1113,188 @@ async fn unreadable(network: &ReteNetwork, rel: &str) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Post-check: remember a recognised test run and the tree it ran on.
-pub fn record_test_run(root: &Path, command: &str, outcome_tags: &[String]) {
+/// One already allowed shell invocation. Host, session, tool id and the
+/// actual input all matter; an id alone is not authority to credit a run.
+pub(crate) struct TestCall<'a> {
+    pub host: &'a str,
+    pub session_id: Option<&'a str>,
+    pub tool_use_id: Option<&'a str>,
+    pub tool: &'a str,
+    pub tool_input: Option<&'a serde_json::Value>,
+    pub command: &'a str,
+}
+
+impl TestCall<'_> {
+    fn has_correlation(&self) -> bool {
+        self.tool_use_id.is_some_and(|id| !id.is_empty())
+            || self.session_id.is_some_and(|id| !id.is_empty())
+    }
+
+    fn fingerprint(&self) -> String {
+        sha_hex(
+            &serde_json::to_vec(&(self.tool, self.tool_input, self.command)).unwrap_or_default(),
+        )
+    }
+
+    fn key(&self) -> String {
+        // Hosts which lack a tool id can still pair an unambiguous single
+        // call with identical input. Do not conflate it with an explicit id.
+        let fingerprint = self.fingerprint();
+        let id = self.tool_use_id.filter(|id| !id.is_empty());
+        sha_hex(
+            &serde_json::to_vec(&(
+                self.host,
+                self.session_id,
+                id,
+                id.is_none().then_some(fingerprint),
+            ))
+            .unwrap_or_default(),
+        )
+    }
+}
+
+fn test_snapshot(root: &Path) -> Option<TestSnapshot> {
+    let (tree, git_identity) = receipt_identity(root, &git_changes(root)?)?;
+    Some(TestSnapshot {
+        tree,
+        git_identity,
+        governance: governance_files(root),
+    })
+}
+
+/// Record only an allowed pre-call, as close to the actual invocation as the
+/// hook protocol permits. A new attempt of the explicitly declared suite
+/// replaces older confidence in that suite, even if no tests run or no post
+/// arrives. An unrelated ad hoc diagnostic with no outcomes does not.
+pub(crate) fn begin_test_run(root: &Path, call: &TestCall<'_>) -> Result<(), ReceiptStateError> {
+    if !is_shell_tool(call.tool) || std::env::var_os("PHRONESIS_NO_JOURNEY").is_some() {
+        return Ok(());
+    }
+    let Some(scope) = load_scope(root).map_err(ReceiptStateError::Scope)? else {
+        return Ok(());
+    };
+    let required = scope.test_suite.is_some() && scope.is_suite(call.command);
+    if !required && !crate::outcomes::adapter::handles(root, call.command) {
+        return Ok(());
+    }
+    update_state(root, |state| {
+        let key = call.key();
+        let attempts = state
+            .test_attempts
+            .get_or_insert_with(TestAttempts::default);
+        // Do not silently evict unresolved keys: a delayed old post could be
+        // mistaken for a new same-input call. Require explicit operator reset
+        // after an exceptional number of abandoned attempts.
+        if attempts.pending.len() >= 1024 && !attempts.pending.contains_key(&key) {
+            return (false, Err(ReceiptStateError::TooManyPending));
+        }
+        attempts.next_seq = attempts.next_seq.saturating_add(1);
+        let seq = attempts.next_seq;
+        if required {
+            attempts.latest_required = seq;
+            state.last_test = None;
+        }
+        if let Some(prior) = attempts.pending.get_mut(&key) {
+            // Duplicate ids and concurrent identical no-id payloads are not
+            // independently attributable. Both posts must be refused.
+            prior.remaining = prior.remaining.saturating_add(1);
+            prior.before = None;
+        } else {
+            attempts.pending.insert(
+                key,
+                PendingTest {
+                    seq,
+                    fingerprint: call.fingerprint(),
+                    remaining: 1,
+                    before: call
+                        .has_correlation()
+                        .then(|| test_snapshot(root))
+                        .flatten(),
+                },
+            );
+        }
+        (true, Ok(()))
+    })?
+}
+
+/// Post-check: a matching allowed pre must exist and its exact identity must
+/// equal the post observation. Consuming the entry and replacing the receipt
+/// are one state transaction. This is not an isolated runner: a transient
+/// mutate-and-restore, untracked ignored inputs and later commit hooks remain
+/// unproven, as do per-test execution names and producer attestations.
+pub(crate) fn record_test_run(
+    root: &Path,
+    call: &TestCall<'_>,
+    matched_inflight: bool,
+    outcome_tags: &[String],
+) {
     let Ok(Some(scope)) = load_scope(root) else {
         return;
     };
     let passed = outcome_tags.iter().any(|t| t == "outcome:test_pass");
     let failed = outcome_tags.iter().any(|t| t == "outcome:test_fail");
-    if !passed && !failed {
+    let required = scope.test_suite.is_some() && scope.is_suite(call.command);
+    // A prior recognized command may no longer match after a parser edit;
+    // consume its pending witness anyway. Avoid reparsing all toolchains on
+    // unrelated no-outcome shell posts.
+    if !passed && !failed && !required && load_state(root).test_attempts.is_none() {
         return;
     }
-    let Some(changes) = git_changes(root) else {
-        return;
-    };
-    let mut state = load_state(root);
-    state.last_test = Some(TestRun {
-        tree: tree_digest(root, &changes),
-        command: command.to_string(),
-        passed: passed && !failed,
-        suite: scope.is_suite(command),
-    });
-    save_state(root, &state);
+    if let Err(error) = update_state(root, |state| {
+        let mut before = None;
+        let mut superseded = false;
+        let mut consumed = false;
+        if let Some(attempts) = state.test_attempts.as_mut() {
+            let key = call.key();
+            if let Some(attempt) = attempts.pending.get_mut(&key) {
+                consumed = true;
+                superseded = attempt.seq < attempts.latest_required;
+                if attempt.remaining > 1 {
+                    attempt.remaining -= 1;
+                } else if let Some(attempt) = attempts.pending.remove(&key)
+                    && matched_inflight
+                    && attempt.fingerprint == call.fingerprint()
+                {
+                    before = attempt.before;
+                }
+            }
+            if attempts.pending.is_empty() {
+                state.test_attempts = None;
+            }
+        }
+        // Never let an older concurrently running attempt resurrect a suite
+        // superseded by a new required one, even if its tree is identical.
+        if superseded {
+            return (consumed, ());
+        }
+        if !passed && !failed {
+            // No execution evidence from this call. A required attempt was
+            // already invalidated at its allowed pre; unmatched required
+            // posts also cannot retain an old pass.
+            let cleared = required && state.last_test.take().is_some();
+            return (consumed || cleared, ());
+        }
+        let after = test_snapshot(root);
+        state.last_test = before
+            .filter(|before| Some(before) == after.as_ref())
+            .map(|snapshot| TestRun {
+                tree: snapshot.tree,
+                git_identity: Some(snapshot.git_identity),
+                command: call.command.to_string(),
+                passed: passed && !failed,
+                suite: scope.is_suite(call.command),
+                pre_bound: true,
+                governance_identity: Some(snapshot.governance),
+            });
+        if state.last_test.is_none() {
+            eprintln!(
+                "phronesis: test receipt not recorded: missing, ambiguous, or changed pre/post identity"
+            );
+        }
+        (true, ())
+    }) {
+        eprintln!("phronesis: test receipt not recorded: {error}");
+    }
 }
 
 #[cfg(test)]

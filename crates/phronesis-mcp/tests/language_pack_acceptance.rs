@@ -3,7 +3,8 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::RwLock;
 
 use serde_json::json;
 
@@ -13,22 +14,34 @@ fn example(variant: &str) -> PathBuf {
         .join(variant)
 }
 
+/// Held for writing while a binary is copied and for reading while a child
+/// starts. A child forked by one test during the other test's copy inherits
+/// the open file until it execs, and running that copy then fails with
+/// "Text file busy".
+static COPYING: RwLock<()> = RwLock::new(());
+
+fn spawn(command: &mut Command) -> Child {
+    let _guard = COPYING.read().unwrap_or_else(|e| e.into_inner());
+    command.spawn().unwrap()
+}
+
 fn binary_copy(root: &Path) -> PathBuf {
+    let _guard = COPYING.write().unwrap_or_else(|e| e.into_inner());
     let binary = root.join("phr-mcp");
     fs::copy(env!("CARGO_BIN_EXE_phr-mcp"), &binary).unwrap();
     binary
 }
 
 fn call(binary: &Path, root: &Path, args: &[&str], input: Option<&str>) -> std::process::Output {
-    let mut child = Command::new(binary)
-        .args(args)
-        .current_dir(root)
-        .env("PHRONESIS_PROJECT_ROOT", root)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut child = spawn(
+        Command::new(binary)
+            .args(args)
+            .current_dir(root)
+            .env("PHRONESIS_PROJECT_ROOT", root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
+    );
     if let Some(input) = input {
         child
             .stdin
@@ -108,16 +121,24 @@ fn external_query_only_pack_governs_and_lists_from_copied_binary() {
     );
     assert!(String::from_utf8_lossy(&audit.stdout).contains("python_starter.review_function"));
 
-    let _ = Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(&project)
-        .output()
-        .unwrap();
-    let _ = Command::new("git")
-        .args(["add", "sample.pystarter"])
-        .current_dir(&project)
-        .output()
-        .unwrap();
+    let _ = spawn(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(&project)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null()),
+    )
+    .wait()
+    .unwrap();
+    let _ = spawn(
+        Command::new("git")
+            .args(["add", "sample.pystarter"])
+            .current_dir(&project)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null()),
+    )
+    .wait()
+    .unwrap();
     let rebuilt = call(&binary, &project, &["graph", "rebuild"], None);
     assert!(
         rebuilt.status.success(),
@@ -137,15 +158,15 @@ fn external_query_only_pack_governs_and_lists_from_copied_binary() {
     );
     assert!(String::from_utf8_lossy(&query.stdout).contains("danger"));
 
-    let mut server = Command::new(&binary)
-        .arg("serve")
-        .current_dir(&project)
-        .env("PHRONESIS_PROJECT_ROOT", &project)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut server = spawn(
+        Command::new(&binary)
+            .arg("serve")
+            .current_dir(&project)
+            .env("PHRONESIS_PROJECT_ROOT", &project)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null()),
+    );
     let mut stdin = server.stdin.take().unwrap();
     let mut stdout = BufReader::new(server.stdout.take().unwrap());
     let _ = rpc(

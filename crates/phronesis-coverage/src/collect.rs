@@ -553,7 +553,8 @@ pub fn run_isolated(bin: &str, test: &str, out: &Path) -> Result<()> {
 const DIRTY_PATHS_SHOWN: usize = 20;
 
 /// Tracked files under `root` whose working-tree or index content differs
-/// from HEAD (staged or unstaged), as repo-relative paths.
+/// from HEAD (staged or unstaged), as project-root-relative paths (even
+/// when that root is nested inside a Git repository).
 ///
 /// Untracked files are ignored: the test run and the region maps read
 /// covered sources the collector keeps (`crates/**/src/*.rs`), and a new
@@ -568,6 +569,7 @@ pub fn dirty_tracked_paths(root: &Path) -> Result<Vec<String>> {
             "diff",
             "HEAD",
             "--name-only",
+            "--relative",
             "--no-renames",
             "-z",
             "--",
@@ -583,7 +585,8 @@ pub fn dirty_tracked_paths(root: &Path) -> Result<Vec<String>> {
         root.display(),
         String::from_utf8_lossy(&out.stderr).trim()
     );
-    Ok(String::from_utf8_lossy(&out.stdout)
+    Ok(std::str::from_utf8(&out.stdout)
+        .context("git diff HEAD returned a non-UTF-8 path")?
         .split('\0')
         .filter(|p| !p.is_empty())
         .map(str::to_string)

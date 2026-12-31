@@ -88,7 +88,10 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
     let (rules, override_facts, registry, content_patterns, bash_command_patterns, rule_predicates) = {
         let loaded = match super::load_rules("pre", &super::extract_file_path(&payload)) {
             Ok(Some(r)) => r,
-            Ok(None) => super::exit_ok(),
+            Ok(None) => {
+                record_allowed_test(&root, &inflight_key, &payload, &tool_name);
+                super::exit_ok()
+            }
             Err(e) => {
                 let file_path = super::extract_file_path(&payload);
                 if is_file_edit(&tool_name)
@@ -341,6 +344,8 @@ pub async fn run_pre_check() -> anyhow::Result<()> {
         );
     }
 
+    record_allowed_test(&root, &inflight_key, &payload, &tool_name);
+
     if !warnings.is_empty() {
         for w in &warnings {
             eprintln!("phronesis: WARNING — {}", w);
@@ -385,6 +390,18 @@ fn is_file_edit(tool_name: &str) -> bool {
 /// Shell tools (Claude Code and Gemini names).
 fn is_shell(tool_name: &str) -> bool {
     matches!(tool_name, "Bash" | "run_shell_command")
+}
+
+/// Register test evidence only once the code has decided to allow the call.
+fn record_allowed_test(root: &std::path::Path, key: &str, payload: &HookPayload, tool_name: &str) {
+    if is_shell(tool_name) {
+        let command = super::extract_new_content(payload, tool_name).unwrap_or_default();
+        let call = super::journey_record::test_call(payload, tool_name, &command);
+        if let Err(message) = crate::change_set::begin_test_run(root, &call) {
+            eprintln!("phronesis: BLOCKED — {message}");
+            fail_closed_exit(root, key, payload, "test_receipt", &message.to_string());
+        }
+    }
 }
 
 fn blocked_exit(root: &std::path::Path, key: &str, tool_name: &str) -> ! {

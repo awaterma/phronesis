@@ -78,6 +78,29 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   remains in place for external JSONL imports.
 - **Evidence status.** Report the coverage store state independently when
   the graph cannot establish the requested function's identity.
+- **Diff-anchored candidate identity.** Strict change-set rules bind passing
+  evidence to the HEAD parent, index tree, and changed-file modes and bytes;
+  dirty working-tree evidence cannot certify a different staged candidate.
+  Literal multi-line messages, repeated message options, signoff and signing
+  flags remain compatible; unsupported forms are separately diagnosable
+  without weakening existing `change_untested` rules. Resolve Git paths from
+  the repository top while retaining project-relative scope; tracked policy
+  and runtime files stay in identity, with only known untracked runtime output
+  excluded from ordinary index-commit comparison. The legacy stage-all form
+  remains conservative. Match allowed pre/post observations, including
+  governance digests, before issuing a receipt; a newer declared-suite
+  attempt cannot reuse an older green after zero executions or missing
+  evidence. Default policy severities are unchanged.
+  **Migration:** a project that blocks on `change_untested` must now stage
+  first, run the tests, then commit with a literal message. A run made before
+  `git add` no longer counts. Heredoc messages, `-F`, `--amend`, pathspecs and
+  most compound commands are refused and also assert
+  `change_commit_form_unsupported`. The `guard` pack still only warns.
+- **Partial test selection.** Preserve readable changed-source selection
+  alongside changed binary/unreadable files and include an explicit
+  `unmapped_files` gap so selection is not mistaken for a complete plan.
+  Project-root-relative selection also handles nested projects; unresolved
+  data dependencies still need an explicit full-suite fallback.
 
 ## [0.44.0] - 2026-12-25
 

@@ -148,6 +148,22 @@ fn build_journal_record(input: JournalRecordInput<'_>) -> journey::journal::Jour
     }
 }
 
+/// Correlation payload shared by the allowed pre-call and observed post-call.
+pub(super) fn test_call<'a>(
+    payload: &'a HookPayload,
+    tool: &'a str,
+    command: &'a str,
+) -> crate::change_set::TestCall<'a> {
+    crate::change_set::TestCall {
+        host: "classic",
+        session_id: payload.session_id.as_deref(),
+        tool_use_id: payload.tool_use_id.as_deref(),
+        tool,
+        tool_input: payload.tool_input.as_ref(),
+        command,
+    }
+}
+
 /// Journey wiring at the **tail of `run_post_check`**: tag the call, resolve
 /// its module, fold in outcome tags + subject, append one journal record.
 /// Fail-open: any failure (config parse, tagger error, IO) is swallowed.
@@ -171,7 +187,16 @@ pub(super) async fn journey_record_post(
         outcomes_for_journal(payload, tool_name, inflight_ts);
     if matches!(tool_name, "Bash" | "run_shell_command") {
         let command = super::extract_new_content(payload, tool_name).unwrap_or_default();
-        crate::change_set::record_test_run(&project_root, &command, &outcome_tags);
+        crate::change_set::record_test_run(
+            &project_root,
+            &test_call(payload, tool_name, &command),
+            inflight_ts.is_some()
+                && !payload
+                    .tool_output
+                    .as_ref()
+                    .is_some_and(|response| response["interrupted"] == true),
+            &outcome_tags,
+        );
     }
     let record = build_journal_record(JournalRecordInput {
         tool_name,
