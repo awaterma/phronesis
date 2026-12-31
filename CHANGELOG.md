@@ -30,6 +30,12 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
+- **Codex journey tags.** The Codex hook now evaluates
+  `bash_command_matches` and `file_extension_is` in `journey.json` taggers,
+  as the Claude Code and Gemini CLI hooks do. Before, those taggers never
+  matched under Codex, so rules that depend on them saw no history: a
+  "not seen this session" rule always fired and a "seen" rule or context
+  nudge never did.
 - **Rust test attribution.** The graph now follows explicit generic calls
   such as `check::<u8>()`, including simple cases in assertions. It resolves
   named imports in their declaring scope, including aliases and private

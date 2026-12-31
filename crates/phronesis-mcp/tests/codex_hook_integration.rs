@@ -1526,3 +1526,49 @@ fn a_backfilled_agent_type_is_sanitized_rather_than_copied() {
     assert_eq!(entry["matched_start"], true);
     assert_eq!(entry["agent_id"], "codex-a-hostile");
 }
+
+/// `journey.json` is shared by every host, so its taggers must tag a Codex
+/// call the same way they tag the equivalent Claude Code call.
+#[test]
+fn post_tool_use_fires_command_and_extension_taggers() {
+    let project = tempfile::tempdir().expect("tempdir");
+    let phr = project.path().join(".phronesis");
+    fs::create_dir_all(&phr).expect("mkdir");
+    fs::write(
+        phr.join("journey.json"),
+        r#"{"version":1,"taggers":[
+            {"tag":"docs-check","when":[{"or":[{"bash_command_matches":"check-docs"},{"bash_command_matches":"^make docs"}]}]},
+            {"tag":"source-edit","when":[{"file_extension_is":"rs"}]}
+        ]}"#,
+    )
+    .expect("journey.json");
+    let post = |tool: &str, command: &str| {
+        let out = run_hook(
+            project.path(),
+            &json!({
+                "hook_event_name": "PostToolUse", "session_id": "s", "tool_name": tool,
+                "tool_input": {"command": command}, "tool_response": "ok"
+            }),
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        journal_records(project.path()).last().expect("record")["tags"].clone()
+    };
+    let patch =
+        |path: &str| format!("*** Begin Patch\n*** Add File: {path}\n+check-docs\n*** End Patch");
+
+    assert_eq!(
+        post("Bash", "scripts/check-docs.sh --strict"),
+        json!(["docs-check"])
+    );
+    assert_eq!(post("Bash", "ls scripts"), json!([]));
+    assert_eq!(
+        post("apply_patch", &patch("src/lib.rs")),
+        json!(["source-edit"])
+    );
+    // Patch text that quotes a command is not a command.
+    assert_eq!(post("apply_patch", &patch("notes.md")), json!([]));
+}

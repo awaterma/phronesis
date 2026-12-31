@@ -1687,7 +1687,9 @@ async fn journal_post(payload: &CodexPayload, file_path: &str, inflight_ts: Opti
     let root = security::project_root();
     let tool = payload.tool_name.as_deref().unwrap_or("");
     let cfg = journey::load_config(&root).unwrap_or_default();
-    let tag_result = match journey::tagger::fire(&cfg, &file_path_facts(file_path)).await {
+    let command = (tool == "Bash").then(|| extract_bash_command(payload));
+    let facts = journey::tagger::call_facts(&cfg, file_path, command.as_deref());
+    let tag_result = match journey::tagger::fire(&cfg, &facts).await {
         Ok(result) => result,
         Err(error) => {
             eprintln!("phronesis: journey tagger warning: {error}");
@@ -1731,30 +1733,6 @@ async fn journal_post(payload: &CodexPayload, file_path: &str, inflight_ts: Opti
         kalpa: None,
     };
     let _ = journey::journal::append(&root, &record);
-}
-
-/// The `file_path` fact plus one `file_path_matches` fact per path segment.
-fn file_path_facts(file_path: &str) -> Vec<Fact> {
-    let mut facts: Vec<Fact> = Vec::new();
-    facts.push(Fact {
-        id: "file_path".to_string(),
-        predicate: "file_path".to_string(),
-        args: vec![file_path.to_string()],
-        timestamp: 0,
-        source: Some("hook".to_string()),
-    });
-    for part in file_path.split('/') {
-        if !part.is_empty() {
-            facts.push(Fact {
-                id: crate::fact_id::fact_id("file_path_matches", &[part]),
-                predicate: "file_path_matches".to_string(),
-                args: vec![part.to_string()],
-                timestamp: 0,
-                source: Some("hook".to_string()),
-            });
-        }
-    }
-    facts
 }
 
 /// Outcome tags, subject, and command exit derived from the tool response.

@@ -157,6 +157,99 @@ fn compile_taggers(cfg: &TaggerConfig) -> Result<Vec<Rule>, TaggerError> {
     Ok(rules)
 }
 
+/// The point-in-time facts every host evaluates taggers against, so one
+/// `journey.json` tags the same call the same way under each of them:
+/// `file_path`, `file_path_matches` per path component, `file_extension_is`,
+/// and `bash_command_matches` for each tagger pattern that matches `command`.
+///
+/// Pass `command` only for shell tools: the predicate is about a command being
+/// run, never about file content that quotes one. The engine matches on
+/// `args[0] == pattern`, so the fact carries the pattern, not the command. An
+/// invalid regex is skipped with a warning.
+pub(crate) fn call_facts(cfg: &TaggerConfig, file_path: &str, command: Option<&str>) -> Vec<Fact> {
+    let hook_fact = |id: String, predicate: &str, arg: &str| Fact {
+        id,
+        predicate: predicate.to_string(),
+        args: vec![arg.to_string()],
+        timestamp: 0,
+        source: Some("hook".to_string()),
+    };
+    let keyed = |predicate: &str, arg: &str| {
+        hook_fact(crate::fact_id::fact_id(predicate, &[arg]), predicate, arg)
+    };
+
+    let mut facts = vec![hook_fact("file_path".to_string(), "file_path", file_path)];
+    facts.extend(
+        file_path
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .map(|part| keyed("file_path_matches", part)),
+    );
+    if let Some((_, ext)) = file_path.rsplit_once('.') {
+        facts.push(keyed("file_extension_is", &ext.to_ascii_lowercase()));
+    }
+    let Some(command) = command else {
+        return facts;
+    };
+    for pattern in collect_tagger_bash_patterns(cfg) {
+        match regex::Regex::new(&pattern) {
+            Ok(re) if re.is_match(command) => {
+                facts.push(keyed("bash_command_matches", &pattern));
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!(
+                "phronesis: WARNING — invalid bash_command_matches regex in tagger '{pattern}': {e}"
+            ),
+        }
+    }
+    facts
+}
+
+/// Walk every tagger entry's `when` clauses (and any nested `or` clauses)
+/// in `cfg`, collecting the `args[0]` of every `bash_command_matches`
+/// predicate. Deterministic and de-duped: same pattern referenced by N
+/// taggers contributes one entry. Returns the patterns in first-seen
+/// order; callers regex-match each one against the command text.
+fn collect_tagger_bash_patterns(cfg: &TaggerConfig) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out: Vec<String> = Vec::new();
+    for entry in &cfg.taggers {
+        for clause in &entry.when {
+            collect_bash_patterns_from_value(clause, &mut seen, &mut out);
+        }
+    }
+    out
+}
+
+/// Recursive walker: an `or` clause holds an array of nested clauses;
+/// any other single-key object whose key is `bash_command_matches`
+/// contributes its string value. Anything else (other predicates, non-
+/// object values, malformed shapes) is silently skipped — taggers
+/// authored against unrelated predicates are not our problem here.
+fn collect_bash_patterns_from_value(
+    value: &serde_json::Value,
+    seen: &mut std::collections::HashSet<String>,
+    out: &mut Vec<String>,
+) {
+    let Some(obj) = value.as_object() else { return };
+    for (key, val) in obj {
+        if key == "or" {
+            if let Some(arr) = val.as_array() {
+                for nested in arr {
+                    collect_bash_patterns_from_value(nested, seen, out);
+                }
+            }
+            continue;
+        }
+        if key == "bash_command_matches"
+            && let Some(pat) = val.as_str()
+            && seen.insert(pat.to_string())
+        {
+            out.push(pat.to_string());
+        }
+    }
+}
+
 /// Fire every tagger against `facts`. Returns the set of tags whose
 /// `when` matched, sorted lexicographically for determinism. `module` is
 /// always `None` here — resolve it separately via `resolve_module`.
