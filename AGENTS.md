@@ -301,8 +301,8 @@ This repository's `change_set.rhai` provider emits
 
 Opt-in diff-anchored governance (`.phronesis/scope.json`) adds facts about
 what changed on disk rather than what a tool call said: `changed_path`,
-`change_outside_scope`, `change_protected`, `change_untested`, and, for a
-changed Python file, `change_imports(rel, module)` /
+`change_outside_scope`, `change_protected`, `change_untested`,
+`change_commit_form_unsupported(reason)`, and, for a changed Python file, `change_imports(rel, module)` /
 `change_dynamic_load(rel, what)` from the syntax tree. See the
 [diff-anchored governance guide](docs/guides/diff-anchored-governance.md) and
 [reference](docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
@@ -576,7 +576,9 @@ scope. It is opt-in through `.phronesis/scope.json` (`write_scope`,
 `protected`, `test_suite`, `pin_governance`), scaffolded by the `guard` pack.
 `"seal_state": true` adds a runtime-state seal kept outside the project
 (`phr-mcp seal status|reset`) so the action log, journey journal, and
-change-set state can't be rewritten undetected. See the
+change-set state can't be rewritten undetected. Where a rule blocks on
+`change_untested`, stage the files, run the tests, then commit with a literal
+message (`git commit -m '...'`) as its own command. See the
 [diff-anchored governance guide](docs/guides/diff-anchored-governance.md) and
 [reference](docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
 
@@ -600,6 +602,8 @@ semantics and `coverage select` says so. Evaluated languages (`.cue`,
 "`<file>`: evaluated, not executed; the compile signal comes from `cue vet`
 / `helm lint` / the hook's Rhai evaluation" — and the `cue` / `helm3` packs
 ship matching toolchain defs (merge-if-absent) through `phr-mcp init`.
+Changed files it cannot read as text, such as images, are listed under
+`unmapped_files`; the selection is then incomplete, so run the full suite.
 
 ```bash
 # Per-test isolated collection over the machinery test set, then import at HEAD.
