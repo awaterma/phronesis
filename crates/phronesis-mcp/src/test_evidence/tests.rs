@@ -478,20 +478,18 @@ mod coverage_store_state_tests {
         let source = "pub fn target() {}\n";
         fs::write(root.path().join("src/lib.rs"), source).expect("source");
         git(&root, &["init", "-q"]);
-        git(&root, &["add", "Cargo.toml", "src/lib.rs"]);
+        git(&root, &["config", "--local", "user.name", "resolver"]);
         git(
             &root,
             &[
-                "-c",
-                "user.name=resolver",
-                "-c",
-                "user.email=resolver@example.invalid",
-                "commit",
-                "-q",
-                "-m",
-                "fixture",
+                "config",
+                "--local",
+                "user.email",
+                "resolver@example.invalid",
             ],
         );
+        git(&root, &["add", "Cargo.toml", "src/lib.rs"]);
+        git(&root, &["commit", "-q", "-m", "fixture"]);
         let revision = git(&root, &["rev-parse", "HEAD"]);
         crate::graph::sync::rebuild(root.path()).expect("graph");
         let edges =
