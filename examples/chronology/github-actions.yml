@@ -43,14 +43,14 @@ jobs:
         run: |
           code=0
           reason="$(phr-mcp chronology check-release --calendar .github/release-calendar.json)" || code=$?
-          if [ "$code" -eq 3 ] && [ -n "$OVERRIDE" ]; then
+          if [ "$code" -eq 3 ] && [ -n "${OVERRIDE//[[:space:]]/}" ]; then
             echo "::warning::Release freeze overridden by $GITHUB_ACTOR. See the job summary."
             printf '%s\n\nOverridden by %s: %s\n' "$reason" "$GITHUB_ACTOR" "$OVERRIDE" >>"$GITHUB_STEP_SUMMARY"
             code=0
           fi
           case "$code" in
             0) echo "allowed=true" >>"$GITHUB_OUTPUT" ;;
-            3) echo "allowed=false" >>"$GITHUB_OUTPUT"; echo "::notice::$reason" ;;
+            3) echo "allowed=false" >>"$GITHUB_OUTPUT"; echo "::warning::$reason" ;;
             *) echo "::error::Could not check the release window"; exit 1 ;;
           esac
 

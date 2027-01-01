@@ -34,7 +34,7 @@ phr-mcp chronology check-release --calendar .github/release-calendar.json
 ```
 
 [`github-actions.yml`](github-actions.yml) is a workflow to copy. A held release
-ends green with a notice, a check that cannot decide fails, and a manual run
+ends green with a warning, a check that cannot decide fails, and a manual run
 with a written reason overrides the freeze. The
 [guide](../../docs/guides/chronology.md#check-from-ci) explains the exit codes.
 
