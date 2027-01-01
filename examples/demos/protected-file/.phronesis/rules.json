@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "id": "protected-files-stay-put",
+      "phase": "pre",
+      "priority": 10,
+      "when": [{ "change_protected": "?file" }],
+      "then": { "block": "?file is protected. Restore it before you commit." }
+    }
+  ]
+}
