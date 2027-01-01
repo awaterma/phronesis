@@ -353,7 +353,7 @@ DEMOS = {
             ("note", "That worked. This stops a careless agent, not a determined one."),
         ],
         "tradeoffs": [
-            ("It costs", "after you edit a rule yourself, every step is blocked until you accept it."),
+            ("It costs", "after you edit a rule yourself, every edit and command is blocked until you accept it."),
             ("Skip it", "while you are still changing your rules every day."),
         ],
     },
