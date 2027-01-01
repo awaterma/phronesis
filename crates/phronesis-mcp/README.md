@@ -88,6 +88,9 @@ for outcome signals.
   bound definition later disappears, a blocking rule warns instead until it
   is reviewed. Prose, attributes, method/namespace calls, and rules with
   `"binds": false` never bind.
+- **A commit schedule** — the opt-in `chronology` pack allows an agent's
+  commits and pushes only during the hours you set, or only outside them, with
+  a time zone and days off. See the [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md).
 - **Test-first enforcement** — `phr-mcp init --test-first` turns on an optional
   rule that blocks a source edit until a new or changed test has been seen to fail. See the
   [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/test-first.md)

@@ -8,6 +8,19 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Added
 
+- **Choose when commits are allowed, opt-in.** `phr-mcp init --packs chronology`
+  allows `git commit` and `git push` only during the work hours in
+  `.phronesis/work-calendar.json`, or only outside them, and blocks or warns at
+  other times. The calendar also sets the time zone, holidays and days off,
+  and `init` keeps it out of Git. An optional `release_freeze` holds release
+  commands such as `cargo publish` in the windows it lists, for example Friday
+  afternoons, and `phr-mcp chronology check-release` applies the same windows
+  in CI. New predicates: `commits_closed_now`, `release_freeze_now`,
+  `work_calendar_day_off` and `work_calendar_status`. With a calendar,
+  `business_hours_local`, `weekday_local` and `hour_local` follow it; without
+  one they are unchanged. See the
+  [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md)
+  and [sample calendars](https://github.com/awaterma/phronesis/tree/main/examples/chronology).
 - **Optional test-first rule.** `phr-mcp init --test-first` blocks a source
   edit until a new or changed test has been seen to fail since the last commit
   that changed source, and warns when source changed from the shell is

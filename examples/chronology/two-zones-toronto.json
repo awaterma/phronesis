@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "timezone": "America/Toronto",
+  "work_hours": {
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "start": "08:00",
+    "end": "16:00"
+  },
+  "allow_commits": "during_work_hours"
+}

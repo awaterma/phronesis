@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+use super::chronology::ChronologyCmd;
 use super::context::ContextCmd;
 use super::coverage_args::CoverageCmd;
 use super::decision::DecisionCmd;
@@ -538,6 +539,11 @@ pub(super) enum Command {
     Seal {
         #[command(subcommand)]
         cmd: SealCmd,
+    },
+    /// Ask the work calendar of the opt-in `chronology` pack.
+    Chronology {
+        #[command(subcommand)]
+        cmd: ChronologyCmd,
     },
     /// Inspect or verify the git-anchored append-only action log chain
     /// (`"git_log": true` in `.phronesis/scope.json`).

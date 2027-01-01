@@ -146,6 +146,8 @@ not proof that documentation or enforcement is wrong.
 
 **Diff-anchored governance** judges what a change actually did to the working tree, not only what a tool call said, and is opt-in through `.phronesis/scope.json`. The `guard` pack (`phr-mcp init --packs guard`) and the runtime-state seal (`phr-mcp seal status|reset`) protect a project's own governance files. See the [diff-anchored governance guide](docs/guides/diff-anchored-governance.md) and [reference](docs/reference/DIFF-ANCHORED-GOVERNANCE.md).
 
+**A commit schedule** is opt-in: `phr-mcp init --packs rust,chronology` allows an agent's commits and pushes only during the hours you set, or only outside them, and can hold releases at times such as Friday afternoons. See the [guide](docs/guides/chronology.md).
+
 **Test-first enforcement** is opt-in: `phr-mcp init --test-first` blocks a source edit until Phronesis has seen a new or changed test fail. See the [test-first guide](docs/guides/test-first.md) for what counts and what it cannot tell.
 
 ## The Workspace

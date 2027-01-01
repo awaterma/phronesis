@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "timezone": "Europe/Lisbon",
+  "work_hours": {
+    "days": ["Tue", "Wed", "Thu"],
+    "start": "10:00",
+    "end": "16:00"
+  },
+  "allow_commits": "outside_work_hours",
+  "when_not_allowed": "warn"
+}
