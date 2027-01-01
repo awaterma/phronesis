@@ -49,6 +49,8 @@ struct RulesLoadError {
 /// `ContentTooLarge`) can be added without changing helper signatures.
 #[derive(Debug, Error)]
 pub(crate) enum HookError {
+    #[error(transparent)]
+    Calendar(#[from] crate::work_calendar::CalendarError),
     #[error("RETE engine error: {0}")]
     Engine(String),
     #[error("RETE engine error: {0}")]

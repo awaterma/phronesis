@@ -3,6 +3,7 @@
 //! sibling imports this module, so the tree stays acyclic.
 
 mod args;
+mod chronology;
 mod context;
 mod coverage;
 mod coverage_args;
@@ -18,6 +19,7 @@ use clap::Parser;
 use phronesis_mcp::{hook, scrub_payload};
 
 use args::{Cli, Command, LogCmd, SealCmd};
+use chronology::handle_chronology;
 use context::handle_context;
 use coverage::handle_coverage;
 use decision::handle_decision;
@@ -167,6 +169,7 @@ pub(super) async fn run() -> anyhow::Result<()> {
         } => scrub_payload::run(&path, write, home, project_root),
         Command::CodexHook { event } => phronesis_mcp::codex_hook::run(&event).await,
         Command::ClaudeHook { event } => phronesis_mcp::claude_hook::run(&event).await,
+        Command::Chronology { cmd } => handle_chronology(cmd),
         Command::Seal { cmd } => {
             let root = phronesis_mcp::security::project_root();
             let result = match cmd {

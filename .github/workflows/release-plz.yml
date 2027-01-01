@@ -6,15 +6,104 @@ on:
   push:
     branches:
       - main
+  # An urgent release during a freeze: a person starts the workflow on `main`
+  # and writes down why. It overrides only the calendar; CI must still pass.
+  workflow_dispatch:
+    inputs:
+      override_reason:
+        description: Why this release cannot wait for the freeze to end
+        required: true
 
 jobs:
+  # The full CI suite on the commit that was pushed. This is main's only CI run,
+  # called from here so that publishing can depend on it: as separate workflows,
+  # a release could go out while the tests for the same commit were failing.
+  #
+  # Called as a reusable workflow rather than triggering this file with
+  # `workflow_run`, so the publishing job keeps the `push` event and the
+  # workflow filename that crates.io trusted publishing sees today.
+  ci:
+    name: CI
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # Asks the chronology pack whether a release may go out now, using the
+  # calendar in .github/release-calendar.json. A merge on the GitHub website
+  # runs no agent hook, so this is where the freeze reaches it. Adapted from
+  # examples/chronology/github-actions.yml.
+  #
+  # A held release ends green with a warning: it is waiting, not broken. A
+  # calendar that cannot be read ends red. Neither publishes.
+  #
+  # This is a separate job because crates.io trusted publishing expects the
+  # publishing job to have no GitHub environment, and so that it runs without
+  # that job's write permissions.
+  release-window:
+    name: Release window
+    needs: ci
+    runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'awaterma' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.pending.outputs.pending == 'false' || steps.check.outputs.allowed == 'true' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      # Most pushes publish nothing. They skip the check, so an ordinary merge
+      # on a Friday does not report a freeze.
+      - name: Is a release waiting?
+        id: pending
+        run: |
+          code=0
+          python3 scripts/verify-crates-io.py --pending || code=$?
+          case "$code" in
+            0) echo "pending=false" >>"$GITHUB_OUTPUT" ;;
+            3) echo "pending=true" >>"$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - uses: Swatinem/rust-cache@v2
+        if: steps.pending.outputs.pending == 'true'
+      # Built from the checkout, so the gate never waits for a published version.
+      - name: Build phr-mcp
+        if: steps.pending.outputs.pending == 'true'
+        run: cargo build --locked -p phronesis-mcp
+      - name: Check the release calendar
+        id: check
+        if: steps.pending.outputs.pending == 'true'
+        env:
+          OVERRIDE: ${{ inputs.override_reason }}
+        run: |
+          code=0
+          reason="$(target/debug/phr-mcp chronology check-release --calendar .github/release-calendar.json)" || code=$?
+          if [ "$code" -eq 3 ] && [ -n "${OVERRIDE//[[:space:]]/}" ]; then
+            echo "::warning::Release freeze overridden by $GITHUB_ACTOR. See the job summary."
+            printf '%s\n\nOverridden by %s: %s\n' "$reason" "$GITHUB_ACTOR" "$OVERRIDE" >>"$GITHUB_STEP_SUMMARY"
+            code=0
+          fi
+          case "$code" in
+            0) echo "allowed=true" >>"$GITHUB_OUTPUT" ;;
+            3)
+              echo "allowed=false" >>"$GITHUB_OUTPUT"
+              echo "::warning title=Nothing published::$reason"
+              printf '## Release held, nothing published\n\n%s\n\nRe-run the "Release window" job after that to release.\n' "$reason" >>"$GITHUB_STEP_SUMMARY"
+              ;;
+            *) echo "::error::Could not check the release calendar"; exit 1 ;;
+          esac
+
   # Publishes unpublished versions + tags + GitHub release.
   # Ordinary pushes are harmless because release_always only publishes a
   # workspace version that is not already present in the registry.
   release-plz-release:
     name: Release-plz release
+    needs: release-window
     runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'awaterma' }}
+    if: ${{ needs.release-window.outputs.allowed == 'true' && github.repository_owner == 'awaterma' }}
     permissions:
       contents: write      # push tags, create GitHub releases
       id-token: write      # crates.io Trusted Publishing (OIDC) — no CARGO_REGISTRY_TOKEN
@@ -53,7 +142,11 @@ jobs:
     # release job published two crates, failed on tag creation, and this job
     # was skipped — leaving the partial publish unreported, which is the whole
     # failure mode it exists to catch.
-    if: ${{ always() && github.repository_owner == 'awaterma' }}
+    #
+    # Skipped only when the release job was itself skipped: CI failed or the
+    # calendar could not be read, and the run is already red, or the release is
+    # held, and the release-window job says so. Nothing was attempted.
+    if: ${{ always() && needs.release-plz-release.result != 'skipped' && github.repository_owner == 'awaterma' }}
     permissions: {}
     steps:
       - name: Checkout repository
@@ -69,7 +162,7 @@ jobs:
   release-plz-pr:
     name: Release-plz PR
     runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'awaterma' }}
+    if: ${{ github.repository_owner == 'awaterma' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
       pull-requests: write

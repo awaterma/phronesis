@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "timezone": "Australia/Sydney",
+  "work_hours": {
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "start": "09:00",
+    "end": "17:00"
+  },
+  "allow_commits": "during_work_hours",
+  "holiday_years": [2030],
+  "holidays": {
+    "2030-03-14": "Founders' Day",
+    "2030-10-11": "Team picnic"
+  },
+  "days_off": {
+    "2030-06-24": "Office move",
+    "2030-06-25": "Office move"
+  }
+}

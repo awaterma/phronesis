@@ -1011,6 +1011,19 @@ async fn handle_pre_patch(
     }
     let paths: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
 
+    // Calendar repair may fall back for clock facts, but never bypass rules.
+    if let Err(error) = crate::work_calendar::now(root) {
+        let repair = !extract_patch_text(payload)
+            .lines()
+            .any(|line| line.trim_start().starts_with("*** Move to:"))
+            && files.iter().all(|file| {
+                !file.deleted && crate::work_calendar::is_repair_target(root, &file.path)
+            });
+        if !repair {
+            return Err(block_decision(error.to_string()));
+        }
+    }
+
     let loaded = match load_rules("pre") {
         Ok(Some(r)) => r,
         Ok(None) => {
@@ -1074,8 +1087,19 @@ async fn evaluate_patch_batch(
     paths: &[String],
     root: &Path,
 ) -> Result<Verdict, CodexDecision> {
+    // A validated repair batch still evaluates every rule. Supply its sole
+    // target to the shared clock fallback instead of skipping evaluation.
+    let clock_target = if crate::work_calendar::now(root).is_err()
+        && paths
+            .iter()
+            .all(|path| crate::work_calendar::is_repair_target(root, path))
+    {
+        paths.first().map(String::as_str).unwrap_or("")
+    } else {
+        ""
+    };
     let (batch_network, _) =
-        build_pre_network(&loaded.rules, &loaded.override_facts, "", root).await?;
+        build_pre_network(&loaded.rules, &loaded.override_facts, clock_target, root).await?;
     let mut batch_event = codex_provider_event(call, "pre", "");
     batch_event.files = paths.to_vec();
     crate::predicate_provider::assert_facts(&batch_network, root, &batch_event)

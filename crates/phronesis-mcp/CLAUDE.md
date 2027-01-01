@@ -587,6 +587,12 @@ The packs are composable and **independent**:
   protect Phronesis's own governance files, plus a scaffolded
   `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`).
   See *Diff-anchored governance* below.
+- `chronology` — opt-in, not part of `base`. Allows `git commit`/`git push` only
+  during the work hours of `.phronesis/work-calendar.json` or only outside them
+  (`allow_commits`), and blocks or warns otherwise (`when_not_allowed`); an optional `release_freeze` does the
+  same for release commands, and `phr-mcp chronology check-release` checks it
+  from CI (exit 0 allowed, 3 held, 2 cannot decide). Facts: `src/work_calendar.rs`. Setup:
+  the [guide](../../docs/guides/chronology.md).
 - `none` — empty rules array (hooks still wired)
 
 `base` is shorthand for every language-agnostic pack —
@@ -1205,6 +1211,7 @@ starting `../` are relative to this crate's directory.
 - `../phronesis-drift/src/wiki.rs` — Page primitives: Decision struct, YAML-frontmatter parser, `walk_decisions` iterator. Shared by wiki_drift and future wiki-consuming modules.
 - `../phronesis-drift/src/wiki_drift.rs` — Drift extractor: scores decisions vs rules.json, surfaces `Uncovered` ones; `enforces:` frontmatter shortcut beats Jaccard.
 - `src/clock_facts.rs` — Local-clock-derived facts (`business_hours_local`, `weekday_local`, `hour_local`) asserted at every hook invocation; lets rules condition on the wall clock.
+- `src/work_calendar.rs` — Opt-in `.phronesis/work-calendar.json`: work hours, time zone and days off. Adjusts the clock facts and adds `commits_closed_now`, `release_freeze_now`, `work_calendar_day_off` and `work_calendar_status`. An invalid calendar fails closed, except for an edit to the calendar itself.
 - `../phronesis-drift/src/memory_drift.rs` — Walks the Claude Code auto-memory directory, classifies entries by `metadata.type`, and scores them against rules.json + durable.md.
 - `../phronesis-drift/src/claude_md_drift.rs`, `decision_store.rs`, `drift/` — `CLAUDE.md` drift, decision storage, and the consolidated drift report.
 - `src/drift.rs` — Supplies `GraphCodeDriftProbe`, the graph-backed code source for the consolidated report.
