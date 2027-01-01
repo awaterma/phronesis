@@ -290,6 +290,17 @@ pub enum InitError {
     Json(#[from] serde_json::Error),
 }
 
+/// What `init --test-first` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TestFirst {
+    /// Hold a source edit until a new or changed test has failed.
+    Block,
+    /// Only remind.
+    Warn,
+    /// Remove the rules.
+    Off,
+}
+
 pub struct InitOpts {
     pub project_root: PathBuf,
     pub packs: Vec<Pack>,
@@ -304,6 +315,9 @@ pub struct InitOpts {
     /// refresh hook wiring on an existing project without disturbing its
     /// rules pack.
     pub hooks_only: bool,
+    /// Turn the optional test-first rules on or off, also in a project that
+    /// already has a rules file. `None` leaves them as they are.
+    pub test_first: Option<TestFirst>,
 }
 
 #[derive(Debug, Default)]

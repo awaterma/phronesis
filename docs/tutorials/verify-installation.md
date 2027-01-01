@@ -103,7 +103,8 @@ contains stays exactly as shipped. The wiring for Claude Code is:
 
 - `.claude/settings.local.json` — registers `phr-mcp pre-check` on
   `PreToolUse` (matcher `Edit|Write|MultiEdit|Bash`) and `phr-mcp
-  post-check` on `PostToolUse`, plus lifecycle hooks
+  post-check` on `PostToolUse` and, for commands that fail,
+  `PostToolUseFailure`, plus lifecycle hooks
   (`phr-mcp claude-hook <Event>`) for session context.
 - `.mcp.json` — registers the `phronesis` MCP server (`phr-mcp serve`) for
   this project.
@@ -135,7 +136,7 @@ Doctor reports one finding per configured concern, each with a status of
 | `binary_on_path` | whether the `phr-mcp` your `PATH` finds is the same binary that ran doctor (a `warn` here is normal until you reinstall a new build) |
 | `project_governed` | whether `.phronesis/rules.json` (or a loader) exists at all |
 | `rules_load` | whether the rules file parses cleanly |
-| `host_hooks` | whether `.claude/settings.local.json` wires `pre-check` into `PreToolUse` and `post-check` into `PostToolUse` (only this generated local file is inspected; shared-only settings report `not_observed`, and other host scopes are not merged) |
+| `host_hooks` | whether `.claude/settings.local.json` wires `pre-check` into `PreToolUse` and `post-check` into `PostToolUse` and `PostToolUseFailure` (a missing failure entry is a `warn`; only this generated local file is inspected; shared-only settings report `not_observed`, and other host scopes are not merged) |
 | `host_trust` | **always `not_observed`** — doctor cannot see live host trust from local files and never claims it |
 | `log_evidence` | **always `not_observed`** — local log lines are evidence to orient you, never proof the host currently runs these hooks |
 

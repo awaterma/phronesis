@@ -41,6 +41,7 @@ fn every_starter_pack_passes_load_time_validation() {
         .filter(|p| *p != Pack::None)
         .collect();
     sets.push(("all packs composed".to_string(), compose_packs(&composable)));
+    sets.push(("test-first".to_string(), test_first_rules()));
     for (label, rules) in sets {
         std::fs::write(&path, serde_json::to_vec(&rules).unwrap()).unwrap();
         if let Err(e) = crate::rules_file::read(&path) {
@@ -104,6 +105,7 @@ fn java_pack_has_no_rules_and_merges_toolchains_without_replacing_user_entries()
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     let mut report = InitReport::default();
     write_java_toolchains(dir.path(), &opts, &mut report).expect("write defs");
@@ -198,6 +200,7 @@ fn rules_only_sync_uses_default_starters_and_preserves_customized_rules() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(initial).expect("initial default starter install");
 
@@ -236,6 +239,7 @@ fn rules_only_sync_uses_default_starters_and_preserves_customized_rules() {
         dry_run: false,
         rules_only: true,
         hooks_only: false,
+        test_first: None,
     })
     .expect("rules-only sync");
     let synced: Value =

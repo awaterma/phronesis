@@ -188,6 +188,7 @@ mod tests {
             dry_run: false,
             rules_only: false,
             hooks_only: false,
+            test_first: None,
         }
     }
 

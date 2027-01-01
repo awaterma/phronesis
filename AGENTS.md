@@ -287,6 +287,8 @@ value, and allowed values. Valid verbs and phases live in `ACTION_VERBS` /
 | `release_freeze_now(?action, ?window)` | Present in a `release_freeze` window of that file |
 | `work_calendar_day_off(?date, ?kind, ?label)` | Today is a listed day off; `?kind` is `holiday` or `day_off` |
 | `work_calendar_status(?status)` | `current`, or `unconfigured_year` when `holiday_years` lacks this year. Absent without a calendar |
+| `source_edit_without_red(?file, ?why)` | The edit changes source code (not tests, comments or layout) and no new or changed test has been seen to fail since the last commit that changed source |
+| `source_commit_without_red(?file, ?why)` | The same, for a `git commit` of changed source |
 
 Project-defined predicates can be emitted by sandboxed Rhai providers under
 `.phronesis/predicates/*.rhai`. Multi-file operations expose batch
@@ -340,6 +342,10 @@ what changed on disk rather than what a tool call said: `changed_path`,
 `base` (included automatically for every selection except `none`) expands to
 `llm,confidence,journey,structural,context`.
 
+One optional rule belongs to no pack: `phr-mcp init --test-first` blocks a
+source edit until a new or changed test has been seen to fail (`=warn` only
+warns, `=off` removes it). See the [test-first guide](docs/guides/test-first.md).
+
 ---
 
 ## Test-driven development
@@ -349,9 +355,11 @@ test first, run it and observe the intended failure, make the smallest change
 to pass, then refactor with tests green. Preserve the failing and passing test
 evidence. If implementation preceded the test, disclose that sequence;
 retrospective regression checks are not test-first development.
-The local `warn-tdd-before-source-change` hook rule and
-`test-driven-features-and-bugs` capsule remind agents of this requirement;
-they do not prove test chronology.
+The local `warn-tdd-before-source-change` hook rule warns on a Rust source edit
+until a new or changed test has been seen to fail, and the
+`test-driven-features-and-bugs` capsule repeats the requirement. Neither can
+tell whether the failing test is about the edited code. The opt-in
+[test-first rule](docs/guides/test-first.md) blocks instead of warning.
 
 ## Code Patterns & Conventions
 

@@ -183,10 +183,17 @@ pub(super) async fn journey_record_post(
         .await
         .unwrap_or_default();
     let module = journey::tagger::resolve_module(&cfg, file_path);
-    let (outcome_tags, subject, command_exit) =
+    let (mut outcome_tags, subject, command_exit) =
         outcomes_for_journal(payload, tool_name, inflight_ts);
     if matches!(tool_name, "Bash" | "run_shell_command") {
         let command = super::extract_new_content(payload, tool_name).unwrap_or_default();
+        outcome_tags.extend(crate::test_first::run_tag(&crate::test_first::Run {
+            root: &project_root,
+            command: &command,
+            output: &extract_tool_output_text(payload),
+            exit: command_exit,
+            started: inflight_ts,
+        }));
         crate::change_set::record_test_run(
             &project_root,
             &test_call(payload, tool_name, &command),
@@ -245,6 +252,8 @@ mod tests {
             tool_name: Some(tool_name.to_string()),
             tool_input: Some(input),
             tool_output: None,
+            error: None,
+            is_interrupt: None,
             session_id: None,
             tool_use_id: None,
             hook_event_name: None,
@@ -400,6 +409,8 @@ mod tests {
             tool_name: Some("Bash".to_string()),
             tool_input: Some(serde_json::json!({ "command": "cargo build --workspace" })),
             tool_output: Some(output),
+            error: None,
+            is_interrupt: None,
             session_id: None,
             tool_use_id: None,
             hook_event_name: None,

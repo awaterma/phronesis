@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 use super::chronology::ChronologyCmd;
 use super::context::ContextCmd;
@@ -12,6 +12,17 @@ use super::drift::DriftArgs;
 use super::graph::GraphCmd;
 use super::ops::PackCmd;
 use super::report::SignalAction;
+
+/// `init --test-first[=...]`.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(super) enum TestFirstArg {
+    /// Hold source edits
+    Block,
+    /// Only warn
+    Warn,
+    /// Remove the rule
+    Off,
+}
 
 #[derive(Parser)]
 #[command(
@@ -429,6 +440,20 @@ pub(super) enum Command {
         /// refresh hook wiring without disturbing the rules pack.
         #[arg(long)]
         hooks_only: bool,
+        /// Turn on the optional test-first rule: hold a source edit until a
+        /// new or changed test has been seen to fail. Works in new and
+        /// existing projects and refreshes the hooks; other rules stay as
+        /// they are. `--test-first=warn` only warns, `--test-first=off`
+        /// removes the rule.
+        #[arg(
+            long,
+            value_enum,
+            num_args = 0..=1,
+            require_equals = true,
+            default_missing_value = "block",
+            conflicts_with = "hooks_only"
+        )]
+        test_first: Option<TestFirstArg>,
     },
     /// Register the phronesis MCP server at user scope (~/.claude.json) so it's
     /// available in every project without per-project .mcp.json. One-time

@@ -12,6 +12,7 @@ fn structural_opts(root: &Path, dry_run: bool) -> InitOpts {
         dry_run,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     }
 }
 
@@ -64,6 +65,7 @@ fn graph_is_built_even_when_structural_rules_are_not_selected() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).expect("init");
     assert!(d.path().join(".phronesis/graph.jsonl").exists());
@@ -106,6 +108,7 @@ fn run_dry_run_writes_nothing() {
         dry_run: true,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     let report = run(opts).unwrap();
     assert!(!dir.path().join(".claude/settings.local.json").exists());
@@ -127,6 +130,7 @@ fn run_hooks_only_skips_rules_and_gitignore() {
         dry_run: false,
         rules_only: false,
         hooks_only: true,
+        test_first: None,
     };
     run(opts).unwrap();
     assert!(
@@ -153,6 +157,7 @@ fn run_dry_run_does_not_write_gemini_settings() {
         dry_run: true,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     let report = run(opts).unwrap();
     assert!(!dir.path().join(".gemini/settings.json").exists());
@@ -176,6 +181,7 @@ fn run_writes_all_four_files_on_fresh_project() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     let report = run(opts).unwrap();
     assert!(dir.path().join(".claude/settings.local.json").exists());
@@ -212,6 +218,7 @@ fn run_preserves_existing_permissions_in_settings() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).unwrap();
 
@@ -240,6 +247,7 @@ fn run_does_not_overwrite_rules_without_force() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).unwrap();
 
@@ -266,6 +274,7 @@ fn run_overwrites_rules_with_force() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).unwrap();
 
@@ -298,6 +307,7 @@ fn init_with_base_scaffolds_every_subsystem() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     })
     .expect("init");
     let ep = d.path().join(".phronesis");
@@ -328,6 +338,7 @@ fn base_ships_the_compact_kernel_within_its_own_ceiling() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     })
     .expect("init");
     let kernel =
@@ -349,6 +360,7 @@ fn context_opts(root: &Path, dry_run: bool) -> InitOpts {
         dry_run,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     }
 }
 
@@ -510,6 +522,7 @@ fn without_the_context_pack_no_context_files_or_carveouts_appear() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     })
     .expect("init");
     assert!(!d.path().join(".phronesis/context.json").exists());
@@ -535,6 +548,7 @@ fn gitignore_appends_only_missing_entries() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).unwrap();
 
@@ -558,6 +572,7 @@ fn second_run_is_idempotent() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts1).unwrap();
     let first = std::fs::read_to_string(dir.path().join(".claude/settings.local.json")).unwrap();
@@ -570,6 +585,7 @@ fn second_run_is_idempotent() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts2).unwrap();
     let second = std::fs::read_to_string(dir.path().join(".claude/settings.local.json")).unwrap();
@@ -591,6 +607,7 @@ fn errors_when_path_missing() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     assert!(matches!(run(opts), Err(InitError::NoSuchPath(_))));
 }
@@ -605,6 +622,7 @@ fn run_writes_gemini_settings_with_mcp_and_hooks() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     let report = run(opts).unwrap();
     let gemini_path = dir.path().join(".gemini/settings.json");
@@ -639,6 +657,7 @@ fn write_settings_includes_session_start_and_user_prompt_submit_hooks() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).unwrap();
 
@@ -666,6 +685,7 @@ fn write_gemini_settings_includes_session_and_before_agent_hooks() {
         dry_run: false,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     };
     run(opts).expect("run failed");
 

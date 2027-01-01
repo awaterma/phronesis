@@ -21,6 +21,19 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   one they are unchanged. See the
   [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md)
   and [sample calendars](https://github.com/awaterma/phronesis/tree/main/examples/chronology).
+- **Optional test-first rule.** `phr-mcp init --test-first` blocks a source
+  edit until a new or changed test has been seen to fail since the last commit
+  that changed source, and warns when source changed from the shell is
+  committed without one. Works in the Claude Code and Codex hooks. Two new
+  predicates, `source_edit_without_red(?file, ?why)` and
+  `source_commit_without_red(?file, ?why)`, are available to project rules.
+  See the [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/test-first.md)
+  for what counts as a failing test and what the check cannot tell.
+
+  *Upgrading:* nothing changes until you turn the rule on. In an existing
+  project, `phr-mcp init --test-first` adds it, keeps your other rules and
+  refreshes the hooks in one step. It blocks; `--test-first=warn` only warns,
+  and `--test-first=off` removes it.
 - **Function test evidence.** `phr-mcp graph evidence <function> [--path <root>] [--json]`
   and MCP `get_test_evidence` distinguish direct calls, static reach, binary
   reach and current per-test execution. The report includes source status,
@@ -44,12 +57,25 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
+- **Failed commands under Claude Code.** Claude Code reports a command that
+  exits nonzero as `PostToolUseFailure`, which `phr-mcp init` did not connect.
+  Failing builds and test runs were missing from the journey and confidence
+  records. Existing projects need `phr-mcp init --hooks-only` once;
+  `phr-mcp doctor` warns until then.
+- **Rejected commits.** A `git commit` that exits nonzero, for example because
+  a git hook rejected it, no longer closes the open work unit.
 - **Codex journey tags.** The Codex hook now evaluates
   `bash_command_matches` and `file_extension_is` in `journey.json` taggers,
   as the Claude Code and Gemini CLI hooks do. Before, those taggers never
   matched under Codex, so rules that depend on them saw no history: a
   "not seen this session" rule always fired and a "seen" rule or context
   nudge never did.
+- **Codex patches with full paths.** An `apply_patch` that names a file inside
+  the project by its absolute path is no longer refused. Rules, scope checks,
+  the action log and the journal see the path relative to the project. Paths
+  that leave the project are still refused, now including a new file under a
+  symlinked directory that leads outside, and the message says that the path
+  is the problem.
 - **Rust test attribution.** The graph now follows explicit generic calls
   such as `check::<u8>()`, including simple cases in assertions. It resolves
   named imports in their declaring scope, including aliases and private

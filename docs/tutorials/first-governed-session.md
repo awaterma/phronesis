@@ -13,8 +13,8 @@ in comments or strings.
 
 This exercise **demonstrates TDD; it does not enforce test chronology**.
 Phronesis blocks the prohibited call. You and the agent preserve the failing
-and passing test results. The TDD reminder available in Phronesis is guidance,
-not proof that tests came first.
+and passing test results. To have source edits held until a new test has
+failed, see [Test-first enforcement](../guides/test-first.md).
 
 ## Prerequisites
 

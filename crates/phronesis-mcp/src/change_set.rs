@@ -304,7 +304,7 @@ impl GitChanges {
     }
 }
 
-fn git_output(root: &Path, args: &[&str]) -> Option<Output> {
+pub(crate) fn git_output(root: &Path, args: &[&str]) -> Option<Output> {
     Command::new("git")
         .args(args)
         .current_dir(root)

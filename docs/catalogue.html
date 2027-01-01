@@ -1740,6 +1740,27 @@
   </div>
 </article>
 </section>
+<section class="pack-section" id="pack-test-first">
+<h2 class="pack-name">Optional: init --test-first</h2>
+<article class="rule" data-level="block" id="test-first-edit-needs-red">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">test-first</span></div>
+    <h3 class="rule-id">test-first-edit-needs-red</h3>
+    <p class="rule-summary">Test first. ?why Add or change a test for the behavior you want, run it and see it fail, then edit ?file. Edits stay open until you commit, so refactor before the commit. If no test can fail for this change, ask the person you work for.</p>
+    <div class="rule-body"><code>source_edit_without_red</code></div>
+  </div>
+</article>
+<article class="rule" data-level="warn" id="test-first-commit-needs-red">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">test-first</span></div>
+    <h3 class="rule-id">test-first-commit-needs-red</h3>
+    <p class="rule-summary">Test first. This commit changes source (?file). ?why</p>
+    <div class="rule-body"><code>bash_command_matches + source_commit_without_red</code></div>
+  </div>
+</article>
+</section>
 <!-- END GENERATED RULES -->
   <nav class="doc-web" aria-label="Documentation" style="margin: 3rem auto 0; text-align: center; font-size: 0.85rem; opacity: 0.85;">
     <a href="./index.html">Home</a> &middot; <a href="./explainer.html">Explainer</a> &middot; <span class="doc-web-here">Catalogue</span> &middot; <a href="./guide.html">Guide</a> &middot; <a href="./changelog.html">Changelog</a> &middot; <a href="./docs/">Docs</a> &middot; <a href="https://github.com/awaterma/phronesis">GitHub</a>

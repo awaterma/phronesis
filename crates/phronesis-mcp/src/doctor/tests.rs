@@ -77,8 +77,29 @@ fn check_claude_settings_fail_when_missing() {
 }
 
 #[test]
-fn check_claude_settings_ok_when_both_hooks_wired() {
+fn check_claude_settings_ok_when_every_hook_is_wired() {
     let tmp = std::env::temp_dir().join(format!("phr-doctor-claude-ok-{}", std::process::id()));
+    std::fs::create_dir_all(tmp.join(".claude")).unwrap();
+    let settings = serde_json::json!({
+        "hooks": {
+            "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|Bash", "hooks": [{"type":"command","command":"phr-mcp pre-check"}]}],
+            "PostToolUse": [{"matcher": "Edit|Write|MultiEdit|Bash", "hooks": [{"type":"command","command":"phr-mcp post-check"}]}],
+            "PostToolUseFailure": [{"matcher": "Bash", "hooks": [{"type":"command","command":"phr-mcp post-check"}]}]
+        }
+    });
+    std::fs::write(
+        tmp.join(".claude").join("settings.local.json"),
+        serde_json::to_string_pretty(&settings).unwrap(),
+    )
+    .unwrap();
+    let finding = check_claude_settings(&tmp);
+    assert_eq!(finding.status, Status::Ok);
+    std::fs::remove_dir_all(&tmp).ok();
+}
+
+#[test]
+fn check_claude_settings_warns_when_failed_commands_are_not_wired() {
+    let tmp = std::env::temp_dir().join(format!("phr-doctor-claude-nofail-{}", std::process::id()));
     std::fs::create_dir_all(tmp.join(".claude")).unwrap();
     let settings = serde_json::json!({
         "hooks": {
@@ -92,7 +113,9 @@ fn check_claude_settings_ok_when_both_hooks_wired() {
     )
     .unwrap();
     let finding = check_claude_settings(&tmp);
-    assert_eq!(finding.status, Status::Ok);
+    assert_eq!(finding.status, Status::Warn);
+    assert!(finding.message.contains("PostToolUseFailure"));
+    assert!(finding.message.contains("--hooks-only"));
     std::fs::remove_dir_all(&tmp).ok();
 }
 

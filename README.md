@@ -148,6 +148,8 @@ not proof that documentation or enforcement is wrong.
 
 **A commit schedule** is opt-in: `phr-mcp init --packs rust,chronology` allows an agent's commits and pushes only during the hours you set, or only outside them, and can hold releases at times such as Friday afternoons. See the [guide](docs/guides/chronology.md).
 
+**Test-first enforcement** is opt-in: `phr-mcp init --test-first` blocks a source edit until Phronesis has seen a new or changed test fail. See the [test-first guide](docs/guides/test-first.md) for what counts and what it cannot tell.
+
 ## The Workspace
 
 - **`phronesis`** ([`crates/phronesis`](crates/phronesis)) — The core library: a high-performance, domain-neutral RETE rules engine (Alpha/Beta networks, P-states, join-sharing) with Consequence/Actor/Provenance primitives.

@@ -4,7 +4,8 @@ use std::io::Write;
 use std::path::Path;
 
 use super::json_helpers::{ensure_parent, with_extension};
-use super::types::{InitError, InitOpts, InitReport, compose_packs};
+use super::rules_other::test_first_rules;
+use super::types::{InitError, InitOpts, InitReport, TestFirst, compose_packs};
 use serde_json::{Value, json};
 
 fn io_error(path: &Path, source: std::io::Error) -> InitError {
@@ -109,6 +110,89 @@ fn write_atomic(path: &Path, value: &Value) -> Result<(), InitError> {
     Ok(())
 }
 
+const TEST_FIRST_EDIT: &str = "test-first-edit-needs-red";
+
+fn find<'a>(rules: &'a mut Value, id: &str) -> Option<&'a mut Value> {
+    rules["rules"]
+        .as_array_mut()?
+        .iter_mut()
+        .find(|rule| rule["id"] == id)
+}
+
+fn level(rule: &Value) -> Option<&str> {
+    ["block", "warn"]
+        .into_iter()
+        .find(|verb| rule["then"].get(verb).is_some())
+}
+
+/// Change a rule between `block` and `warn`, keeping its message.
+fn set_level(rule: &mut Value, to: &str) {
+    if let Some(from) = level(rule) {
+        let message = rule["then"][from].clone();
+        rule["then"] = json!({ to: message });
+    }
+}
+
+fn remove(rules: &mut Value, id: &str) {
+    if let Some(rules) = rules["rules"].as_array_mut() {
+        rules.retain(|rule| rule["id"] != id);
+    }
+}
+
+/// Add the test-first rules to `starter` as `choice` asks. Without a choice
+/// the project keeps what it has, at the level it has, and gets updates.
+fn choose_test_first(
+    choice: Option<TestFirst>,
+    current: &mut Value,
+    previous: &mut Value,
+    starter: &mut Value,
+    report: &mut InitReport,
+) {
+    let wanted = match choice {
+        Some(TestFirst::Block) => "block",
+        Some(TestFirst::Warn) => "warn",
+        Some(TestFirst::Off) => "off",
+        None => find(current, TEST_FIRST_EDIT)
+            .and_then(|rule| level(rule))
+            .unwrap_or("block"),
+    }
+    .to_string();
+    for mut rule in test_first_rules()["rules"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+    {
+        let id = rule["id"].as_str().unwrap_or_default().to_string();
+        if choice == Some(TestFirst::Off) {
+            remove(current, &id);
+            remove(previous, &id);
+            continue;
+        }
+        let present = find(current, &id).is_some();
+        if choice.is_none() && !present {
+            continue;
+        }
+        if !present {
+            // Asked for again after it was deleted.
+            remove(previous, &id);
+        }
+        if id == TEST_FIRST_EDIT {
+            set_level(&mut rule, &wanted);
+            for rules in [&mut *current, &mut *previous] {
+                if let Some(rule) = find(rules, &id) {
+                    set_level(rule, &wanted);
+                }
+            }
+        }
+        if let Some(rules) = starter["rules"].as_array_mut() {
+            rules.push(rule);
+        }
+    }
+    if choice.is_some() {
+        report.steps.push(format!("~ test-first: {wanted}"));
+    }
+}
+
 pub(super) fn write_rules_file(
     root: &Path,
     opts: &InitOpts,
@@ -116,22 +200,37 @@ pub(super) fn write_rules_file(
 ) -> Result<(), InitError> {
     let path = root.join(".phronesis/rules.json");
     let baseline_path = root.join(".phronesis/starter-rules.json");
-    if path.exists() && !opts.force && !opts.rules_only {
+    let keep = path.exists() && !opts.force;
+    if keep && !opts.rules_only && opts.test_first.is_none() {
         report.steps.push("= .phronesis/rules.json already exists — leaving unchanged (use --rules-only to sync or --force to overwrite)".into());
         return Ok(());
     }
-    let starter = compose_packs(&opts.packs);
-    let mut rules = starter.clone();
-    let mut baseline = starter;
-    if path.exists() && !opts.force {
-        rules = read_rules(&path)?;
-        let previous = if baseline_path.exists() {
-            read_rules(&baseline_path)?
-        } else {
-            json!({"rules": []})
-        };
-        baseline = merge(&mut rules, &previous, &baseline, report)?;
-    }
+    let none = || json!({"rules": []});
+    // `--test-first` alone touches no other rule in an existing file.
+    let mut starter = if keep && !opts.rules_only {
+        none()
+    } else {
+        compose_packs(&opts.packs)
+    };
+    let mut rules = if keep { read_rules(&path)? } else { none() };
+    let mut previous = if keep && baseline_path.exists() {
+        read_rules(&baseline_path)?
+    } else {
+        none()
+    };
+    choose_test_first(
+        opts.test_first,
+        &mut rules,
+        &mut previous,
+        &mut starter,
+        report,
+    );
+    let baseline = if keep {
+        merge(&mut rules, &previous, &starter, report)?
+    } else {
+        rules = starter.clone();
+        starter
+    };
     if opts.dry_run {
         report
             .steps
