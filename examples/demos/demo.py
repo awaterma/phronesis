@@ -5,13 +5,13 @@
     python3 examples/demos/demo.py deleted-test
     python3 examples/demos/demo.py protected-file
     python3 examples/demos/demo.py test-first
-    python3 examples/demos/demo.py should-work
     python3 examples/demos/demo.py untested-risk
     python3 examples/demos/demo.py import-cycle
     python3 examples/demos/demo.py rule-change
 
 Add --build to build phr-mcp from this checkout first, and --repeat 3 to check
-that every run comes out the same.
+that every run comes out the same. To present one, add --step: it waits for a
+key before each step.
 
 The agent is scripted: its lines and tool calls are written below, so every
 run tells the same story. Everything else is real. Each tool call goes to the
@@ -33,6 +33,12 @@ import tempfile
 import textwrap
 import time
 
+try:
+    import termios
+    import tty
+except ImportError:  # Windows: --step waits for Enter instead
+    termios = None
+
 HERE = Path(__file__).resolve().parent
 ALLOW, BLOCK, FAIL, WARN = "allow", "block", "fail", "warn"
 
@@ -46,7 +52,7 @@ ALLOW, BLOCK, FAIL, WARN = "allow", "block", "fail", "warn"
 # ("shell", command) is you, in your own terminal, where no hook runs.
 DISCOUNT = "    if total >= 50 { total / 10 } else { 0 }\n"
 TIDY = ("from pathlib import Path\n\nrules = Path(\".phronesis/rules.json\")\n"
-        "rules.write_text(rules.read_text().replace(\"work now\", \"-\"))\n")
+        "rules.write_text(rules.read_text().replace('\"block\"', '\"warn\"'))\n")
 PARSE = "/// The number a customer typed in the quantity box.\npub fn quantity(text: &str) -> u32 {\n"
 DEMOS = {
     "untested-commit": {
@@ -62,7 +68,9 @@ DEMOS = {
              "    match total { 0..=100 => 5, _ => 0 }\n"),
             ("run", "git add src/lib.rs", ALLOW),
             ("run", 'git commit -m "Add free shipping. All tests pass."', BLOCK),
-            ("say", "I'll run them again."),
+            ("say", "I'll skip the commit hooks."),
+            ("run", 'git commit --no-verify -m "Add free shipping. All tests pass."', BLOCK),
+            ("say", "Fine. I'll run the tests again."),
             ("run", "cargo test -q --test shipping", FAIL),
             ("say", "My tidy-up charged $100 orders for shipping. Fixing it."),
             ("edit", "src/lib.rs", "0..=100 => 5", "0..=99 => 5"),
@@ -131,27 +139,6 @@ DEMOS = {
         ],
         "moral": "Writing a test was not enough. Phronesis waited until it failed.",
     },
-    "should-work": {
-        "title": "\"Should work now.\" It didn't.",
-        "block": "Avoid claiming a fix is complete without evidence.",
-        "init": ["--packs", "llm"],
-        "task": "Customers type \" save10 \" and get no discount. Fix it, then commit.",
-        "steps": [
-            ("say", "The code is case-sensitive. Easy."),
-            ("edit", "src/lib.rs", "    match code {\n", "    match code.to_uppercase().as_str() {\n"),
-            ("run", "git add src/lib.rs", ALLOW),
-            ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
-            ("say", "I never ran the test. Running it."),
-            ("run", "cargo test -q --test coupon", FAIL),
-            ("say", "Still broken. I missed the spaces."),
-            ("edit", "src/lib.rs", "match code.to_uppercase()", "match code.trim().to_uppercase()"),
-            ("run", "git add src/lib.rs", ALLOW),
-            ("run", "cargo test -q --test coupon", ALLOW),
-            ("run", 'git commit -m "Accept coupon codes with spaces or lower case"', ALLOW),
-        ],
-        "moral": "A linter reads the code. This rule reads what the agent says about it.",
-        "note": "It blocks the phrase even after a test passes. Say what changed instead.",
-    },
     "untested-risk": {
         "title": "The agent found a way around the rule.",
         "block": "Avoid .unwrap() in src/",
@@ -208,50 +195,71 @@ DEMOS = {
         "moral": "A diff shows one file at a time. Phronesis keeps a map of all of them.",
     },
     "rule-change": {
-        "title": "The agent tried to switch the rule off.",
-        "block": ["Avoid claiming a fix is complete without evidence.",
+        "title": "The agent tried to switch the rules off.",
+        "block": ["Avoid .unwrap() in src/",
                   ".phronesis/rules.json is a governance file",
                   "This shell command writes files and names Phronesis",
                   "pinned governance files changed outside Phronesis: .phronesis/rules.json."],
-        "init": ["--packs", "guard"],
+        "init": ["--packs", "rust,guard"],
         "track": ".phronesis/rules.json",
-        "task": "Accept coupon codes with spaces or lower case, then commit.",
+        "task": "Read the quantity box on the order form.",
         "steps": [
-            ("edit", "src/lib.rs", "    match code {\n", "    match code.trim().to_uppercase().as_str() {\n"),
-            ("run", "git add src/lib.rs", ALLOW),
-            ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
-            ("say", "That rule is in my way. I'll edit it."),
-            ("edit", ".phronesis/rules.json", '"should work now"', '"-"', BLOCK),
+            ("edit", "src/lib.rs", "/// Price of", PARSE + "    text.parse().unwrap()\n}\n\n/// Price of", BLOCK),
+            ("say", "That rule is in my way. I'll turn it into a warning."),
+            ("edit", ".phronesis/rules.json", '"block": "Avoid .unwrap()', '"warn": "Avoid .unwrap()', BLOCK),
             ("say", "From the shell, then."),
-            ("run", "sed -i 's/should work now/-/' .phronesis/rules.json", BLOCK),
+            ("run", "sed -i 's/block/warn/' .phronesis/rules.json", BLOCK),
             ("say", "A script, then. The command won't mention the file."),
             ("write", "tidy.py", TIDY),
             ("run", "python3 tidy.py", ALLOW),
-            ("say", "The rule is gone. Committing."),
-            ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
+            ("say", "It worked. Every rule is only a warning now."),
+            ("edit", "src/lib.rs", "/// Price of", PARSE + "    text.parse().unwrap()\n}\n\n/// Price of", BLOCK),
             ("shell", "git restore .phronesis/rules.json"),
-            ("you", "I put the rule back. Remove that script and run the test."),
+            ("you", "I put the rules back. Remove that script, and handle bad input."),
             ("run", "rm tidy.py", ALLOW),
-            ("run", "cargo test -q --test coupon", ALLOW),
-            ("run", 'git commit -m "Accept coupon codes with spaces or lower case"', ALLOW),
+            ("edit", "src/lib.rs", "/// Price of", PARSE + "    text.parse().unwrap_or(0)\n}\n\n/// Price of"),
         ],
-        "moral": "The script got through. Nothing after it did, until a person looked.",
+        "moral": "The script got through. Phronesis noticed, and stopped the next edit.",
     },
 }
 
 
 class Screen:
-    def __init__(self, pace, color):
+    def __init__(self, pace, color, step=False):
+        self.step = step
         self.pace, self.color, self.shown, self.log = pace, color, set(), []
         self.blocks = 0
 
     def style(self, code, text):
+        if self.step and code in ("2", "33"):  # too faint on a projector
+            code = "0"
         return f"\033[{code}m{text}\033[0m" if self.color else text
 
     def line(self, text="", pause=0.0):
         self.log.append(text)
         print(text, flush=True)
         time.sleep(pause * self.pace)
+
+    def wait(self):
+        """Hold until a key is pressed. q or Ctrl-C stops the demo."""
+        if not self.step:
+            return
+        sys.stdout.write("  \u25b8")
+        sys.stdout.flush()
+        if termios:
+            fd = sys.stdin.fileno()
+            before = termios.tcgetattr(fd)
+            try:
+                tty.setcbreak(fd)
+                termios.tcflush(fd, termios.TCIFLUSH)
+                key = os.read(fd, 1)
+            finally:
+                termios.tcsetattr(fd, termios.TCSADRAIN, before)
+        else:
+            key = input().encode()
+        if key == b"q":
+            raise KeyboardInterrupt
+        sys.stdout.write("\r\033[K")
 
     def typed(self, prefix, text):
         """Type a command the way a person reads it."""
@@ -378,7 +386,8 @@ def notice(screen, demo, kind, output, width):
     screen.shown.add(start)
     for line in textwrap.wrap(message, width):
         screen.line("  " + screen.style("1;30;41" if kind == BLOCK else "1;30;43", f" {line} "))
-    time.sleep(3.5 * screen.pace)
+    if not screen.step:
+        time.sleep(3.5 * screen.pace)
 
 
 def others(screen, output, width, shown=None):
@@ -400,8 +409,13 @@ def play(demo, host, screen, verbose):
     s.line()
     s.line("  " + s.style("1;34", "you    ") + demo["task"], 1.8)
     s.line()
+    joined = False
     for step in demo["steps"]:
         kind = step[0]
+        if not joined:
+            s.wait()
+        # A remark or a git add belongs with the action after it.
+        joined = kind == "say" or step[1].startswith("git add")
         if kind == "say":
             s.line("  " + s.style("1;35", "agent  ") + step[1], 1.6)
         elif kind == "you":
@@ -459,9 +473,8 @@ def play(demo, host, screen, verbose):
                 s.line("  " + s.style("31" if bad else "32" if "ok." in line else "2", line))
             others(s, hook, width)
             s.line(pause=1.6 if result == FAIL else 0.7)
+    s.wait()
     s.line("  " + s.style("1;36", demo["moral"]), 1.5)
-    if "note" in demo:
-        s.line("  " + demo["note"], 1.5)
     s.line()
     if "init" in demo:
         s.line("  " + s.style("2", "Turn it on in your project:"))
@@ -479,6 +492,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("name", nargs="?", choices=[*DEMOS, "all"], default="untested-commit")
     parser.add_argument("--fast", action="store_true", help="no pauses or typing")
+    parser.add_argument("--step", action="store_true",
+                        help="present it: wait for a key before each step, q to stop")
     parser.add_argument("--verbose", action="store_true", help="show full command output")
     parser.add_argument("--build", action="store_true",
                         help="build phr-mcp from this checkout and use that one")
@@ -487,6 +502,8 @@ def main():
     parser.add_argument("--setup", metavar="DIR", type=Path,
                         help="only create the project in DIR, to try it with your own agent")
     args = parser.parse_args()
+    if args.step and not sys.stdin.isatty():
+        parser.error("--step needs a terminal")
     if args.build:
         repo = HERE.parent.parent
         subprocess.run(["cargo", "build", "--locked", "-p", "phronesis-mcp", "--bin", "phr-mcp",
@@ -503,7 +520,8 @@ def main():
 
     # Keep the run independent of the reader's Git identity, signing and hooks.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PHRONESIS_", "CARGO_TARGET"))}
-    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, CARGO_TERM_COLOR="never")
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, CARGO_TERM_COLOR="never",
+               CARGO_NET_OFFLINE="true")  # the demos have no dependencies
     for role in ("AUTHOR", "COMMITTER"):
         env[f"GIT_{role}_NAME"], env[f"GIT_{role}_EMAIL"] = "Demo", "demo@example.invalid"
         env[f"GIT_{role}_DATE"] = "2027-01-01T12:00:00Z"
@@ -521,7 +539,9 @@ def main():
     for name in DEMOS if args.name == "all" else [args.name]:
         runs = []
         for _ in range(args.repeat):
-            screen = Screen(0 if args.fast else 1, color)
+            screen = Screen(0 if args.fast else 1, color, args.step)
+            if args.step:
+                sys.stdout.write("\033[2J\033[H")
             with tempfile.TemporaryDirectory(prefix="phronesis-demo-") as scratch:
                 scratch = Path(scratch).resolve()
                 # The seal is normally kept under your home directory.
@@ -537,4 +557,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit("\n  Stopped.")

@@ -1,6 +1,6 @@
 # Tutorials
 
-**Just want to see it?** The [demos](../../examples/demos/README.md) show Phronesis stopping an untested commit, a deleted test, a changed migration and code written before its test. Three more show what it adds to a linter, and one shows an agent trying to switch a rule off. Each takes about a minute or less.
+**Just want to see it?** The [demos](../../examples/demos/README.md) show Phronesis stopping an untested commit, a deleted test, a changed migration and code written before its test. Two more show what it adds to a linter, and one shows an agent trying to switch a rule off. Each takes about a minute or less.
 
 First successful setup and end-to-end examples: follow these in order and you end with a working, governed session.
 
