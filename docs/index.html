@@ -445,6 +445,21 @@
     was first imagined.
   </blockquote>
 
+  <!-- ─── DEMO ─── -->
+  <section class="surfaces" id="demo">
+    <h2>See it stop an untested commit</h2>
+    <p style="margin-top: 1rem;">
+      The tests pass, the agent changes the code, and Phronesis blocks the
+      commit. The agent is scripted; the hooks, tests and commits are real.
+      <a href="https://github.com/awaterma/phronesis/tree/main/examples/demos">Run it yourself</a>.
+    </p>
+    <video controls muted playsinline preload="none" poster="./assets/demo-poster.png"
+      width="1280" height="720" style="display: block; width: 100%; height: auto;"
+      aria-label="42-second silent terminal recording: Phronesis blocks a commit because the code changed after its tests passed. The tests then fail, the agent fixes the bug, and the commit is allowed.">
+      <source src="./assets/demo.mp4" type="video/mp4">
+    </video>
+  </section>
+
   <!-- ─── EIGHT SURFACES ─── -->
   <section class="surfaces">
     <div class="label" style="margin-bottom: 0.6rem;">Eight surfaces — one rule format</div>

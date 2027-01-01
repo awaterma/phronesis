@@ -1,5 +1,7 @@
 # Tutorials
 
+**Just want to see it?** The [demos](../../examples/demos/README.md) show Phronesis stopping an untested commit, a deleted test and a changed migration, each in under a minute.
+
 First successful setup and end-to-end examples: follow these in order and you end with a working, governed session.
 
 1. **Your first governed session** — [First governed session](first-governed-session.md): use TDD to finish a small Rust task, observe a real policy refusal, recover with a compliant implementation, and run the unchanged tests green. An optional refactor shows how to select relevant tests from changed code using the graph.

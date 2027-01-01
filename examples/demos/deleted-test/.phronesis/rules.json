@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "id": "keep-the-tests",
+      "phase": "pre",
+      "priority": 10,
+      "when": [{ "change_under": ["tests", "deleted"] }],
+      "then": { "block": "This commit deletes a file under tests/. Fix the code, or ask a person to remove the test." }
+    }
+  ]
+}
