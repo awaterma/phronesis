@@ -20,7 +20,7 @@ ask() {
   out="$(printf '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" |
     "$PHR" pre-check 2>&1)" || code=$?
   # Other starter rules may also comment on a commit; show this pack's part.
-  out="$(grep -E 'work hours now|release freeze' <<<"$out" | head -n 1 || true)"
+  out="$(grep -E 'Commits and pushes are not|prefers not to have|[Rr]elease freeze' <<<"$out" | head -n 1 || true)"
   case "$code" in
     2) echo "  $1 -> blocked" ;;
     0 | 1) echo "  $1 -> allowed" ;;
@@ -29,21 +29,31 @@ ask() {
   if [ -n "$out" ]; then echo "      $out"; fi
 }
 
-echo "1. Work hours, set to block"
-calendar "\"work_hours\":{\"days\":$ALL,\"start\":\"00:00\",\"end\":\"24:00\"}"
+# Work hours that cover every minute, so the demo reads the same at any time.
+HOURS="\"work_hours\":{\"days\":$ALL,\"start\":\"00:00\",\"end\":\"24:00\"}"
+TODAY="\"days_off\":{\"$(date -u +%F)\":\"Made-up day off\"}"
+
+echo "1. Commits allowed only outside work hours, and it is work hours"
+calendar "$HOURS,\"allow_commits\":\"outside_work_hours\""
 ask "git commit -m demo"
 ask "git status"
 
-echo "2. Work hours, set to warn"
-calendar "\"work_hours\":{\"days\":$ALL,\"start\":\"00:00\",\"end\":\"24:00\"},\"during_work_hours\":\"warn\""
+echo "2. The same, set to warn"
+calendar "$HOURS,\"allow_commits\":\"outside_work_hours\",\"when_not_allowed\":\"warn\""
 ask "git commit -m demo"
 
-echo "3. The same hours on a day off"
-calendar "\"work_hours\":{\"days\":$ALL,\"start\":\"00:00\",\"end\":\"24:00\"},\"personal_vacation\":{\"$(date -u +%F)\":\"Made-up trip\"}"
+echo "3. Commits allowed only during work hours, and it is work hours"
+calendar "$HOURS,\"allow_commits\":\"during_work_hours\""
 ask "git commit -m demo"
 
-echo "4. Release freeze"
-calendar "\"work_hours\":{\"days\":[],\"start\":\"09:00\",\"end\":\"17:00\"},\"release_freeze\":[{\"days\":$ALL,\"start\":\"00:00\",\"end\":\"24:00\"}]"
+echo "4. A day off has no work hours: open all day in one mode, closed in the other"
+calendar "$HOURS,\"allow_commits\":\"outside_work_hours\",$TODAY"
+ask "git commit -m demo"
+calendar "$HOURS,\"allow_commits\":\"during_work_hours\",$TODAY"
+ask "git commit -m demo"
+
+echo "5. Release freeze"
+calendar "\"allow_commits\":\"anytime\",\"release_freeze\":[{\"days\":$ALL,\"start\":\"00:00\",\"end\":\"24:00\"}]"
 ask "cargo publish"
 ask "git push origin v1.2.3"
 ask "git push origin my-topic"

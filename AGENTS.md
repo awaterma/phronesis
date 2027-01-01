@@ -283,9 +283,9 @@ value, and allowed values. Valid verbs and phases live in `ACTION_VERBS` /
 | `no_direct_test(?fn)` | No direct `tested_by` edge in the graph |
 | `no_test_evidence(?fn)` | Fresh graph, no test path or current observed hit for a production function. Computed on demand for hooks and audit. |
 | `function_returns_result_string(?file, ?fn)` | Rust AST: return type is `Result<_, String>` |
-| `work_hours_now(?action, ?window)` | Present in the work hours of `.phronesis/work-calendar.json`; `?action` is `block` or `warn` |
-| `release_freeze_now(?action, ?window)` | The same for a `release_freeze` window of that file |
-| `work_calendar_day_off(?date, ?kind, ?label)` | Today is a listed day off; `?kind` is `company` or `personal` |
+| `commits_closed_now(?action, ?reason)` | Present when `allow_commits` in `.phronesis/work-calendar.json` does not allow a commit now; `?action` is `block` or `warn` |
+| `release_freeze_now(?action, ?window)` | Present in a `release_freeze` window of that file |
+| `work_calendar_day_off(?date, ?kind, ?label)` | Today is a listed day off; `?kind` is `holiday` or `day_off` |
 | `work_calendar_status(?status)` | `current`, or `unconfigured_year` when `holiday_years` lacks this year. Absent without a calendar |
 
 Project-defined predicates can be emitted by sandboxed Rhai providers under
@@ -330,7 +330,7 @@ what changed on disk rather than what a tool call said: `changed_path`,
 | `java` | No lexical starter rules; selecting it installs runner/toolchain metadata and enables the structural graph's Java support |
 | `go` | Bundled from `packs/go/rules.json`: a structural dot-import rule |
 | `guard` | Opt-in, not part of `base`. Five rules protecting Phronesis's own governance files: block writing or committing a protected path, block a shell command that writes `.phronesis`/`.claude`/`phr-mcp` state, warn on a path outside the project, warn on an untested commit. Scaffolds `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`) — see diff-anchored governance below. |
-| `chronology` | Opt-in, not part of `base`. Holds `git commit` and `git push` during the work hours in `.phronesis/work-calendar.json`, or only warns if the calendar says so; days off count as the person's own time. An optional `release_freeze` holds release commands in the windows it lists, such as Friday afternoons. See the [guide](docs/guides/chronology.md). |
+| `chronology` | Opt-in, not part of `base`. Allows `git commit` and `git push` only during the work hours in `.phronesis/work-calendar.json`, or only outside them, and blocks or warns at other times. A day off has no work hours. An optional `release_freeze` holds release commands in the windows it lists, such as Friday afternoons. See the [guide](docs/guides/chronology.md). |
 | `confidence` | Confidence-band gate over grounded build/test/known-bug signals; ships advisory gate rules over a governed `git commit` |
 | `journey` | Ships no starter rules; scaffolds `.phronesis/journey.json` for project-defined cross-call taggers |
 | `structural` (alias `graph`) | Warns about import cycles and risky calls in production functions with no available test evidence |

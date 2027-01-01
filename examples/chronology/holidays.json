@@ -6,14 +6,14 @@
     "start": "09:00",
     "end": "17:00"
   },
+  "allow_commits": "during_work_hours",
   "holiday_years": [2030],
-  "company_holidays": {
+  "holidays": {
     "2030-03-14": "Founders' Day",
-    "2030-10-11": "Company picnic"
+    "2030-10-11": "Team picnic"
   },
-  "personal_vacation": {
-    "2030-06-24": "Hiking trip",
-    "2030-06-25": "Hiking trip",
-    "2030-06-26": "Hiking trip"
+  "days_off": {
+    "2030-06-24": "Office move",
+    "2030-06-25": "Office move"
   }
 }

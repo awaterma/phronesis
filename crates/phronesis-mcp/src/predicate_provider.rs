@@ -108,7 +108,7 @@ const RESERVED_EXACT: &[&str] = &[
     "business_hours_local",
     "work_calendar_day_off",
     "work_calendar_status",
-    "work_hours_now",
+    "commits_closed_now",
     "release_freeze_now",
     "weekday_local",
     "hour_local",

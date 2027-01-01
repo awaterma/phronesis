@@ -1,10 +1,10 @@
-# Keep commits to your own time
+# Choose when commits are allowed
 
-The `chronology` pack is for a project you work on around a job. You say which
-hours belong to the job; evenings, weekends, holidays and vacation days are
-yours. During work hours Phronesis holds `git commit` and `git push`, or only
-reminds you, whichever the project chooses. It can also keep releases out of
-times you pick, such as Friday afternoons.
+The `chronology` pack gives a project a schedule. You set its work hours, then
+choose whether `git commit` and `git push` are allowed only during those hours
+or only outside them. At other times Phronesis blocks them, or only reminds
+you. The pack can also keep releases out of times you pick, such as Friday
+afternoons.
 
 It is opt-in and not part of `base`:
 
@@ -19,45 +19,60 @@ keeps the rules already in the file:
 phr-mcp init --rules-only --packs chronology
 ```
 
-## Set your hours
+## Set the schedule
 
 `init` creates `.phronesis/work-calendar.json` with work hours of Monday to
-Friday, 09:00 to 17:00, on your machine's clock. Edit it to fit. This example
-is made up:
+Friday, 09:00 to 17:00, on your machine's clock, and allows commits outside
+them. Edit it to fit. This made-up project allows commits only while its team
+is there:
 
 ```json
 {
   "version": 1,
   "timezone": "Europe/Lisbon",
   "work_hours": {"days": ["Tue", "Wed", "Thu"], "start": "10:30", "end": "15:30"},
-  "during_work_hours": "block",
+  "allow_commits": "during_work_hours",
+  "when_not_allowed": "block",
   "holiday_years": [2030],
-  "company_holidays": {"2030-04-09": "Founders' Day"},
-  "personal_vacation": {"2030-07-02": "Beach", "2030-07-03": "Beach"}
+  "holidays": {"2030-04-09": "Founders' Day"},
+  "days_off": {"2030-07-02": "Office move", "2030-07-03": "Office move"}
 }
 ```
 
-With this calendar, a commit at 11:00 in Lisbon on an ordinary Tuesday is
-blocked. The same commit goes through at 15:30, on a Friday, on April 9 and
-on July 2.
+With this calendar, a commit at 11:00 in Lisbon on an ordinary Tuesday goes
+through. The same commit is blocked at 15:30, on a Friday, on April 9 and on
+July 2. With `"allow_commits": "outside_work_hours"` each of those answers is
+the other way around.
 
 | Field | Meaning | If left out |
 |-------|---------|-------------|
 | `version` | Always `1` | required |
 | `timezone` | An IANA name such as `Europe/Lisbon`, or `local` for the machine's clock | required |
-| `work_hours` | `days`, `start` and `end`. Times are `HH:MM`; `end` is the first minute that is yours, and can be `24:00` | Monday to Friday, 09:00 to 17:00 |
-| `during_work_hours` | `block`, or `warn` for a reminder that lets the command through | `block` |
+| `work_hours` | `days`, `start` and `end`. Times are `HH:MM`; `end` is the first minute after work hours, and can be `24:00` | Monday to Friday, 09:00 to 17:00 |
+| `allow_commits` | `during_work_hours`, `outside_work_hours` or `anytime` | `outside_work_hours` |
+| `when_not_allowed` | `block`, or `warn` for a reminder that lets the command through | `block` |
 | `release_freeze` | A list of windows, each with `days`, `start` and `end` | none |
 | `during_release_freeze` | `block` or `warn` | `block` |
-| `company_holidays` | Dates (`YYYY-MM-DD`) and labels | none |
-| `holiday_years` | The years `company_holidays` covers. In any other year, a commit gets a reminder to update the list | none, and no reminder |
-| `personal_vacation` | Dates and labels, in any year | none |
-| `source_url` | Where the company list came from. Phronesis does not open it | none |
+| `holidays` | Dates (`YYYY-MM-DD`) and labels | none |
+| `holiday_years` | The years `holidays` covers. In any other year, a commit gets a reminder to update the list | none, and no reminder |
+| `days_off` | Other dates and labels, in any year | none |
+| `source_url` | Where the holiday list came from. Phronesis does not open it | none |
 
-Only the dates you list are days off. Nothing is inferred from public
-holidays or from last year, and no network lookup happens.
+### Days off
 
-Ready-to-copy calendars for five situations, and a short demo, are in
+A date in `holidays` or `days_off` has no work hours:
+
+| `allow_commits` | On a day off |
+|-----------------|--------------|
+| `outside_work_hours` | Commits are allowed all day |
+| `during_work_hours` | Commits are closed all day |
+| `anytime` | Commits are allowed, as on any day |
+
+A weekday missing from `work_hours.days` works the same way. Only the dates
+you list are days off. Nothing is inferred from public holidays or from last
+year, and no network lookup happens.
+
+Ready-to-copy calendars for six situations, and a short demo, are in
 [`examples/chronology`](../../examples/chronology/README.md).
 
 ## No releases on Friday afternoon
@@ -69,7 +84,7 @@ you fill it in:
 {
   "version": 1,
   "timezone": "Europe/Berlin",
-  "work_hours": {"days": [], "start": "09:00", "end": "17:00"},
+  "allow_commits": "anytime",
   "release_freeze": [
     {"days": ["Fri"], "start": "12:00", "end": "24:00"},
     {"days": ["Sat", "Sun"], "start": "00:00", "end": "24:00"}
@@ -77,8 +92,8 @@ you fill it in:
 }
 ```
 
-The empty `days` in `work_hours` turns the work hours off, so here ordinary
-commits and pushes are never held. Days off do not lift a freeze.
+With `"allow_commits": "anytime"`, ordinary commits and pushes are never held
+here. Days off do not lift a freeze.
 
 These commands count as a release:
 
@@ -128,28 +143,31 @@ itself: rerun it when the window has passed.
 
 | Rule | Level | When it fires |
 |------|-------|---------------|
-| `chronology-hold-commit` | block | `git commit` or `git push` in work hours, with `"during_work_hours": "block"` |
-| `chronology-remind-commit` | warn | the same, with `"during_work_hours": "warn"` |
+| `chronology-hold-commit` | block | `git commit` or `git push` at a time `allow_commits` does not allow |
+| `chronology-remind-commit` | warn | the same, with `"when_not_allowed": "warn"` |
 | `chronology-hold-release` | block | a release command in a `release_freeze` window |
 | `chronology-remind-release` | warn | the same, with `"during_release_freeze": "warn"` |
 | `chronology-holidays-out-of-date` | warn | `git commit` or `git push` in a year missing from `holiday_years` |
 
 Your own rules can use the same facts:
 
-- `work_hours_now(?action, ?window)` is present only in work hours. `?action`
-  is `block` or `warn`, and `?window` reads like `10:30-15:30 Europe/Lisbon`.
-- `release_freeze_now(?action, ?window)` is the same for a release freeze.
+- `commits_closed_now(?action, ?reason)` is present only when `allow_commits`
+  does not allow a commit. `?action` is `block` or `warn`, and `?reason` says
+  which hours apply.
+- `release_freeze_now(?action, ?window)` is present in a release freeze.
+  `?window` reads like `Fri 12:00-24:00 Europe/Berlin`.
 - `work_calendar_day_off(?date, ?kind, ?label)` is present on a listed day;
-  `?kind` is `company` or `personal`.
+  `?kind` is `holiday` or `day_off`.
 - `work_calendar_status(?status)` is `current` or `unconfigured_year`.
 - `business_hours_local`, `weekday_local` and `hour_local` follow the calendar
-  when there is one, so existing rules that use them pick up your hours, time
-  zone and days off.
+  when there is one, so existing rules that use them pick up its hours, time
+  zone and days off. `business_hours_local` means work hours, whichever way
+  `allow_commits` is set.
 
 ## Your dates stay on your machine
 
 `init` adds `.phronesis/*` to `.gitignore` and makes no exception for
-`work-calendar.json`, because it says when you are away. Check `git status`
+`work-calendar.json`, because it can say when someone is away. Check `git status`
 if your project tracks `.phronesis/` some other way. In a clone without the
 file, the `chronology` rules do nothing.
 

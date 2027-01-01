@@ -1,5 +1,5 @@
 //! The opt-in `chronology` pack: `phr-mcp init --packs chronology` writes rules and
-//! a work calendar that keep commits and pushes to the person's own hours.
+//! a work calendar that allow commits only during set hours or only outside them.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -52,13 +52,14 @@ impl Project {
         self.dir.path().join(".phronesis/work-calendar.json")
     }
 
-    /// Work all day, every day, so the result does not depend on when the
-    /// test runs.
-    fn always_work(&self, during: &str, vacation: Value) {
-        let calendar = json!({"version":1,"timezone":"UTC","during_work_hours":during,
+    /// Work hours that cover every minute, so the result does not depend on
+    /// when the test runs.
+    fn all_day(&self, allow: &str, otherwise: &str, days_off: Value) {
+        let calendar = json!({"version":1,"timezone":"UTC",
+            "allow_commits":allow,"when_not_allowed":otherwise,
             "work_hours":{"days":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],
                 "start":"00:00","end":"24:00"},
-            "personal_vacation":vacation});
+            "days_off":days_off});
         std::fs::write(self.calendar_path(), calendar.to_string()).unwrap();
     }
 
@@ -81,11 +82,11 @@ impl Project {
 const EVERY_DAY: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /// Today and its neighbors in UTC, so a run across midnight stays covered.
-fn vacation_now() -> Value {
+fn days_off_now() -> Value {
     let today = chrono::Utc::now().date_naive();
     let days = (-1..=1)
         .map(|n| (today + chrono::Duration::days(n)).to_string())
-        .map(|day| (day, json!("Example trip")))
+        .map(|day| (day, json!("Example day")))
         .collect();
     Value::Object(days)
 }
@@ -104,9 +105,9 @@ fn init_writes_a_valid_calendar_and_keeps_an_edited_one() {
     let starter = std::fs::read_to_string(p.calendar_path()).unwrap();
     let (code, out) = p.bash("ls");
     assert_eq!(code, 0, "the starter calendar must load: {out}");
-    assert!(starter.contains(r#""during_work_hours": "block""#));
+    assert!(starter.contains(r#""allow_commits": "outside_work_hours""#));
 
-    p.always_work("warn", json!({}));
+    p.all_day("outside_work_hours", "warn", json!({}));
     let edited = std::fs::read_to_string(p.calendar_path()).unwrap();
     let (code, out) = p.phr(&["init", "--rules-only", "--packs", "chronology"], "");
     assert_eq!(code, 0, "{out}");
@@ -114,7 +115,7 @@ fn init_writes_a_valid_calendar_and_keeps_an_edited_one() {
 }
 
 #[test]
-fn personal_dates_stay_out_of_git() {
+fn dates_stay_out_of_git() {
     let p = Project::new("chronology");
     let ignore = std::fs::read_to_string(p.dir.path().join(".gitignore")).unwrap();
     assert!(ignore.lines().any(|line| line == ".phronesis/*"));
@@ -122,9 +123,9 @@ fn personal_dates_stay_out_of_git() {
 }
 
 #[test]
-fn work_hours_block_commits_and_pushes_and_nothing_else() {
+fn a_closed_time_blocks_commits_and_pushes_and_nothing_else() {
     let p = Project::new("chronology");
-    p.always_work("block", json!({}));
+    p.all_day("outside_work_hours", "block", json!({}));
     for command in [
         "git commit -m x",
         "git push",
@@ -150,20 +151,34 @@ fn work_hours_block_commits_and_pushes_and_nothing_else() {
 #[test]
 fn a_project_can_choose_a_reminder_instead() {
     let p = Project::new("chronology");
-    p.always_work("warn", json!({}));
+    p.all_day("outside_work_hours", "warn", json!({}));
     let (code, out) = p.bash("git push");
     assert_ne!(code, 2, "{out}");
-    assert!(out.contains("prefers commits and pushes"), "{out}");
+    assert!(
+        out.contains("prefers not to have commits and pushes now"),
+        "{out}"
+    );
 }
 
 #[test]
-fn a_day_off_is_your_own_time() {
+fn each_mode_opens_and_closes_commits() {
     let p = Project::new("chronology");
-    p.always_work("block", vacation_now());
-    // Other packs may still warn about a commit.
-    let (code, out) = p.bash("git commit -m x");
-    assert_ne!(code, 2, "{out}");
-    assert!(!out.contains("work hours"), "{out}");
+    for (allow, days_off, blocked) in [
+        ("outside_work_hours", json!({}), true),
+        ("during_work_hours", json!({}), false),
+        // A day off has no work hours.
+        ("outside_work_hours", days_off_now(), false),
+        ("during_work_hours", days_off_now(), true),
+        ("anytime", json!({}), false),
+        ("anytime", days_off_now(), false),
+    ] {
+        let case = format!("{allow}, days off {days_off}");
+        p.all_day(allow, "block", days_off);
+        // Other packs may still warn about a commit.
+        let (code, out) = p.bash("git commit -m x");
+        assert_eq!(code == 2, blocked, "{case}: {out}");
+        assert_eq!(out.contains("work hours"), blocked, "{case}: {out}");
+    }
 }
 
 #[test]
@@ -179,13 +194,13 @@ fn without_a_calendar_the_rules_stay_quiet() {
 #[test]
 fn codex_follows_the_same_calendar() {
     let p = Project::new("chronology");
-    p.always_work("block", json!({}));
+    p.all_day("outside_work_hours", "block", json!({}));
     let body = p.codex("git commit -m x");
     assert_eq!(
         body["hookSpecificOutput"]["permissionDecision"], "deny",
         "{body}"
     );
-    p.always_work("block", vacation_now());
+    p.all_day("outside_work_hours", "block", days_off_now());
     let body = p.codex("git commit -m x");
     assert_ne!(
         body["hookSpecificOutput"]["permissionDecision"], "deny",
@@ -198,7 +213,7 @@ fn a_release_freeze_holds_releases_but_not_ordinary_work() {
     let p = Project::new("chronology");
     let freeze = |during: &str| {
         let calendar = json!({"version":1,"timezone":"UTC",
-            "work_hours":{"days":[],"start":"09:00","end":"17:00"},
+            "allow_commits":"anytime",
             "release_freeze":[{"days":EVERY_DAY,"start":"00:00","end":"24:00"}],
             "during_release_freeze":during});
         std::fs::write(p.calendar_path(), calendar.to_string()).unwrap();
@@ -263,9 +278,15 @@ fn the_demo_script_shows_each_outcome() {
     ] {
         assert!(text.contains(line), "missing {line:?} in:\n{text}");
     }
-    // Blocked in work hours, then allowed with a reminder and on a day off.
-    assert_eq!(text.matches("git commit -m demo -> blocked").count(), 1);
-    assert_eq!(text.matches("git commit -m demo -> allowed").count(), 2);
+    let commits: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("git commit -m demo -> "))
+        .collect();
+    assert_eq!(
+        commits,
+        ["blocked", "allowed", "allowed", "allowed", "blocked"],
+        "{text}"
+    );
 }
 
 fn check_release(calendar: &std::path::Path, at: Option<&str>) -> (Option<i32>, String) {

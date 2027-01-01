@@ -1,13 +1,13 @@
 //! Opt-in work calendar, `.phronesis/work-calendar.json`.
 //!
-//! It names the hours that belong to a job, the time zone they are in, and
-//! the days off. Every other hour is the person's own. It can also name
-//! windows in which nothing is released. The `chronology` pack reads the
-//! result through `work_hours_now` and `release_freeze_now`.
+//! It sets a project's work hours, time zone and days off, and whether
+//! commits are allowed only during those hours or only outside them. It can
+//! also name windows in which nothing is released. The `chronology` pack
+//! reads the result through `commits_closed_now` and `release_freeze_now`.
 //!
-//! Without the file the machine-clock facts are unchanged and no work-hours
-//! fact is asserted. Only listed dates are days off: a new year never
-//! inherits last year's holidays.
+//! Without the file the machine-clock facts are unchanged and neither fact
+//! is asserted. Only listed dates are days off: a new year never inherits
+//! last year's holidays.
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::Path;
@@ -40,7 +40,7 @@ pub enum CalendarError {
     Hours(String, String),
     #[error("work-calendar.json: invalid ISO date {0}; expected YYYY-MM-DD")]
     Date(String),
-    #[error("work-calendar.json: company holiday {0} is outside holiday_years")]
+    #[error("work-calendar.json: holiday {0} is outside holiday_years")]
     Year(String),
 }
 
@@ -60,6 +60,18 @@ impl Action {
             Self::Warn => "warn",
         }
     }
+}
+
+/// When commits and pushes are allowed. A day off has no work hours, so it is
+/// open all day under `OutsideWorkHours` and closed all day under
+/// `DuringWorkHours`.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AllowCommits {
+    DuringWorkHours,
+    #[default]
+    OutsideWorkHours,
+    Anytime,
 }
 
 /// A time window on each of the listed weekdays.
@@ -97,14 +109,10 @@ impl Window {
         Ok(self.days.contains(&at.weekday()) && (start..end).contains(&minute))
     }
 
-    fn fact(&self, predicate: &'static str, action: Action, timezone: &str) -> ClockFact {
-        ClockFact {
-            predicate,
-            args: vec![
-                action.as_str().to_owned(),
-                format!("{}-{} {timezone}", self.start, self.end),
-            ],
-        }
+    /// The window in words, such as `Mon, Tue 09:00-17:00 Europe/Lisbon`.
+    fn describe(&self, timezone: &str) -> String {
+        let days: Vec<String> = self.days.iter().map(Weekday::to_string).collect();
+        format!("{} {}-{} {timezone}", days.join(", "), self.start, self.end)
     }
 }
 
@@ -147,17 +155,20 @@ struct Calendar {
     #[serde(default = "Window::office_hours")]
     work_hours: Window,
     #[serde(default)]
-    during_work_hours: Action,
+    allow_commits: AllowCommits,
+    #[serde(default)]
+    when_not_allowed: Action,
     #[serde(default)]
     release_freeze: Vec<Window>,
     #[serde(default)]
     during_release_freeze: Action,
     #[serde(default)]
     holiday_years: Vec<i32>,
-    #[serde(default)]
-    company_holidays: BTreeMap<String, String>,
-    #[serde(default)]
-    personal_vacation: BTreeMap<String, String>,
+    // The aliases keep calendars written before the pack existed loading.
+    #[serde(default, alias = "company_holidays")]
+    holidays: BTreeMap<String, String>,
+    #[serde(default, alias = "personal_vacation")]
+    days_off: BTreeMap<String, String>,
     #[serde(default, rename = "source_url")]
     _source_url: Option<String>,
 }
@@ -174,8 +185,8 @@ impl Calendar {
         Ok(serde_json::from_slice(&bytes)?)
     }
 
-    /// The release freeze that applies at `local`, if any. A freeze is about
-    /// the release, not the person, so days off do not lift it. Every window
+    /// The release freeze that applies at `local`, if any. Days off do not
+    /// lift a freeze. Every window
     /// is checked, so an invalid one is reported on any day.
     fn freeze_at(&self, local: NaiveDateTime) -> Result<Option<&Window>, CalendarError> {
         let mut frozen = None;
@@ -185,6 +196,26 @@ impl Calendar {
             }
         }
         Ok(frozen)
+    }
+
+    /// Why commits are not allowed at a time that is `in_hours` or not, on a
+    /// listed day off or not. `None` when they are allowed.
+    fn commits_closed(&self, in_hours: bool, day_off: bool) -> Option<String> {
+        let working = in_hours && !day_off;
+        let allowed = match self.allow_commits {
+            AllowCommits::Anytime => return None,
+            AllowCommits::OutsideWorkHours if working => "outside",
+            AllowCommits::DuringWorkHours if !working => "during",
+            _ => return None,
+        };
+        let mut reason = format!("allowed only {allowed} work hours");
+        if !self.work_hours.days.is_empty() {
+            reason += &format!(", {}", self.work_hours.describe(&self.timezone));
+        }
+        if day_off {
+            reason += "; today is a day off";
+        }
+        Some(reason)
     }
 
     /// The first minute after `local` with no freeze, looking a week ahead.
@@ -213,17 +244,14 @@ impl Calendar {
                     .map_err(|_| CalendarError::Timezone(self.timezone.clone()))?,
             )
         };
-        for (dates, company) in [
-            (&self.company_holidays, true),
-            (&self.personal_vacation, false),
-        ] {
+        for (dates, in_listed_years) in [(&self.holidays, true), (&self.days_off, false)] {
             for text in dates.keys() {
                 let date = NaiveDate::parse_from_str(text, "%Y-%m-%d")
                     .map_err(|_| CalendarError::Date(text.clone()))?;
                 if date.format("%Y-%m-%d").to_string() != *text {
                     return Err(CalendarError::Date(text.clone()));
                 }
-                if company && !self.holiday_years.contains(&date.year()) {
+                if in_listed_years && !self.holiday_years.contains(&date.year()) {
                     return Err(CalendarError::Year(text.clone()));
                 }
             }
@@ -251,15 +279,10 @@ pub fn facts_at(root: &Path, now: DateTime<Utc>) -> Result<Vec<ClockFact>, Calen
     let in_hours = calendar.work_hours.contains(local)?;
     let date = local.format("%Y-%m-%d").to_string();
     let day_off = calendar
-        .company_holidays
+        .holidays
         .get(&date)
-        .map(|label| ("company", label))
-        .or_else(|| {
-            calendar
-                .personal_vacation
-                .get(&date)
-                .map(|label| ("personal", label))
-        });
+        .map(|label| ("holiday", label))
+        .or_else(|| calendar.days_off.get(&date).map(|label| ("day_off", label)));
     let working = day_off.is_none() && in_hours;
 
     let mut facts = facts_for(local.weekday(), local.hour());
@@ -268,20 +291,20 @@ pub fn facts_at(root: &Path, now: DateTime<Utc>) -> Result<Vec<ClockFact>, Calen
             fact.args = vec![working.to_string()];
         }
     }
-    if working {
-        facts.push(calendar.work_hours.fact(
-            "work_hours_now",
-            calendar.during_work_hours,
-            &calendar.timezone,
-        ));
+    if let Some(reason) = calendar.commits_closed(in_hours, day_off.is_some()) {
+        facts.push(ClockFact {
+            predicate: "commits_closed_now",
+            args: vec![calendar.when_not_allowed.as_str().to_owned(), reason],
+        });
     }
-    let frozen = calendar.freeze_at(local)?;
-    if let Some(window) = frozen {
-        facts.push(window.fact(
-            "release_freeze_now",
-            calendar.during_release_freeze,
-            &calendar.timezone,
-        ));
+    if let Some(window) = calendar.freeze_at(local)? {
+        facts.push(ClockFact {
+            predicate: "release_freeze_now",
+            args: vec![
+                calendar.during_release_freeze.as_str().to_owned(),
+                window.describe(&calendar.timezone),
+            ],
+        });
     }
     if let Some((kind, label)) = day_off {
         facts.push(ClockFact {
@@ -289,7 +312,7 @@ pub fn facts_at(root: &Path, now: DateTime<Utc>) -> Result<Vec<ClockFact>, Calen
             args: vec![date, kind.to_owned(), label.clone()],
         });
     }
-    // A calendar that lists no company years has no company list to go stale.
+    // A calendar that lists no holiday years has no holiday list to go stale.
     let stale =
         !calendar.holiday_years.is_empty() && !calendar.holiday_years.contains(&local.year());
     facts.push(ClockFact {

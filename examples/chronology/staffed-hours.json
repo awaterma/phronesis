@@ -6,5 +6,6 @@
     "start": "08:30",
     "end": "17:30"
   },
-  "during_work_hours": "block"
+  "allow_commits": "during_work_hours",
+  "when_not_allowed": "block"
 }

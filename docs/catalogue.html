@@ -1699,8 +1699,8 @@
   <div class="rule-content">
     <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">chronology</span></div>
     <h3 class="rule-id">chronology-hold-commit</h3>
-    <p class="rule-summary">This project keeps commits and pushes to the person's own time, and it is work hours now (?window). Keep the change in the working tree and commit it later. Do not work around this; the hours and days off are in .phronesis/work-calendar.json, and changing them is the person's call.</p>
-    <div class="rule-body"><code>bash_command_code_matches + work_hours_now</code></div>
+    <p class="rule-summary">Commits and pushes are not allowed now (?reason). Keep the change in the working tree and commit it when they are. Do not work around this; the schedule is in .phronesis/work-calendar.json, and changing it is the person's call.</p>
+    <div class="rule-body"><code>bash_command_code_matches + commits_closed_now</code></div>
   </div>
 </article>
 <article class="rule" data-level="warn" id="chronology-remind-commit">
@@ -1708,8 +1708,8 @@
   <div class="rule-content">
     <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">chronology</span></div>
     <h3 class="rule-id">chronology-remind-commit</h3>
-    <p class="rule-summary">It is work hours now (?window), and this project prefers commits and pushes in the person's own time.</p>
-    <div class="rule-body"><code>bash_command_code_matches + work_hours_now</code></div>
+    <p class="rule-summary">This project prefers not to have commits and pushes now (?reason).</p>
+    <div class="rule-body"><code>bash_command_code_matches + commits_closed_now</code></div>
   </div>
 </article>
 <article class="rule" data-level="block" id="chronology-hold-release">
@@ -1735,7 +1735,7 @@
   <div class="rule-content">
     <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">chronology</span></div>
     <h3 class="rule-id">chronology-holidays-out-of-date</h3>
-    <p class="rule-summary">`holiday_years` in .phronesis/work-calendar.json does not include this year, so no company holidays are known for it. Ask the person to add them.</p>
+    <p class="rule-summary">`holiday_years` in .phronesis/work-calendar.json does not include this year, so no holidays are known for it. Ask the person to add them.</p>
     <div class="rule-body"><code>bash_command_code_matches + work_calendar_status</code></div>
   </div>
 </article>

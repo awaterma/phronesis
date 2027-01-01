@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use phronesis_mcp::work_calendar::facts_at;
 use serde_json::{Value, json};
-/// A made-up company calendar.
+/// A made-up holiday calendar, in the field names older calendars use.
 fn calendar() -> Value {
     json!({"version":1,"timezone":"America/New_York","holiday_years":[2026],
         "company_holidays":{"2026-01-14":"Winter Day","2026-04-08":"Founders' Day",
@@ -89,7 +89,8 @@ fn missing_calendar_preserves_existing_local_clock_behavior() {
 fn invalid_calendar_fails_closed_instead_of_granting_exemptions() {
     for (key, value) in [
         ("version", json!(2)),
-        ("during_work_hours", json!("maybe")),
+        ("allow_commits", json!("sometimes")),
+        ("when_not_allowed", json!("maybe")),
         (
             "work_hours",
             json!({"days":["Mon"],"start":"9am","end":"17:00"}),
@@ -131,7 +132,7 @@ fn calendar_reports_date_off_reason_and_unconfigured_year() {
     let facts =
         facts_at(dir.path(), "2026-11-19T22:00:00Z".parse().expect("instant")).expect("facts");
     assert!(facts.iter().any(|f| f.predicate == "work_calendar_day_off"
-        && f.args == ["2026-11-19", "company", "Harvest Day"]));
+        && f.args == ["2026-11-19", "holiday", "Harvest Day"]));
     let facts =
         facts_at(dir.path(), "2027-11-25T17:00:00Z".parse().expect("instant")).expect("facts");
     assert!(
@@ -235,7 +236,12 @@ fn malformed_calendar_can_be_repaired_but_not_bypassed_by_other_edit() {
 #[cfg(feature = "rhai")]
 #[test]
 fn calendar_facts_cannot_be_forged_by_predicate_providers() {
-    for name in ["work_calendar_day_off", "work_calendar_status"] {
+    for name in [
+        "work_calendar_day_off",
+        "work_calendar_status",
+        "commits_closed_now",
+        "release_freeze_now",
+    ] {
         assert!(phronesis_mcp::predicate_provider::reserved_predicates().is_reserved(name));
     }
 }
@@ -329,7 +335,7 @@ fn future_vacation_leap_day_overlap_and_date_boundary() {
     let f = facts_at(dir.path(), "2026-11-20T04:59:59Z".parse().expect("instant")).expect("facts");
     assert!(f.iter().any(|f| f.predicate == "work_calendar_day_off"
         && f.args[0] == "2026-11-19"
-        && f.args[1] == "company"));
+        && f.args[1] == "holiday"));
     for at in [
         "2026-03-08T06:59:59Z",
         "2026-03-08T07:00:00Z",
@@ -357,53 +363,82 @@ fn external_calendar_symlink_does_not_grant_repair_exception() {
     assert_eq!(out.status.code(), Some(2));
 }
 
-fn window(config: &Value, at: &str) -> Option<Vec<String>> {
+fn closed(config: &Value, at: &str) -> Option<Vec<String>> {
     let dir = root(config);
     facts_at(dir.path(), at.parse().expect("instant"))
         .expect("valid calendar")
         .into_iter()
-        .find(|f| f.predicate == "work_hours_now")
+        .find(|f| f.predicate == "commits_closed_now")
         .map(|f| f.args)
 }
 
 #[test]
-fn own_days_hours_and_zone_decide_what_is_work() {
-    // A made-up part-time week, Tuesday to Thursday, 10:30 to 15:15.
-    let config = json!({"version":1,"timezone":"Europe/Lisbon","during_work_hours":"warn",
-        "work_hours":{"days":["Tue","Wed","Thu"],"start":"10:30","end":"15:15"}});
+fn each_mode_is_the_reverse_of_the_other() {
+    // A made-up week, Tuesday to Thursday, 10:30 to 15:15, closed December 2.
+    let mut config = json!({"version":1,"timezone":"Europe/Lisbon","when_not_allowed":"warn",
+        "work_hours":{"days":["Tue","Wed","Thu"],"start":"10:30","end":"15:15"},
+        "days_off":{"2026-12-02":"Office move"}});
+    let hours = "work hours, Tue, Wed, Thu 10:30-15:15 Europe/Lisbon";
     // Lisbon is on UTC in winter.
-    for (at, working) in [
-        ("2026-12-01T10:29:59Z", false),
-        ("2026-12-01T10:30:00Z", true),
-        ("2026-12-01T15:14:59Z", true),
-        ("2026-12-01T15:15:00Z", false),
-        ("2026-11-30T12:00:00Z", false),
-        ("2026-12-04T12:00:00Z", false),
+    for (at, working, note) in [
+        ("2026-12-01T10:29:59Z", false, ""),
+        ("2026-12-01T10:30:00Z", true, ""),
+        ("2026-12-01T15:14:59Z", true, ""),
+        ("2026-12-01T15:15:00Z", false, ""),
+        ("2026-11-30T12:00:00Z", false, ""),
+        ("2026-12-02T12:00:00Z", false, "; today is a day off"),
+        ("2026-12-04T12:00:00Z", false, ""),
     ] {
-        let expected =
-            working.then(|| vec!["warn".to_string(), "10:30-15:15 Europe/Lisbon".to_string()]);
-        assert_eq!(window(&config, at), expected, "{at}");
+        let fact = |word: &str| {
+            vec![
+                "warn".to_string(),
+                format!("allowed only {word} {hours}{note}"),
+            ]
+        };
+        config["allow_commits"] = json!("outside_work_hours");
+        assert_eq!(
+            closed(&config, at),
+            working.then(|| fact("outside")),
+            "{at}"
+        );
+        config["allow_commits"] = json!("during_work_hours");
+        assert_eq!(
+            closed(&config, at),
+            (!working).then(|| fact("during")),
+            "{at}"
+        );
+        config["allow_commits"] = json!("anytime");
+        assert_eq!(closed(&config, at), None, "{at}");
+    }
+}
+
+/// `calendar()` has the older field names and no `allow_commits`.
+#[test]
+fn an_older_calendar_still_allows_commits_outside_work_hours() {
+    let mut config = calendar();
+    config["personal_vacation"] = json!({"2026-11-24":"Day off"});
+    assert!(closed(&config, "2026-11-25T17:00:00Z").is_some());
+    for at in [
+        "2026-11-25T23:00:00Z",
+        "2026-11-19T17:00:00Z",
+        "2026-11-24T17:00:00Z",
+    ] {
+        assert_eq!(closed(&config, at), None, "{at}");
     }
 }
 
 #[test]
-fn a_day_off_has_no_work_hours() {
-    assert!(window(&calendar(), "2026-11-25T17:00:00Z").is_some());
-    assert!(window(&calendar(), "2026-11-19T17:00:00Z").is_none());
-}
-
-#[test]
-fn without_a_calendar_no_work_hours_are_asserted() {
+fn without_a_calendar_commits_are_never_closed() {
     let dir = tempfile::tempdir().expect("fixture");
     for hour in 0..24 {
         let at = format!("2026-12-02T{hour:02}:00:00Z");
         let facts = facts_at(dir.path(), at.parse().expect("instant")).expect("facts");
-        assert!(facts.iter().all(|f| f.predicate != "work_hours_now"));
+        assert!(facts.iter().all(|f| f.predicate != "commits_closed_now"));
     }
 }
 
 #[test]
-fn no_company_years_means_no_stale_year_warning() {
+fn no_holiday_years_means_no_stale_year_warning() {
     let dir = root(&json!({"version":1,"timezone":"local"}));
     let facts =
         facts_at(dir.path(), "2031-03-04T12:00:00Z".parse().expect("instant")).expect("facts");
@@ -432,27 +467,25 @@ fn has(config: &Value, predicate: &str, at: &str) -> bool {
 /// What `examples/chronology/README.md` says about each calendar.
 #[test]
 fn the_example_calendars_do_what_their_readme_says() {
-    for (name, at, working) in [
+    for (name, at, open) in [
         // Wednesday, one minute each side of 17:30 in Chicago (UTC-5).
-        ("evening-project.json", "2030-06-12T22:29:00Z", true),
-        ("evening-project.json", "2030-06-12T22:30:00Z", false),
-        ("evening-project.json", "2030-06-15T18:00:00Z", false),
-        // Lisbon is UTC+1 in June; Monday is not a client day.
-        ("client-days.json", "2030-06-11T09:00:00Z", true),
-        ("client-days.json", "2030-06-10T09:00:00Z", false),
+        ("staffed-hours.json", "2030-06-12T22:29:00Z", true),
+        ("staffed-hours.json", "2030-06-12T22:30:00Z", false),
+        ("staffed-hours.json", "2030-06-15T18:00:00Z", false),
+        // Lisbon is UTC+1 in June.
+        ("evenings-only.json", "2030-06-12T16:59:00Z", false),
+        ("evenings-only.json", "2030-06-12T17:00:00Z", true),
+        ("outside-opening-hours.json", "2030-06-11T09:00:00Z", false),
+        ("outside-opening-hours.json", "2030-06-10T09:00:00Z", true),
         // 17:00 UTC: 18:00 in Lisbon, 13:00 in Toronto.
         ("two-zones-lisbon.json", "2030-06-12T17:00:00Z", false),
         ("two-zones-toronto.json", "2030-06-12T17:00:00Z", true),
         // Noon in Sydney (UTC+10), Tuesday June 25 and a week later.
-        ("days-off.json", "2030-06-25T02:00:00Z", false),
-        ("days-off.json", "2030-07-02T02:00:00Z", true),
-        ("no-friday-releases.json", "2030-06-12T10:00:00Z", false),
+        ("holidays.json", "2030-06-25T02:00:00Z", false),
+        ("holidays.json", "2030-07-02T02:00:00Z", true),
+        ("no-friday-releases.json", "2030-06-12T10:00:00Z", true),
     ] {
-        assert_eq!(
-            has(&example(name), "work_hours_now", at),
-            working,
-            "{name} {at}"
-        );
+        assert_eq!(closed(&example(name), at).is_none(), open, "{name} {at}");
     }
 }
 
@@ -474,6 +507,6 @@ fn friday_afternoon_freeze_lasts_until_monday() {
 #[test]
 fn a_day_off_does_not_lift_a_release_freeze() {
     let mut config = example("no-friday-releases.json");
-    config["personal_vacation"] = json!({"2030-06-14":"Trip"});
+    config["days_off"] = json!({"2030-06-14":"Trip"});
     assert!(has(&config, "release_freeze_now", "2030-06-14T12:00:00Z"));
 }

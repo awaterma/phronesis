@@ -51,7 +51,8 @@ pub enum Pack {
     /// Opt-in rules and a scope file that protect Phronesis's own files
     /// from the agent it governs (`guard_rules`, `write_guard_scaffold`).
     Guard,
-    /// Opt-in: keep commits and pushes to the hours that are yours.
+    /// Opt-in: allow commits and pushes only during set hours, or only
+    /// outside them (`chronology_rules`, `write_chronology_scaffold`).
     Chronology,
     None,
 }

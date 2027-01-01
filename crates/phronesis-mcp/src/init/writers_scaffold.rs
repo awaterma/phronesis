@@ -482,18 +482,19 @@ const WORK_CALENDAR_JSON: &str = r#"{
   "version": 1,
   "timezone": "local",
   "work_hours": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "start": "09:00", "end": "17:00"},
-  "during_work_hours": "block",
+  "allow_commits": "outside_work_hours",
+  "when_not_allowed": "block",
   "release_freeze": [],
   "during_release_freeze": "block",
   "holiday_years": [],
-  "company_holidays": {},
-  "personal_vacation": {}
+  "holidays": {},
+  "days_off": {}
 }
 "#;
 
 /// Write a starter `.phronesis/work-calendar.json` for the `chronology` pack.
 /// An existing calendar is left alone. The file gets no `.gitignore`
-/// carveout: it holds one person's hours and vacation dates.
+/// carveout: it can hold the dates when someone is away.
 pub(super) fn write_chronology_scaffold(
     root: &Path,
     opts: &InitOpts,
@@ -525,7 +526,7 @@ pub(super) fn write_chronology_scaffold(
         source: e,
     })?;
     report.steps.push(
-        "+ created .phronesis/work-calendar.json (work hours Mon-Fri 09:00-17:00 on this machine's clock; set your own hours, time zone and days off there)"
+        "+ created .phronesis/work-calendar.json (commits allowed outside Mon-Fri 09:00-17:00 on this machine's clock; set allow_commits, hours, time zone and days off there)"
             .to_string(),
     );
     Ok(())

@@ -534,11 +534,11 @@ const RELEASE: &str = concat!(
     r#")"#,
 );
 
-/// The `chronology` pack: commits and pushes wait for the hours that are
-/// yours, and releases stay out of the windows you freeze.
+/// The `chronology` pack: commits and pushes only during a project's work
+/// hours, or only outside them, and no releases in the windows it freezes.
 ///
-/// The hours, time zone, days off and the choice between blocking and
-/// warning live in `.phronesis/work-calendar.json` (`work_calendar.rs`),
+/// That choice, the hours, time zone, days off and whether to block or warn
+/// live in `.phronesis/work-calendar.json` (`work_calendar.rs`),
 /// which `write_chronology_scaffold` creates. Without that file no rule fires.
 pub(super) fn chronology_rules() -> Value {
     json!({
@@ -549,9 +549,9 @@ pub(super) fn chronology_rules() -> Value {
                 "priority": 10,
                 "when": [
                     {"bash_command_code_matches": COMMIT_OR_PUSH},
-                    {"work_hours_now": ["block", "?window"]}
+                    {"commits_closed_now": ["block", "?reason"]}
                 ],
-                "then": {"block": "This project keeps commits and pushes to the person's own time, and it is work hours now (?window). Keep the change in the working tree and commit it later. Do not work around this; the hours and days off are in .phronesis/work-calendar.json, and changing them is the person's call."}
+                "then": {"block": "Commits and pushes are not allowed now (?reason). Keep the change in the working tree and commit it when they are. Do not work around this; the schedule is in .phronesis/work-calendar.json, and changing it is the person's call."}
             },
             {
                 "id": "chronology-remind-commit",
@@ -559,9 +559,9 @@ pub(super) fn chronology_rules() -> Value {
                 "priority": 10,
                 "when": [
                     {"bash_command_code_matches": COMMIT_OR_PUSH},
-                    {"work_hours_now": ["warn", "?window"]}
+                    {"commits_closed_now": ["warn", "?reason"]}
                 ],
-                "then": {"warn": "It is work hours now (?window), and this project prefers commits and pushes in the person's own time."}
+                "then": {"warn": "This project prefers not to have commits and pushes now (?reason)."}
             },
             {
                 "id": "chronology-hold-release",
@@ -591,7 +591,7 @@ pub(super) fn chronology_rules() -> Value {
                     {"bash_command_code_matches": COMMIT_OR_PUSH},
                     {"work_calendar_status": "unconfigured_year"}
                 ],
-                "then": {"warn": "`holiday_years` in .phronesis/work-calendar.json does not include this year, so no company holidays are known for it. Ask the person to add them."}
+                "then": {"warn": "`holiday_years` in .phronesis/work-calendar.json does not include this year, so no holidays are known for it. Ask the person to add them."}
             }
         ]
     })

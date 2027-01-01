@@ -8,14 +8,14 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Added
 
-- **Keep commits to your own time, opt-in.** `phr-mcp init --packs chronology`
-  holds `git commit` and `git push` during the work hours in
-  `.phronesis/work-calendar.json`, or only warns if the calendar says so. The
-  calendar sets days, hours, time zone, company holidays and vacation dates,
+- **Choose when commits are allowed, opt-in.** `phr-mcp init --packs chronology`
+  allows `git commit` and `git push` only during the work hours in
+  `.phronesis/work-calendar.json`, or only outside them, and blocks or warns at
+  other times. The calendar also sets the time zone, holidays and days off,
   and `init` keeps it out of Git. An optional `release_freeze` holds release
   commands such as `cargo publish` in the windows it lists, for example Friday
   afternoons, and `phr-mcp chronology check-release` applies the same windows
-  in CI. New predicates: `work_hours_now`, `release_freeze_now`,
+  in CI. New predicates: `commits_closed_now`, `release_freeze_now`,
   `work_calendar_day_off` and `work_calendar_status`. With a calendar,
   `business_hours_local`, `weekday_local` and `hour_local` follow it; without
   one they are unchanged. See the

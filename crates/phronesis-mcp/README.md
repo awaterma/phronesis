@@ -88,9 +88,9 @@ for outcome signals.
   bound definition later disappears, a blocking rule warns instead until it
   is reviewed. Prose, attributes, method/namespace calls, and rules with
   `"binds": false` never bind.
-- **Your own time** — the opt-in `chronology` pack keeps an agent's commits and
-  pushes out of your job's hours, with your own time zone and days off. See
-  the [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md).
+- **A commit schedule** — the opt-in `chronology` pack allows an agent's
+  commits and pushes only during the hours you set, or only outside them, with
+  a time zone and days off. See the [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md).
 - **Wiki decisions** — ADR-style pages in `docs/decisions/` (canonical;
   `.phronesis/wiki/decisions/` is the legacy location) travel with the repo
   and are scored against rules for coverage.
