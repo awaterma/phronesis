@@ -88,6 +88,10 @@ for outcome signals.
   bound definition later disappears, a blocking rule warns instead until it
   is reviewed. Prose, attributes, method/namespace calls, and rules with
   `"binds": false` never bind.
+- **Test-first enforcement** — `phr-mcp init --test-first` turns on an optional
+  rule that blocks a source edit until a new or changed test has been seen to fail. See the
+  [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/test-first.md)
+  for what counts and what it cannot tell.
 - **Wiki decisions** — ADR-style pages in `docs/decisions/` (canonical;
   `.phronesis/wiki/decisions/` is the legacy location) travel with the repo
   and are scored against rules for coverage.
@@ -160,7 +164,9 @@ specialized or hosted tool paths may not traverse local lifecycle hooks.
 
 Codex observes unified shell execution as `Bash`, file edits as `apply_patch`,
 and can expose other local or MCP tools. Phronesis v0.30 governs only `Bash` and
-`apply_patch`; unsupported tools are safe no-ops.
+`apply_patch`; unsupported tools are safe no-ops. A patch may name a file by its
+absolute path: rules see it relative to the project. A patch path that contains
+`..` or leaves the project, also through a symlink, is refused.
 
 The Codex adapter always exits 0 after producing valid JSON. A pre-tool block
 is represented by `hookSpecificOutput.permissionDecision = "deny"`; an

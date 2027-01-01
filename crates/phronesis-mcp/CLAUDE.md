@@ -599,6 +599,14 @@ phr-mcp init --packs rust
 phr-mcp init --packs typescript
 ```
 
+`phr-mcp init --test-first[=block|warn|off]` turns on one optional rule that
+no pack includes. `test-first-edit-needs-red` blocks a source edit until a new
+or changed test has been seen to fail since the last commit that changed
+source; `test-first-commit-needs-red` warns when source changed from the shell
+is committed without one. In an existing project it adds only these rules and
+refreshes the hooks. Evidence: `src/test_first.rs`. Limits: the
+[test-first guide](../../docs/guides/test-first.md).
+
 Language packs are deliberately **not** in `base`. Several of their rules
 match raw substrings gated only by path, so composing every language at
 once produces cross-language false positives — the TypeScript `: any`
@@ -608,6 +616,8 @@ you actually want.
 `init` writes/merges seven files:
 - `.claude/settings.local.json` — hook config (preserves existing permissions/hooks).
   `PreToolUse`/`PostToolUse` keep the `Edit|Write|MultiEdit|Bash` matcher.
+  `PostToolUseFailure` (matcher `Bash`) also runs `post-check`: Claude Code
+  reports a command that exits nonzero there, not on `PostToolUse`.
   `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `SubagentStart`,
   `SubagentStop`, and `Stop` are registered empty-matcher against
   `phr-mcp claude-hook <Event>` — one adapter for the whole lifecycle

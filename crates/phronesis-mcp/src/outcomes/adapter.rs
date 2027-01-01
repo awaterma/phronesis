@@ -47,7 +47,7 @@ impl OutcomeAdapter for ConfigAdapter {
 }
 
 /// First def in the registry that recognizes the command.
-fn matching_def(root: &Path, command: &str) -> Option<CompiledDef> {
+pub(crate) fn matching_def(root: &Path, command: &str) -> Option<CompiledDef> {
     toolchain::registry(root)
         .into_iter()
         .find(|d| d.handles(command))
@@ -198,8 +198,9 @@ fn bug_caught_tags(project_root: &Path, subject: &str, per_test: &[(String, bool
 /// confidence subsystem still owns.
 ///
 /// Behavior matches the pre-fold-in `capture_outcomes`:
-/// - `git commit` settles the open subject and emits no tags (the commit's
-///   post-check doesn't record an outcome — it concludes a unit).
+/// - `git commit` settles the open subject, unless it exited nonzero, and
+///   emits no tags (the commit's post-check doesn't record an outcome — it
+///   concludes a unit).
 /// - Non-handled commands (`ls`, etc.) return `(empty, None)`.
 /// - Confidence not enabled → `(empty, None)` (opt-in guard preserved).
 /// - Handled commands open/reuse a subject, parse the output, return tags
@@ -236,26 +237,38 @@ pub fn extract_from(input: ExtractFromInput<'_>) -> (Vec<String>, Option<String>
     };
 
     if command.contains("git commit") {
-        let _ = subject_mod::settle(project_root);
+        // A commit that failed (a rejecting git hook, say) concludes nothing.
+        if command_exit.is_none_or(|code| code == 0) {
+            let _ = subject_mod::settle(project_root);
+        }
         return (Vec::new(), None);
     }
     if !crate::outcomes::adapter::handles(project_root, command) {
         return (Vec::new(), None);
     }
 
-    let (text, from_file) = if output.trim().is_empty() {
-        match redirect_output(project_root, command, not_before) {
-            Some(text) => (text, true),
-            None => (output.to_string(), false),
-        }
-    } else {
-        (output.to_string(), false)
-    };
+    let (text, from_file) = captured_text(project_root, command, output, not_before);
     let (mut tags, subject) = extract_handled(project_root, command, &text, command_exit);
     if from_file && subject.is_some() && !tags.is_empty() {
         tags.push("outcome:output_from_file".to_string());
     }
     (tags, subject)
+}
+
+/// What a handled command printed: the captured output or, when that is
+/// empty, the file it was redirected to. The flag says it came from a file.
+pub(crate) fn captured_text(
+    project_root: &Path,
+    command: &str,
+    output: &str,
+    not_before: Option<u64>,
+) -> (String, bool) {
+    if output.trim().is_empty()
+        && let Some(text) = redirect_output(project_root, command, not_before)
+    {
+        return (text, true);
+    }
+    (output.to_string(), false)
 }
 
 fn redirect_target_for(project_root: &Path, command: &str) -> Option<String> {

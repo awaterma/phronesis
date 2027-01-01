@@ -515,3 +515,33 @@ pub(super) fn guard_rules() -> Value {
         ]
     })
 }
+
+/// The optional test-first rules (`init --test-first`), which no pack
+/// includes: a source edit waits for a failing test.
+///
+/// The evidence is `test_first.rs`. The edit rule blocks. The commit rule
+/// covers source changed from the shell, where no edit hook runs, and warns:
+/// a formatter or a code generator changes source that way too.
+pub(crate) fn test_first_rules() -> Value {
+    json!({
+        "rules": [
+            {
+                "id": "test-first-edit-needs-red",
+                "phase": "pre",
+                "priority": 40,
+                "when": [{"source_edit_without_red": ["?file", "?why"]}],
+                "then": {"block": "Test first. ?why Add or change a test for the behavior you want, run it and see it fail, then edit ?file. Edits stay open until you commit, so refactor before the commit. If no test can fail for this change, ask the person you work for."}
+            },
+            {
+                "id": "test-first-commit-needs-red",
+                "phase": "pre",
+                "priority": 40,
+                "when": [
+                    {"bash_command_matches": GUARD_COMMIT},
+                    {"source_commit_without_red": ["?file", "?why"]}
+                ],
+                "then": {"warn": "Test first. This commit changes source (?file). ?why"}
+            }
+        ]
+    })
+}

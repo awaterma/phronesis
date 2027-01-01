@@ -57,3 +57,17 @@ review still checks relevant red/green evidence. Hooks do not treat any
 failing test as proof that TDD was followed. Documentation-only changes do
 not trigger the source reminder. Full source-to-test chronology enforcement
 would need additional trustworthy evidence and is not claimed here.
+
+## Update, 2026-12-31
+
+`warn-tdd-before-source-change` now has evidence to go on. It uses
+`source_edit_without_red` with `file_extension_is: rs`, so it warns only while
+no new or changed test has been seen to fail since the last commit that
+changed source, and it covers Rust source outside `src/` too. It replaces the
+path-only match described under Enforcement and remains a warning here. The
+optional rule `phr-mcp init --test-first` turns on blocks on the same evidence.
+
+The statement that hooks do not treat any failing test as proof still holds.
+Phronesis checks that the failing test is new or changed, not that it is about
+the edited code. See [Test-first enforcement](../guides/test-first.md) for what
+counts and what it cannot tell.

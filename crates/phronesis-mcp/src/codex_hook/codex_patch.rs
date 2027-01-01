@@ -7,6 +7,88 @@
 //! This is a lightweight parser, not a general patch engine.
 
 use super::PatchFile;
+use crate::hook::DiskImage;
+use crate::hook_facts::EditedImage;
+
+/// How a patch arrives at a file's new content.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub enum Change {
+    /// `*** Add File:` — the added lines are the file.
+    #[default]
+    Create,
+    /// `*** Update File:`, or the destination of a move from `from`.
+    Update {
+        from: Option<String>,
+        hunks: Vec<Hunk>,
+    },
+    /// `*** Delete File:`, or the source of a move.
+    Remove,
+}
+
+/// One `@@` section: the lines it expects and the lines it leaves.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Hunk {
+    /// Text after `@@`: a line that precedes the change.
+    after: String,
+    old: Vec<String>,
+    new: Vec<String>,
+}
+
+fn apply(text: &str, hunks: &[Hunk]) -> Option<String> {
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let same = |a: &String, b: &String| a.trim_end() == b.trim_end();
+    let mut at = 0;
+    for hunk in hunks {
+        if !hunk.after.is_empty()
+            && let Some(found) = lines[at..].iter().position(|l| l.trim() == hunk.after)
+        {
+            at += found + 1;
+        }
+        let start = if hunk.old.is_empty() {
+            lines.len()
+        } else {
+            at + lines[at..]
+                .windows(hunk.old.len())
+                .position(|w| w.iter().zip(&hunk.old).all(|(a, b)| same(a, b)))?
+        };
+        lines.splice(start..start + hunk.old.len(), hunk.new.iter().cloned());
+        at = start + hunk.new.len();
+    }
+    Some(lines.join("\n") + "\n")
+}
+
+/// The whole file before and after the patch. `read` returns what is on disk.
+pub fn image(file: &PatchFile, read: impl Fn(&str) -> DiskImage) -> EditedImage {
+    let mut image = EditedImage {
+        path: file.path.clone(),
+        old: None,
+        new: String::new(),
+        unmapped: None,
+    };
+    match read(&file.path) {
+        DiskImage::Text(text) => image.old = Some(text),
+        DiskImage::Missing => {}
+        DiskImage::Unmappable(reason) => image.unmapped = Some(reason),
+    }
+    match &file.change {
+        Change::Create => image.new = file.added.clone(),
+        Change::Remove => {}
+        Change::Update { from, hunks } => {
+            let before = match from {
+                Some(from) => match read(from) {
+                    DiskImage::Text(text) => Some(text),
+                    _ => None,
+                },
+                None => image.old.clone(),
+            };
+            match before.and_then(|text| apply(&text, hunks)) {
+                Some(new) => image.new = new,
+                None => image.unmapped = Some("the patch does not apply".to_string()),
+            }
+        }
+    }
+    image
+}
 
 /// Parse a Codex `apply_patch` payload into per-file entries.
 ///
@@ -33,12 +115,29 @@ pub fn parse_patch(input: &str) -> Vec<PatchFile> {
         let trimmed = line.trim_end();
         let stripped = trimmed.trim_start();
         if let Some(marker) = MARKERS.iter().find(|m| stripped.starts_with(*m)) {
+            let update = |from| Change::Update {
+                from,
+                hunks: Vec::new(),
+            };
+            let change = match *marker {
+                "*** Update File:" => update(None),
+                "*** Delete File:" => Change::Remove,
+                "*** Move to:" => update(files.last_mut().map(|source| {
+                    source.change = Change::Remove;
+                    source.path.clone()
+                })),
+                _ => Change::Create,
+            };
             files.push(PatchFile {
                 path: stripped.trim_start_matches(marker).trim().to_string(),
                 added: String::new(),
                 deleted: *marker == "*** Delete File:",
+                change,
             });
         } else if let Some(current) = files.last_mut() {
+            if let Change::Update { hunks, .. } = &mut current.change {
+                record_hunk_line(hunks, line);
+            }
             // Hunk lines added by the patch carry the content rules must
             // see (the file may not exist on disk yet for Add File).
             if let Some(add) = trimmed.strip_prefix('+') {
@@ -52,6 +151,35 @@ pub fn parse_patch(input: &str) -> Vec<PatchFile> {
     }
 
     Vec::new()
+}
+
+fn record_hunk_line(hunks: &mut Vec<Hunk>, line: &str) {
+    if let Some(after) = line.strip_prefix("@@") {
+        hunks.push(Hunk {
+            after: after.trim().to_string(),
+            ..Hunk::default()
+        });
+        return;
+    }
+    if line.starts_with("*** ") {
+        return;
+    }
+    if hunks.is_empty() {
+        hunks.push(Hunk::default());
+    }
+    let Some(hunk) = hunks.last_mut() else {
+        return;
+    };
+    if let Some(added) = line.strip_prefix('+') {
+        hunk.new.push(added.to_string());
+    } else if let Some(removed) = line.strip_prefix('-') {
+        hunk.old.push(removed.to_string());
+    } else {
+        // Context; some senders drop the space from an empty line.
+        let kept = line.strip_prefix(' ').unwrap_or(line);
+        hunk.old.push(kept.to_string());
+        hunk.new.push(kept.to_string());
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -158,5 +286,57 @@ mod tests {
         let input = "*** Update File:   src/foo.rs   \n";
         let files = parse_patch(input);
         assert_eq!(files[0].path, "src/foo.rs");
+    }
+
+    fn patched(patch: &str, disk: &[(&str, &str)]) -> Vec<EditedImage> {
+        parse_patch(patch)
+            .iter()
+            .map(|file| {
+                image(file, |path| {
+                    disk.iter()
+                        .find(|(name, _)| *name == path)
+                        .map_or(DiskImage::Missing, |(_, text)| {
+                            DiskImage::Text(text.to_string())
+                        })
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_update_is_applied_to_the_file_on_disk() {
+        let disk = [("a.rs", "fn a() {\n    1;\n}\nfn b() {\n    1;\n}\n")];
+        let images = patched(
+            "*** Begin Patch\n*** Update File: a.rs\n@@ fn b() {\n-    1;\n+    2;\n }\n*** End Patch\n",
+            &disk,
+        );
+        assert_eq!(images[0].new, "fn a() {\n    1;\n}\nfn b() {\n    2;\n}\n");
+        assert_eq!(images[0].old.as_deref(), Some(disk[0].1));
+        assert!(images[0].unmapped.is_none());
+    }
+
+    #[test]
+    fn a_patch_that_does_not_apply_is_unmapped() {
+        let images = patched(
+            "*** Begin Patch\n*** Update File: a.rs\n@@\n-gone\n+new\n*** End Patch\n",
+            &[("a.rs", "here\n")],
+        );
+        assert!(images[0].unmapped.is_some());
+    }
+
+    #[test]
+    fn a_move_empties_the_source_and_fills_the_destination() {
+        let images = patched(
+            "*** Begin Patch\n*** Update File: a.rs\n*** Move to: b.rs\n@@\n-one\n+two\n*** End Patch\n",
+            &[("a.rs", "one\nrest\n")],
+        );
+        assert_eq!(
+            (images[0].path.as_str(), images[0].new.as_str()),
+            ("a.rs", "")
+        );
+        assert_eq!(
+            (images[1].path.as_str(), images[1].new.as_str()),
+            ("b.rs", "two\nrest\n")
+        );
     }
 }

@@ -1,6 +1,6 @@
-//! The reviewed repository presets remind agents before Rust source edits and
-//! re-inject TDD guidance after recorded source creation/editing. Neither proves
-//! that a test was written first.
+//! The reviewed repository presets warn before a Rust source edit that no new,
+//! failing test precedes, and re-inject TDD guidance after recorded source
+//! creation/editing. The evidence itself is tested in `test_first_rule.rs`.
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -145,4 +145,47 @@ fn documentation_changes_do_not_activate_tdd_capsule() {
 #[test]
 fn writing_tests_activates_capsule_without_production_warning() {
     check_change("Write", "tests/regression.rs", false, true);
+}
+
+#[test]
+fn the_warning_stops_once_a_new_test_has_failed() {
+    let root = project();
+    let git = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(root.path())
+        .status()
+        .unwrap();
+    assert!(git.success());
+    std::fs::create_dir_all(root.path().join("tests")).unwrap();
+    std::fs::write(
+        root.path().join("tests/tax.rs"),
+        "#[test]\nfn five_percent() {\n    assert_eq!(shop::tax(100), 5);\n}\n",
+    )
+    .unwrap();
+    let edit = |rel: &str| {
+        let payload = serde_json::json!({
+            "tool_name": "Write",
+            "tool_input": {"file_path": root.path().join(rel), "content": "pub fn tax() {}\n"}
+        });
+        run(root.path(), &["pre-check"], Some(&payload.to_string()))
+    };
+    let before = edit("src/lib.rs");
+    assert_eq!(before.status.code(), Some(1));
+    let message = String::from_utf8_lossy(&before.stderr).into_owned();
+    assert!(message.contains("No failing test run"), "{message}");
+    let failed = serde_json::json!({
+        "hook_event_name": "PostToolUseFailure",
+        "tool_name": "Bash",
+        "tool_input": {"command": "cargo test"},
+        "error": "Exit code 101\nrunning 1 test\ntest five_percent ... FAILED\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out"
+    });
+    let post = run(root.path(), &["post-check"], Some(&failed.to_string()));
+    assert!(post.status.success());
+    let after = edit("src/lib.rs");
+    assert_eq!(
+        after.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&after.stderr)
+    );
 }

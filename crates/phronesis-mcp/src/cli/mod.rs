@@ -146,6 +146,7 @@ pub(super) async fn run() -> anyhow::Result<()> {
             dry_run,
             rules_only,
             hooks_only,
+            test_first,
         } => handle_init(InitCtx {
             path,
             packs,
@@ -154,6 +155,7 @@ pub(super) async fn run() -> anyhow::Result<()> {
             dry_run,
             rules_only,
             hooks_only,
+            test_first,
         }),
         Command::Install { dry_run } => handle_install(dry_run),
         Command::Uninstall { dry_run } => handle_uninstall(dry_run),
