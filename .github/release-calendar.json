@@ -1,7 +1,7 @@
 {
   "version": 1,
   "timezone": "America/Los_Angeles",
-  "work_hours": {"days": [], "start": "09:00", "end": "17:00"},
+  "allow_commits": "anytime",
   "release_freeze": [
     {"days": ["Fri"], "start": "00:00", "end": "24:00"}
   ]
