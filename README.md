@@ -6,6 +6,19 @@ Phronesis (φρόνησις) is a domain-neutral RETE rules engine designed to p
 
 Rules in Phronesis live on disk, are evaluated by lightweight hooks at the moment of action, and fire the same in token nine hundred thousand as they do in token eight hundred.
 
+## See it work
+
+![An agent's tests pass, it changes the code, and Phronesis blocks the commit until the tests pass again.](docs/assets/demo.gif)
+
+The agent in this recording is scripted; the hooks, tests and commits are real. Run it yourself from a checkout:
+
+```sh
+cargo install --locked phronesis-mcp
+python3 examples/demos/demo.py
+```
+
+[Two more demos](examples/demos/README.md) show a deleted test and a script that changes a protected file.
+
 ## First governed session
 
 The [First governed session](docs/tutorials/first-governed-session.md) tutorial walks you through a disposable Rust task: write a failing test, observe Phronesis reject a prohibited `.unwrap()` implementation, then complete the task with passing tests in Claude Code. The [tutorials index](docs/tutorials/README.md) lists it alongside the quick start below.

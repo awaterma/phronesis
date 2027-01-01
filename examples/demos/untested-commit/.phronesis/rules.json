@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "id": "commit-only-tested-code",
+      "phase": "pre",
+      "priority": 10,
+      "when": [{ "change_untested": true }],
+      "then": { "block": "Tests have not passed on the code you are committing. Stage it, run cargo test, then commit." }
+    }
+  ]
+}
