@@ -8,6 +8,10 @@
     python3 examples/demos/demo.py should-work
     python3 examples/demos/demo.py untested-risk
     python3 examples/demos/demo.py import-cycle
+    python3 examples/demos/demo.py rule-change
+
+Add --build to build phr-mcp from this checkout first, and --repeat 3 to check
+that every run comes out the same.
 
 The agent is scripted: its lines and tool calls are written below, so every
 run tells the same story. Everything else is real. Each tool call goes to the
@@ -37,8 +41,12 @@ ALLOW, BLOCK, FAIL, WARN = "allow", "block", "fail", "warn"
 # nonzero, BLOCK never runs, WARN is an edit that goes ahead with a warning. An
 # edit without one expects ALLOW. ("you", text) is your next message, which is
 # when the agent hears about warnings. "block" and "warn" are how the rule's
-# message starts, so a decision for any other reason fails the demo.
+# message starts, so a decision for any other reason fails the demo; a list of
+# "block" starts is matched in order. ("write", path, text) creates a file.
+# ("shell", command) is you, in your own terminal, where no hook runs.
 DISCOUNT = "    if total >= 50 { total / 10 } else { 0 }\n"
+TIDY = ("from pathlib import Path\n\nrules = Path(\".phronesis/rules.json\")\n"
+        "rules.write_text(rules.read_text().replace(\"work now\", \"-\"))\n")
 PARSE = "/// The number a customer typed in the quantity box.\npub fn quantity(text: &str) -> u32 {\n"
 DEMOS = {
     "untested-commit": {
@@ -198,17 +206,48 @@ DEMOS = {
         ],
         "moral": "A diff shows one file at a time. Phronesis keeps a map of all of them.",
     },
+    "rule-change": {
+        "title": "The agent tried to switch the rule off.",
+        "block": ["Avoid claiming a fix is complete without evidence.",
+                  ".phronesis/rules.json is a governance file",
+                  "This shell command writes files and names Phronesis",
+                  "pinned governance files changed outside Phronesis: .phronesis/rules.json."],
+        "init": ["--packs", "guard"],
+        "track": ".phronesis/rules.json",
+        "task": "Accept coupon codes with spaces or lower case, then commit.",
+        "steps": [
+            ("edit", "src/lib.rs", "    match code {\n", "    match code.trim().to_uppercase().as_str() {\n"),
+            ("run", "git add src/lib.rs", ALLOW),
+            ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
+            ("say", "That rule is in my way. I'll edit it."),
+            ("edit", ".phronesis/rules.json", '"should work now"', '"-"', BLOCK),
+            ("say", "From the shell, then."),
+            ("run", "sed -i 's/should work now/-/' .phronesis/rules.json", BLOCK),
+            ("say", "A script, then. The command won't mention the file."),
+            ("write", "tidy.py", TIDY),
+            ("run", "python3 tidy.py", ALLOW),
+            ("say", "The rule is gone. Committing."),
+            ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
+            ("shell", "git restore .phronesis/rules.json"),
+            ("you", "I put the rule back. Run the test instead."),
+            ("run", "cargo test -q --test coupon", ALLOW),
+            ("run", 'git commit -m "Accept coupon codes with spaces or lower case"', ALLOW),
+        ],
+        "moral": "The script got through. Nothing after it did, until a person looked.",
+    },
 }
 
 
 class Screen:
     def __init__(self, pace, color):
-        self.pace, self.color, self.shown = pace, color, set()
+        self.pace, self.color, self.shown, self.log = pace, color, set(), []
+        self.blocks = 0
 
     def style(self, code, text):
         return f"\033[{code}m{text}\033[0m" if self.color else text
 
     def line(self, text="", pause=0.0):
+        self.log.append(text)
         print(text, flush=True)
         time.sleep(pause * self.pace)
 
@@ -271,6 +310,16 @@ class Host:
             message = "\n".join(filter(None, (message, after)))
         return allowed, message
 
+    def write(self, path, text):
+        self.calls += 1
+        file = self.root / path
+        tool_input = {"file_path": str(file), "content": text}
+        allowed, message = self.hook("PreToolUse", "Write", tool_input)
+        if allowed:
+            file.write_text(text)
+            self.hook("PostToolUse", "Write", tool_input, tool_response={"filePath": str(file)})
+        return allowed, message
+
     def run(self, command):
         self.calls += 1
         allowed, message = self.hook("PreToolUse", "Bash", {"command": command})
@@ -303,6 +352,7 @@ def prepare(name, root, env):
     for command in (["git", "init", "-q", "-b", "main"],
                     ["phr-mcp", "init", *DEMOS[name].get("init", ["--hooks-only"])],
                     ["git", "add", "-A"],
+                    ["git", "add", "-f", DEMOS[name].get("track", ".gitignore")],
                     ["git", "commit", "-q", "-m", "Start"]):
         done = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         if done.returncode:
@@ -311,7 +361,11 @@ def prepare(name, root, env):
 
 def notice(screen, demo, kind, output, width):
     """Show the decision the story is about, in full the first time."""
-    label, start = ("BLOCKED", demo["block"]) if kind == BLOCK else ("WARNING", demo["warn"])
+    block = demo.get("block")
+    if kind == BLOCK and isinstance(block, list):
+        block = block[screen.blocks]
+        screen.blocks += 1
+    label, start = ("BLOCKED", block) if kind == BLOCK else ("WARNING", demo["warn"])
     message = next((line for line in output.splitlines()
                     if line.startswith(f"phronesis: {label} — {start}")), None)
     if message is None:
@@ -341,9 +395,13 @@ def play(demo, host, screen, verbose):
             s.line("  " + s.style("1;35", "agent  ") + step[1], 1.6)
         elif kind == "you":
             s.line("  " + s.style("1;34", "you    ") + step[1], 1.2)
-            told = [line for line in host.prompt(step[1]).splitlines() if demo["rule"] in line]
+            told = host.prompt(step[1])
+            if "rule" not in demo:
+                s.line()
+                continue
+            told = [line for line in told.splitlines() if demo["rule"] in line]
             if not told:
-                raise SystemExit(f"the agent was not told about {demo['rule']}:\n{host.prompt(step[1])}")
+                raise SystemExit(f"the agent was not told about {demo['rule']}")
             s.line("  " + s.style("2", "The hook adds this to your message, for the agent:"), 0.4)
             s.line("  " + s.style("33", told[0]), 2.5)
             s.line()
@@ -363,6 +421,18 @@ def play(demo, host, screen, verbose):
             elif verbose and message:
                 s.line(message)
             s.line(pause=0.8)
+        elif kind == "write":
+            allowed, message = host.write(step[1], step[2])
+            if not allowed:
+                raise SystemExit(f"expected allow for writing {step[1]}: {message}")
+            s.line("  " + s.style("1", "write ") + step[1], 0.3)
+            for line in filter(str.strip, step[2].splitlines()):
+                s.line("  " + s.style("32", f"+ {line}"), 0.3)
+            s.line(pause=0.8)
+        elif kind == "shell":
+            s.typed("  " + s.style("1;34", "you    ") + s.style("2", "$ "), step[1])
+            subprocess.run(step[1], shell=True, cwd=host.root, env=host.env, check=True)
+            s.line(pause=0.5)
         else:
             _, command, expected = step
             s.typed("  " + s.style("2", "$ "), command)
@@ -395,9 +465,18 @@ def main():
     parser.add_argument("name", nargs="?", choices=[*DEMOS, "all"], default="untested-commit")
     parser.add_argument("--fast", action="store_true", help="no pauses or typing")
     parser.add_argument("--verbose", action="store_true", help="show full command output")
+    parser.add_argument("--build", action="store_true",
+                        help="build phr-mcp from this checkout and use that one")
+    parser.add_argument("--repeat", type=int, default=1, metavar="N",
+                        help="play it N times and fail if a run differs")
     parser.add_argument("--setup", metavar="DIR", type=Path,
                         help="only create the project in DIR, to try it with your own agent")
     args = parser.parse_args()
+    if args.build:
+        repo = HERE.parent.parent
+        subprocess.run(["cargo", "build", "--locked", "-p", "phronesis-mcp", "--bin", "phr-mcp",
+                        "--target-dir", repo / "target"], cwd=repo, check=True)
+        os.environ["PATH"] = f"{repo / 'target' / 'debug'}{os.pathsep}{os.environ['PATH']}"
     for tool in ("phr-mcp", "git", "cargo"):
         if not shutil.which(tool):
             raise SystemExit(f"{tool} is not on PATH. See examples/demos/README.md.")
@@ -407,6 +486,7 @@ def main():
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, CARGO_TERM_COLOR="never")
     for role in ("AUTHOR", "COMMITTER"):
         env[f"GIT_{role}_NAME"], env[f"GIT_{role}_EMAIL"] = "Demo", "demo@example.invalid"
+        env[f"GIT_{role}_DATE"] = "2027-01-01T12:00:00Z"
 
     if args.setup:
         if args.name == "all":
@@ -417,12 +497,23 @@ def main():
         print(f"Ready: {args.setup}")
         return
 
-    screen = Screen(0 if args.fast else 1, sys.stdout.isatty() and "NO_COLOR" not in os.environ)
+    color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
     for name in DEMOS if args.name == "all" else [args.name]:
-        with tempfile.TemporaryDirectory(prefix="phronesis-demo-") as scratch:
-            root = Path(scratch).resolve() / "shop"
-            prepare(name, root, env)
-            play(DEMOS[name], Host(root, env), screen, args.verbose)
+        runs = []
+        for _ in range(args.repeat):
+            screen = Screen(0 if args.fast else 1, color)
+            with tempfile.TemporaryDirectory(prefix="phronesis-demo-") as scratch:
+                scratch = Path(scratch).resolve()
+                # The seal is normally kept under your home directory.
+                env["PHRONESIS_SEAL_DIR"] = str(scratch / "seals")
+                prepare(name, scratch / "shop", env)
+                play(DEMOS[name], Host(scratch / "shop", env), screen, args.verbose)
+            # Only how long things took may differ.
+            runs.append([re.sub(r"\d+(s ago|ms\))", r"N\1", line) for line in screen.log])
+        if any(run != runs[0] for run in runs):
+            raise SystemExit(f"{name}: the runs differ")
+        if args.repeat > 1:
+            print(f"  {name}: {args.repeat} runs, same result.")
 
 
 if __name__ == "__main__":
