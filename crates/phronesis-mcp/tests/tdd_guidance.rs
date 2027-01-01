@@ -1,6 +1,6 @@
 //! The reviewed repository presets warn before a Rust source edit that no new,
 //! failing test precedes, and re-inject TDD guidance after recorded source
-//! creation/editing. The evidence itself is tested in `test_first_pack.rs`.
+//! creation/editing. The evidence itself is tested in `test_first_rule.rs`.
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};

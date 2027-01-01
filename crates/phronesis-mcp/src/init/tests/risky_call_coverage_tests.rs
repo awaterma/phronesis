@@ -12,6 +12,7 @@ fn opts(root: &Path, dry_run: bool, force: bool) -> InitOpts {
         dry_run,
         rules_only: false,
         hooks_only: false,
+        test_first: None,
     }
 }
 

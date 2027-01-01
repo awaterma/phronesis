@@ -65,7 +65,7 @@ would need additional trustworthy evidence and is not claimed here.
 no new or changed test has been seen to fail since the last commit that
 changed source, and it covers Rust source outside `src/` too. It replaces the
 path-only match described under Enforcement and remains a warning here. The
-opt-in `test-first` pack blocks on the same evidence.
+optional rule `phr-mcp init --test-first` turns on blocks on the same evidence.
 
 The statement that hooks do not treat any failing test as proof still holds.
 Phronesis checks that the failing test is new or changed, not that it is about

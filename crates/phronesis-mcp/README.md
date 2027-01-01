@@ -88,8 +88,8 @@ for outcome signals.
   bound definition later disappears, a blocking rule warns instead until it
   is reviewed. Prose, attributes, method/namespace calls, and rules with
   `"binds": false` never bind.
-- **Test-first enforcement** — the opt-in `test-first` pack blocks a source
-  edit until a new or changed test has been seen to fail. See the
+- **Test-first enforcement** — `phr-mcp init --test-first` turns on an optional
+  rule that blocks a source edit until a new or changed test has been seen to fail. See the
   [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/test-first.md)
   for what counts and what it cannot tell.
 - **Wiki decisions** — ADR-style pages in `docs/decisions/` (canonical;

@@ -20,7 +20,10 @@ mod rule_sync;
 use rule_sync::write_rules_file;
 
 mod types;
-pub use types::{BASE_PACKS, InitError, InitOpts, InitReport, Pack, compose_packs, parse_packs};
+pub(crate) use rules_other::test_first_rules;
+pub use types::{
+    BASE_PACKS, InitError, InitOpts, InitReport, Pack, TestFirst, compose_packs, parse_packs,
+};
 
 mod global_install;
 pub use global_install::{

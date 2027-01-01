@@ -1,4 +1,4 @@
-//! The opt-in `test-first` pack: a source edit is held until a new or changed
+//! The optional test-first rule (`init --test-first`): a source edit is held until a new or changed
 //! test has been seen to fail. Every scenario runs under the Claude Code and
 //! Codex hooks, with the real `cargo test` output of a real crate.
 
@@ -44,7 +44,7 @@ impl Project {
             calls: Default::default(),
         };
         p.sh("git init -q && git config user.email t@example.com && git config user.name t");
-        let out = p.phr(&["init", "--packs", "test-first"], "");
+        let out = p.phr(&["init", "--test-first"], "");
         assert!(out.status.success(), "{out:?}");
         p.put(".gitignore", "/target\n/.*\n/docs\nCargo.lock\n");
         p
@@ -469,24 +469,121 @@ fn a_rejected_commit_does_not_close_the_work_unit() {
     assert_eq!(p.read(".phronesis/outcomes/current"), unit);
 }
 
+/// Run `init` with `args` and return the project's rules by id.
+fn init(p: &Project, args: &[&str]) -> std::collections::BTreeMap<String, Value> {
+    let args = [&["init"], args].concat();
+    let out = p.phr(&args, "");
+    assert!(out.status.success(), "{args:?}: {out:?}");
+    let rules: Value = serde_json::from_str(&p.read(".phronesis/rules.json").unwrap()).unwrap();
+    rules["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| (rule["id"].as_str().unwrap().to_string(), rule.clone()))
+        .collect()
+}
+
+fn empty() -> Project {
+    Project {
+        host: Host::Claude,
+        dir: tempfile::tempdir().unwrap(),
+        home: tempfile::tempdir().unwrap(),
+        calls: Default::default(),
+    }
+}
+
+const EDIT_RULE: &str = "test-first-edit-needs-red";
+const COMMIT_RULE: &str = "test-first-commit-needs-red";
+
 #[test]
-fn the_pack_is_opt_in_and_init_wires_failed_commands() {
-    let p = Project::bare(Host::Claude);
+fn the_rule_is_off_until_it_is_asked_for() {
+    let p = empty();
+    let rules = init(&p, &["--packs", "rust"]);
+    assert!(rules.keys().all(|id| !id.starts_with("test-first")));
+    let out = p.phr(&["init", "--packs", "test-first"], "");
+    assert!(!out.status.success(), "it is not a pack");
+}
+
+#[test]
+fn one_step_turns_it_on_in_an_existing_project_and_refreshes_the_hooks() {
+    let p = empty();
+    let mut before = init(&p, &["--packs", "rust"]);
+    // A project set up by an older version, with a rule of its own.
+    let mut settings: Value =
+        serde_json::from_str(&p.read(".claude/settings.local.json").unwrap()).unwrap();
+    settings["hooks"]
+        .as_object_mut()
+        .unwrap()
+        .remove("PostToolUseFailure");
+    p.put(".claude/settings.local.json", &settings.to_string());
+    let own = json!({"id": "own", "phase": "pre", "priority": 1,
+        "when": [{"new_content_contains": "x"}], "then": {"warn": "mine"}});
+    before.insert("own".into(), own);
+    before.remove("confidence-gate-low");
+    let edited: Vec<&Value> = before.values().collect();
+    p.put(
+        ".phronesis/rules.json",
+        &json!({"rules": edited}).to_string(),
+    );
+
+    let mut after = init(&p, &["--test-first"]);
+    assert!(after.remove(EDIT_RULE).unwrap()["then"]["block"].is_string());
+    assert!(after.remove(COMMIT_RULE).unwrap()["then"]["warn"].is_string());
+    assert_eq!(after, before, "every other rule stays as it was");
     let settings: Value =
         serde_json::from_str(&p.read(".claude/settings.local.json").unwrap()).unwrap();
     let failure = &settings["hooks"]["PostToolUseFailure"][0];
     assert_eq!(failure["matcher"], "Bash");
     assert_eq!(failure["hooks"][0]["command"], "phr-mcp post-check");
+}
 
-    let plain = tempfile::tempdir().unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
-        .arg("init")
-        .current_dir(plain.path())
-        .env("HOME", p.home.path())
-        .env("PHRONESIS_PROJECT_ROOT", plain.path())
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{out:?}");
-    let rules = std::fs::read_to_string(plain.path().join(".phronesis/rules.json")).unwrap();
-    assert!(!rules.contains("test-first-"), "opt-in only");
+#[test]
+fn it_switches_between_blocking_warning_and_off() {
+    let p = empty();
+    let verb = |rules: &std::collections::BTreeMap<String, Value>| {
+        let then = rules[EDIT_RULE]["then"].as_object().unwrap();
+        then.keys().next().unwrap().clone()
+    };
+    assert_eq!(verb(&init(&p, &["--test-first=warn"])), "warn");
+    assert_eq!(verb(&init(&p, &["--test-first"])), "block");
+    assert_eq!(verb(&init(&p, &["--test-first=warn"])), "warn");
+    // A starter sync neither turns it off nor changes the choice.
+    for args in [
+        &["--rules-only"][..],
+        &[],
+        &["--rules-only", "--packs", "rust"],
+    ] {
+        let rules = init(&p, args);
+        assert_eq!(verb(&rules), "warn", "{args:?}");
+        assert!(rules.contains_key(COMMIT_RULE));
+    }
+    let off = init(&p, &["--test-first=off"]);
+    assert!(off.keys().all(|id| !id.starts_with("test-first")));
+    assert!(!init(&p, &["--rules-only"]).contains_key(EDIT_RULE));
+    assert_eq!(verb(&init(&p, &["--test-first"])), "block", "and on again");
+}
+
+#[test]
+fn a_reworded_rule_keeps_its_words_when_the_level_changes() {
+    let p = empty();
+    let mut rules = init(&p, &["--test-first"]);
+    rules.get_mut(EDIT_RULE).unwrap()["then"] = json!({"block": "House style. ?why"});
+    let all: Vec<&Value> = rules.values().collect();
+    p.put(".phronesis/rules.json", &json!({"rules": all}).to_string());
+    let rules = init(&p, &["--test-first=warn"]);
+    assert_eq!(
+        rules[EDIT_RULE]["then"],
+        json!({"warn": "House style. ?why"})
+    );
+}
+
+#[test]
+fn a_dry_run_changes_nothing_and_hooks_only_is_refused() {
+    let p = empty();
+    init(&p, &[]);
+    let before = p.read(".phronesis/rules.json");
+    init(&p, &["--test-first", "--dry-run"]);
+    assert_eq!(p.read(".phronesis/rules.json"), before);
+    let out = p.phr(&["init", "--test-first", "--hooks-only"], "");
+    assert!(!out.status.success());
 }

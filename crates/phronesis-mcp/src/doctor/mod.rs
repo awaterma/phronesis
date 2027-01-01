@@ -421,7 +421,7 @@ fn check_claude_settings(root: &Path) -> Finding {
                 "host_hooks",
                 Status::Warn,
                 format!(
-                    "{}: `PostToolUseFailure` does not run `phr-mcp post-check`, so commands that exit nonzero, such as failing test runs, are not recorded. The `test-first` pack cannot see a failing test without it. Run `phr-mcp init --hooks-only`.",
+                    "{}: `PostToolUseFailure` does not run `phr-mcp post-check`, so commands that exit nonzero, such as failing test runs, are not recorded. The test-first rule cannot see a failing test without it. Run `phr-mcp init --hooks-only`.",
                     path.display()
                 ),
             )

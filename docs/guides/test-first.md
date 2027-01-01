@@ -1,25 +1,31 @@
 # Test-first enforcement
 
-The `test-first` pack holds an agent's source edits until Phronesis has seen
-a new or changed test fail. It is opt-in and not part of `base`, because it
-blocks:
+Phronesis ships an optional rule that holds an agent's source edits until it
+has seen a new or changed test fail. It is off until a project turns it on:
 
 ```sh
-phr-mcp init --packs rust,test-first
+phr-mcp init --test-first
 ```
 
-If the project already has a `.phronesis/rules.json`, `init` leaves that file
-alone. Add the rules and refresh the hooks with two commands; both keep the
-rules already in the file:
+The same command works in a new and in an existing project. It adds the two
+rules below, refreshes the hooks, and leaves every other rule as it is.
+In a new project, name your language as usual:
+`phr-mcp init --packs rust --test-first`.
 
-```sh
-phr-mcp init --rules-only --packs test-first
-phr-mcp init --hooks-only
-```
+| Command | Effect |
+|---------|--------|
+| `phr-mcp init --test-first` | on; source edits are blocked |
+| `phr-mcp init --test-first=warn` | on; source edits only get a warning |
+| `phr-mcp init --test-first=off` | removes the rules |
+
+The choice is the word `block` or `warn` in the `test-first-edit-needs-red`
+rule in `.phronesis/rules.json`, so you can also change it there. Later
+`init --rules-only` runs keep it. `init --force` replaces the whole file, so
+add `--test-first` to that command as well.
 
 | Rule | Level | When it fires |
 |------|-------|---------------|
-| `test-first-edit-needs-red` | block | an edit would change source code and no red run is on record |
+| `test-first-edit-needs-red` | block, or warn if you chose that | an edit would change source code and no red run is on record |
 | `test-first-commit-needs-red` | warn | a `git commit` would record changed source code and no red run is on record |
 
 The commit rule covers source changed from the shell, where no edit hook runs.
@@ -77,8 +83,7 @@ This is evidence that the order was followed, not proof of good tests.
 - Output piped through `tail` or `grep` may hide the failing name. The message
   then asks for an unfiltered run.
 - A pure refactoring that starts after a commit is held, since no test can
-  fail for it. Refactor before committing, or change `block` to `warn` in
-  `test-first-edit-needs-red`. Moving or renaming a source file counts as a
+  fail for it. Refactor before committing, or use `--test-first=warn`. Moving or renaming a source file counts as a
   source change too.
 - Merging a commit that changed source starts a new cycle.
 
@@ -91,8 +96,8 @@ live session of either host.
 Claude Code reports a command that exits nonzero as `PostToolUseFailure`,
 which `init` connects to `phr-mcp post-check`. A project initialized by an
 older version lacks that entry and would stay locked, because no failing run
-is ever recorded. Run `phr-mcp init --hooks-only` once; `phr-mcp doctor`
-warns while it is missing.
+is ever recorded. `phr-mcp init --test-first` adds the entry, and
+`phr-mcp doctor` warns while it is missing.
 
 ## Writing your own rule
 
@@ -104,4 +109,4 @@ Both facts are available to any pre-phase rule:
 For example, add `{"file_path_matches": "billing"}` beside the first one
 to require test-first work only in paths with a `billing` component. The code is in
 `crates/phronesis-mcp/src/test_first.rs`; the scenarios above are in
-`crates/phronesis-mcp/tests/test_first_pack.rs`.
+`crates/phronesis-mcp/tests/test_first_rule.rs`.

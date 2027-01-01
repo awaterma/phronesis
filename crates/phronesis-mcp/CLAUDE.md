@@ -587,12 +587,6 @@ The packs are composable and **independent**:
   protect Phronesis's own governance files, plus a scaffolded
   `.phronesis/scope.json` (`protected`, `pin_governance`, `seal_state`).
   See *Diff-anchored governance* below.
-- `test-first` (alias `tdd`) — opt-in, not part of `base`.
-  `test-first-edit-needs-red` blocks a source edit until a new or changed test
-  has been seen to fail since the last commit that changed source;
-  `test-first-commit-needs-red` warns when source changed from the shell is
-  committed without one. Evidence: `src/test_first.rs`. Limits: the
-  [test-first guide](../../docs/guides/test-first.md).
 - `none` — empty rules array (hooks still wired)
 
 `base` is shorthand for every language-agnostic pack —
@@ -604,6 +598,14 @@ every selection except `none`, so name only the language additions:
 phr-mcp init --packs rust
 phr-mcp init --packs typescript
 ```
+
+`phr-mcp init --test-first[=block|warn|off]` turns on one optional rule that
+no pack includes. `test-first-edit-needs-red` blocks a source edit until a new
+or changed test has been seen to fail since the last commit that changed
+source; `test-first-commit-needs-red` warns when source changed from the shell
+is committed without one. In an existing project it adds only these rules and
+refreshes the hooks. Evidence: `src/test_first.rs`. Limits: the
+[test-first guide](../../docs/guides/test-first.md).
 
 Language packs are deliberately **not** in `base`. Several of their rules
 match raw substrings gated only by path, so composing every language at

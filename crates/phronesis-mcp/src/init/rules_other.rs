@@ -516,12 +516,13 @@ pub(super) fn guard_rules() -> Value {
     })
 }
 
-/// The `test-first` pack: a source edit waits for a failing test.
+/// The optional test-first rules (`init --test-first`), which no pack
+/// includes: a source edit waits for a failing test.
 ///
 /// The evidence is `test_first.rs`. The edit rule blocks. The commit rule
 /// covers source changed from the shell, where no edit hook runs, and warns:
 /// a formatter or a code generator changes source that way too.
-pub(super) fn test_first_rules() -> Value {
+pub(crate) fn test_first_rules() -> Value {
     json!({
         "rules": [
             {

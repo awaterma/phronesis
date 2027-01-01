@@ -8,15 +8,19 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Added
 
-- **Test-first enforcement, opt-in.** `phr-mcp init --packs rust,test-first`
-  blocks a source edit until a new or changed test has been seen to fail
-  since the last commit that changed source, and warns when source changed
-  from the shell is committed without one. Works in the Claude Code and Codex
-  hooks. Two new predicates, `source_edit_without_red(?file, ?why)` and
+- **Optional test-first rule.** `phr-mcp init --test-first` blocks a source
+  edit until a new or changed test has been seen to fail since the last commit
+  that changed source, and warns when source changed from the shell is
+  committed without one. Works in the Claude Code and Codex hooks. Two new
+  predicates, `source_edit_without_red(?file, ?why)` and
   `source_commit_without_red(?file, ?why)`, are available to project rules.
   See the [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/test-first.md)
   for what counts as a failing test and what the check cannot tell.
 
+  *Upgrading:* nothing changes until you turn the rule on. In an existing
+  project, `phr-mcp init --test-first` adds it, keeps your other rules and
+  refreshes the hooks in one step. It blocks; `--test-first=warn` only warns,
+  and `--test-first=off` removes it.
 - **Function test evidence.** `phr-mcp graph evidence <function> [--path <root>] [--json]`
   and MCP `get_test_evidence` distinguish direct calls, static reach, binary
   reach and current per-test execution. The report includes source status,

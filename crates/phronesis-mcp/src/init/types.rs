@@ -51,8 +51,6 @@ pub enum Pack {
     /// Opt-in rules and a scope file that protect Phronesis's own files
     /// from the agent it governs (`guard_rules`, `write_guard_scaffold`).
     Guard,
-    /// Opt-in: hold source edits until a new or changed test has failed.
-    TestFirst,
     None,
 }
 
@@ -83,7 +81,6 @@ impl Pack {
         Self::Java,
         Self::Go,
         Self::Guard,
-        Self::TestFirst,
         Self::None,
     ];
 
@@ -105,7 +102,6 @@ impl Pack {
             "java" => Ok(Self::Java),
             "go" | "golang" => Ok(Self::Go),
             "guard" => Ok(Self::Guard),
-            "test-first" | "tdd" => Ok(Self::TestFirst),
             "confidence" => Ok(Self::Confidence),
             "journey" => Ok(Self::Journey),
             "context" => Ok(Self::Context),
@@ -141,7 +137,6 @@ impl Pack {
             Self::Java => java_rules(),
             Self::Go => go_rules(),
             Self::Guard => guard_rules(),
-            Self::TestFirst => test_first_rules(),
         }
     }
 
@@ -162,7 +157,6 @@ impl Pack {
             Self::Java => "java",
             Self::Go => "go",
             Self::Guard => "guard",
-            Self::TestFirst => "test-first",
             Self::Confidence => "confidence",
             Self::Journey => "journey",
             Self::Context => "context",
@@ -262,7 +256,7 @@ pub fn compose_packs(packs: &[Pack]) -> Value {
 #[derive(Debug, Error)]
 pub enum InitError {
     #[error(
-        "unknown pack `{0}`; valid: base, llm, rust, rhai, python, python-patterns, typescript, swift, lua, cue, json, yaml, helm3, guard, test-first, confidence, journey, context, structural, none"
+        "unknown pack `{0}`; valid: base, llm, rust, rhai, python, python-patterns, typescript, swift, lua, cue, json, yaml, helm3, guard, confidence, journey, context, structural, none"
     )]
     UnknownPack(String),
     #[error("invalid pack selection: {0}")]
@@ -289,6 +283,17 @@ pub enum InitError {
     Json(#[from] serde_json::Error),
 }
 
+/// What `init --test-first` asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TestFirst {
+    /// Hold a source edit until a new or changed test has failed.
+    Block,
+    /// Only remind.
+    Warn,
+    /// Remove the rules.
+    Off,
+}
+
 pub struct InitOpts {
     pub project_root: PathBuf,
     pub packs: Vec<Pack>,
@@ -303,6 +308,9 @@ pub struct InitOpts {
     /// refresh hook wiring on an existing project without disturbing its
     /// rules pack.
     pub hooks_only: bool,
+    /// Turn the optional test-first rules on or off, also in a project that
+    /// already has a rules file. `None` leaves them as they are.
+    pub test_first: Option<TestFirst>,
 }
 
 #[derive(Debug, Default)]

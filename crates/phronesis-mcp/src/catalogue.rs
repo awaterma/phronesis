@@ -27,20 +27,29 @@ pub fn render_rules_html() -> String {
         env!("CARGO_PKG_VERSION")
     );
     for pack in CATALOGUE_PACKS {
-        let rules = pack.rules();
-        let entries = rules["rules"].as_array().cloned().unwrap_or_default();
-        if entries.is_empty() {
-            continue;
-        }
-        out.push_str(&format!(
-            "<section class=\"pack-section\" id=\"pack-{label}\">\n<h2 class=\"pack-name\">{label} pack</h2>\n",
-            label = pack.label()
-        ));
-        for rule in &entries {
-            out.push_str(&render_entry(rule, pack.label()));
-        }
-        out.push_str("</section>\n");
+        let heading = format!("{} pack", pack.label());
+        out.push_str(&render_section(pack.label(), &heading, &pack.rules()));
     }
+    out.push_str(&render_section(
+        "test-first",
+        "Optional: init --test-first",
+        &crate::init::test_first_rules(),
+    ));
+    out
+}
+
+fn render_section(label: &str, heading: &str, rules: &serde_json::Value) -> String {
+    let entries = rules["rules"].as_array().cloned().unwrap_or_default();
+    if entries.is_empty() {
+        return String::new();
+    }
+    let mut out = format!(
+        "<section class=\"pack-section\" id=\"pack-{label}\">\n<h2 class=\"pack-name\">{heading}</h2>\n"
+    );
+    for rule in &entries {
+        out.push_str(&render_entry(rule, label));
+    }
+    out.push_str("</section>\n");
     out
 }
 
@@ -134,8 +143,15 @@ mod tests {
                     .len()
             })
             .sum();
+        let optional = crate::init::test_first_rules()["rules"]
+            .as_array()
+            .map_or(0, Vec::len);
+        assert_eq!(optional, 2);
         let html = render_rules_html();
-        assert_eq!(html.matches("<article class=\"rule\"").count(), n);
+        assert_eq!(
+            html.matches("<article class=\"rule\"").count(),
+            n + optional
+        );
     }
 
     #[test]

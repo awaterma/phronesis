@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use phronesis_mcp::init;
 
+use super::args::TestFirstArg;
+
 #[derive(clap::Subcommand, Debug)]
 pub(super) enum PackCmd {
     /// List built-in and project-installed language packs. Never executes a
@@ -188,6 +190,7 @@ pub(super) struct InitCtx {
     pub(super) dry_run: bool,
     pub(super) rules_only: bool,
     pub(super) hooks_only: bool,
+    pub(super) test_first: Option<TestFirstArg>,
 }
 
 /// Set up a project.
@@ -208,6 +211,11 @@ pub(super) fn handle_init(ctx: InitCtx) -> anyhow::Result<()> {
         dry_run: ctx.dry_run,
         rules_only: ctx.rules_only,
         hooks_only: ctx.hooks_only,
+        test_first: ctx.test_first.map(|choice| match choice {
+            TestFirstArg::Block => init::TestFirst::Block,
+            TestFirstArg::Warn => init::TestFirst::Warn,
+            TestFirstArg::Off => init::TestFirst::Off,
+        }),
     };
     let report = init::run(opts).map_err(|e| anyhow::anyhow!("{}", e))?;
     for step in &report.steps {
