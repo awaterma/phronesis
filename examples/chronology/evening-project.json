@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "timezone": "America/Chicago",
+  "work_hours": {
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "start": "08:30",
+    "end": "17:30"
+  },
+  "during_work_hours": "block"
+}

@@ -6,6 +6,7 @@ Task-oriented instructions: how to accomplish a specific job with Phronesis.
 
 - [Phronesis for Loop-Based Agent Programming](loop-programming-guide.md) — govern the iterative propose/act/observe loop so it does not drift across long sessions.
 - [Diff-anchored governance](diff-anchored-governance.md) — judge what the working tree shows at commit time, pin governance files, and seal runtime state; opt-in via `.phronesis/scope.json`.
+- [Keep commits to your own time](chronology.md) — hold or flag commits and pushes during your job's hours, with your own time zone and days off; opt-in through the `chronology` pack.
 - [Go runtime coverage evidence](GO-COVERAGE.md) — import per-test Go coverage, attribute hits to changed functions, and use `coverage select`.
 - [Community signals](COMMUNITY-SIGNALS.md) — how the weekly community-signals snapshots work and what they do and do not measure.
 - [Payload-corpus promotion](payload-corpus-promotion.md) — turn a live-captured hook payload into a committed contract fixture (capture, scrub, human review).

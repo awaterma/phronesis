@@ -106,6 +106,10 @@ const RESERVED_EXACT: &[&str] = &[
     // Clock facts.
     "confidence_enabled",
     "business_hours_local",
+    "work_calendar_day_off",
+    "work_calendar_status",
+    "work_hours_now",
+    "release_freeze_now",
     "weekday_local",
     "hour_local",
     // Outcome ledger: the grounded signals the confidence gate counts.

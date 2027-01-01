@@ -362,7 +362,16 @@ pub(crate) async fn assert_common_facts(
     // Clock facts (business-hours-local, weekday-local, hour-local) — let
     // rules condition on when the hook is firing. Cheap; read the local
     // clock once per invocation.
-    for cf in crate::clock_facts::now() {
+    let root = crate::security::project_root();
+    let clock = match crate::work_calendar::now(&root) {
+        Ok(facts) => facts,
+        Err(error) if crate::work_calendar::is_repair_target(&root, file_path) => {
+            eprintln!("phronesis: repairing invalid work-calendar.json: {error}");
+            crate::clock_facts::now()
+        }
+        Err(error) => return Err(error.into()),
+    };
+    for cf in clock {
         let args: Vec<&str> = cf.args.iter().map(String::as_str).collect();
         let id = fact_id(cf.predicate, &args);
         network

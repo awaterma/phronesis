@@ -515,3 +515,84 @@ pub(super) fn guard_rules() -> Value {
         ]
     })
 }
+
+/// `git commit` or `git push`, with any global options in between.
+const COMMIT_OR_PUSH: &str = r#"(?:^|[;&|(\s])git\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*(?:commit|push)\b"#;
+
+/// A command that publishes a release: a package registry upload, a GitHub
+/// release, a release tool, or a push of tags (by flag, `refs/tags/`, or a
+/// version number such as `v1.2.3`).
+const RELEASE: &str = concat!(
+    r#"(?:^|[;&|(\s])(?:"#,
+    r#"cargo\s+(?:\+\S+\s+)?(?:publish|release)\b"#,
+    r#"|release-plz\s+release(?:\s|$)"#,
+    r#"|(?:npm|pnpm|yarn|yarn\s+npm|uv|poetry|bun)\s+publish\b"#,
+    r#"|twine\s+upload\b|gem\s+push\b"#,
+    r#"|gh\s+release\s+create\b"#,
+    r#"|git\s+(?:-[Cc]\s+\S+\s+|-\S+\s+)*push\b[^;&|\n]*\s"#,
+    r#"(?:--tags\b|--follow-tags\b|refs/tags/|(?:[A-Za-z0-9_.-]+-)?v?\d+\.\d+\.\d+)"#,
+    r#")"#,
+);
+
+/// The `chronology` pack: commits and pushes wait for the hours that are
+/// yours, and releases stay out of the windows you freeze.
+///
+/// The hours, time zone, days off and the choice between blocking and
+/// warning live in `.phronesis/work-calendar.json` (`work_calendar.rs`),
+/// which `write_chronology_scaffold` creates. Without that file no rule fires.
+pub(super) fn chronology_rules() -> Value {
+    json!({
+        "rules": [
+            {
+                "id": "chronology-hold-commit",
+                "phase": "pre",
+                "priority": 10,
+                "when": [
+                    {"bash_command_code_matches": COMMIT_OR_PUSH},
+                    {"work_hours_now": ["block", "?window"]}
+                ],
+                "then": {"block": "This project keeps commits and pushes to the person's own time, and it is work hours now (?window). Keep the change in the working tree and commit it later. Do not work around this; the hours and days off are in .phronesis/work-calendar.json, and changing them is the person's call."}
+            },
+            {
+                "id": "chronology-remind-commit",
+                "phase": "pre",
+                "priority": 10,
+                "when": [
+                    {"bash_command_code_matches": COMMIT_OR_PUSH},
+                    {"work_hours_now": ["warn", "?window"]}
+                ],
+                "then": {"warn": "It is work hours now (?window), and this project prefers commits and pushes in the person's own time."}
+            },
+            {
+                "id": "chronology-hold-release",
+                "phase": "pre",
+                "priority": 10,
+                "when": [
+                    {"bash_command_code_matches": RELEASE},
+                    {"release_freeze_now": ["block", "?window"]}
+                ],
+                "then": {"block": "This project does not release now (release freeze ?window). Leave the release for later and do not work around this; the freeze is in .phronesis/work-calendar.json, and lifting it is the person's call."}
+            },
+            {
+                "id": "chronology-remind-release",
+                "phase": "pre",
+                "priority": 10,
+                "when": [
+                    {"bash_command_code_matches": RELEASE},
+                    {"release_freeze_now": ["warn", "?window"]}
+                ],
+                "then": {"warn": "This project prefers not to release now (release freeze ?window)."}
+            },
+            {
+                "id": "chronology-holidays-out-of-date",
+                "phase": "pre",
+                "priority": 10,
+                "when": [
+                    {"bash_command_code_matches": COMMIT_OR_PUSH},
+                    {"work_calendar_status": "unconfigured_year"}
+                ],
+                "then": {"warn": "`holiday_years` in .phronesis/work-calendar.json does not include this year, so no company holidays are known for it. Ask the person to add them."}
+            }
+        ]
+    })
+}

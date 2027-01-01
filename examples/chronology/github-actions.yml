@@ -1,0 +1,62 @@
+# Apply the release freeze in GitHub Actions, where a merge on the website
+# runs no agent and no hook. Copy the `release-window` job into the workflow
+# that publishes, after the tests and right before the publishing job.
+#
+# The calendar is tracked in the repository. Give it an IANA time zone:
+# `local` would be the runner's clock, which is UTC.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  # The urgent override: a person starts the workflow and writes down why.
+  workflow_dispatch:
+    inputs:
+      override_reason:
+        description: Why this release cannot wait for the freeze to end
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: echo "Replace this with your tests."
+
+  # If most pushes publish nothing, add an `if:` here that skips this job when
+  # no release is waiting, so an ordinary merge does not report a freeze.
+  release-window:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+    steps:
+      - uses: actions/checkout@v6
+      # Needs a phronesis-mcp release that includes the chronology pack.
+      - run: cargo install phronesis-mcp --locked
+      - id: check
+        env:
+          OVERRIDE: ${{ inputs.override_reason }}
+        run: |
+          code=0
+          reason="$(phr-mcp chronology check-release --calendar .github/release-calendar.json)" || code=$?
+          if [ "$code" -eq 3 ] && [ -n "$OVERRIDE" ]; then
+            echo "::warning::Release freeze overridden by $GITHUB_ACTOR. See the job summary."
+            printf '%s\n\nOverridden by %s: %s\n' "$reason" "$GITHUB_ACTOR" "$OVERRIDE" >>"$GITHUB_STEP_SUMMARY"
+            code=0
+          fi
+          case "$code" in
+            0) echo "allowed=true" >>"$GITHUB_OUTPUT" ;;
+            3) echo "allowed=false" >>"$GITHUB_OUTPUT"; echo "::notice::$reason" ;;
+            *) echo "::error::Could not check the release window"; exit 1 ;;
+          esac
+
+  publish:
+    needs: release-window
+    if: needs.release-window.outputs.allowed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Replace this with your publishing steps."

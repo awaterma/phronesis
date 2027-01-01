@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "timezone": "Australia/Sydney",
+  "work_hours": {
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "start": "09:00",
+    "end": "17:00"
+  },
+  "holiday_years": [2030],
+  "company_holidays": {
+    "2030-03-14": "Founders' Day",
+    "2030-10-11": "Company picnic"
+  },
+  "personal_vacation": {
+    "2030-06-24": "Hiking trip",
+    "2030-06-25": "Hiking trip",
+    "2030-06-26": "Hiking trip"
+  }
+}

@@ -73,6 +73,7 @@ pub fn run(opts: InitOpts) -> Result<InitReport, InitError> {
         writer_toolchains::write_language_pack_toolchains(&root, &opts, &mut report)?;
         write_journey_scaffold(&root, &opts, &mut report)?;
         write_guard_scaffold(&root, &opts, &mut report)?;
+        write_chronology_scaffold(&root, &opts, &mut report)?;
         build_structural_graph(&root, &opts, &mut report);
     }
     if !opts.rules_only && !opts.hooks_only {

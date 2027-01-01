@@ -8,6 +8,19 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Added
 
+- **Keep commits to your own time, opt-in.** `phr-mcp init --packs chronology`
+  holds `git commit` and `git push` during the work hours in
+  `.phronesis/work-calendar.json`, or only warns if the calendar says so. The
+  calendar sets days, hours, time zone, company holidays and vacation dates,
+  and `init` keeps it out of Git. An optional `release_freeze` holds release
+  commands such as `cargo publish` in the windows it lists, for example Friday
+  afternoons, and `phr-mcp chronology check-release` applies the same windows
+  in CI. New predicates: `work_hours_now`, `release_freeze_now`,
+  `work_calendar_day_off` and `work_calendar_status`. With a calendar,
+  `business_hours_local`, `weekday_local` and `hour_local` follow it; without
+  one they are unchanged. See the
+  [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md)
+  and [sample calendars](https://github.com/awaterma/phronesis/tree/main/examples/chronology).
 - **Function test evidence.** `phr-mcp graph evidence <function> [--path <root>] [--json]`
   and MCP `get_test_evidence` distinguish direct calls, static reach, binary
   reach and current per-test execution. The report includes source status,

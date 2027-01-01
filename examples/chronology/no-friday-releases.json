@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "timezone": "Europe/Berlin",
+  "work_hours": {
+    "days": [],
+    "start": "09:00",
+    "end": "17:00"
+  },
+  "release_freeze": [
+    {
+      "days": ["Fri"],
+      "start": "12:00",
+      "end": "24:00"
+    },
+    {
+      "days": ["Sat", "Sun"],
+      "start": "00:00",
+      "end": "24:00"
+    }
+  ],
+  "during_release_freeze": "block"
+}

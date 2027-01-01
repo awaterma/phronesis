@@ -1692,6 +1692,54 @@
   </div>
 </article>
 </section>
+<section class="pack-section" id="pack-chronology">
+<h2 class="pack-name">chronology pack</h2>
+<article class="rule" data-level="block" id="chronology-hold-commit">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">chronology</span></div>
+    <h3 class="rule-id">chronology-hold-commit</h3>
+    <p class="rule-summary">This project keeps commits and pushes to the person's own time, and it is work hours now (?window). Keep the change in the working tree and commit it later. Do not work around this; the hours and days off are in .phronesis/work-calendar.json, and changing them is the person's call.</p>
+    <div class="rule-body"><code>bash_command_code_matches + work_hours_now</code></div>
+  </div>
+</article>
+<article class="rule" data-level="warn" id="chronology-remind-commit">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">chronology</span></div>
+    <h3 class="rule-id">chronology-remind-commit</h3>
+    <p class="rule-summary">It is work hours now (?window), and this project prefers commits and pushes in the person's own time.</p>
+    <div class="rule-body"><code>bash_command_code_matches + work_hours_now</code></div>
+  </div>
+</article>
+<article class="rule" data-level="block" id="chronology-hold-release">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-block">block</span><span class="tag">pre</span><span class="tag">chronology</span></div>
+    <h3 class="rule-id">chronology-hold-release</h3>
+    <p class="rule-summary">This project does not release now (release freeze ?window). Leave the release for later and do not work around this; the freeze is in .phronesis/work-calendar.json, and lifting it is the person's call.</p>
+    <div class="rule-body"><code>bash_command_code_matches + release_freeze_now</code></div>
+  </div>
+</article>
+<article class="rule" data-level="warn" id="chronology-remind-release">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">chronology</span></div>
+    <h3 class="rule-id">chronology-remind-release</h3>
+    <p class="rule-summary">This project prefers not to release now (release freeze ?window).</p>
+    <div class="rule-body"><code>bash_command_code_matches + release_freeze_now</code></div>
+  </div>
+</article>
+<article class="rule" data-level="warn" id="chronology-holidays-out-of-date">
+  <div class="rule-mark" aria-hidden="true">!</div>
+  <div class="rule-content">
+    <div class="rule-tags"><span class="tag tag-warn">warn</span><span class="tag">pre</span><span class="tag">chronology</span></div>
+    <h3 class="rule-id">chronology-holidays-out-of-date</h3>
+    <p class="rule-summary">`holiday_years` in .phronesis/work-calendar.json does not include this year, so no company holidays are known for it. Ask the person to add them.</p>
+    <div class="rule-body"><code>bash_command_code_matches + work_calendar_status</code></div>
+  </div>
+</article>
+</section>
 <!-- END GENERATED RULES -->
   <nav class="doc-web" aria-label="Documentation" style="margin: 3rem auto 0; text-align: center; font-size: 0.85rem; opacity: 0.85;">
     <a href="./index.html">Home</a> &middot; <a href="./explainer.html">Explainer</a> &middot; <span class="doc-web-here">Catalogue</span> &middot; <a href="./guide.html">Guide</a> &middot; <a href="./changelog.html">Changelog</a> &middot; <a href="./docs/">Docs</a> &middot; <a href="https://github.com/awaterma/phronesis">GitHub</a>

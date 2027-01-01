@@ -40,6 +40,9 @@ pub struct ClockFact {
 ///   true when the local clock reads Mon–Fri, 09:00–17:00.
 /// - `weekday_local("monday")` / `"tuesday"` / … — lowercase ASCII name.
 /// - `hour_local("17")` — current hour as zero-padded-free decimal string.
+///
+/// Hooks read these through `work_calendar::now`, which adjusts them when
+/// the project has a `.phronesis/work-calendar.json`.
 pub fn now() -> Vec<ClockFact> {
     let now = Local::now();
     facts_for(now.weekday(), now.hour())
@@ -62,7 +65,7 @@ pub fn pack_markers(project_root: &Path) -> Vec<ClockFact> {
     out
 }
 
-fn facts_for(weekday: Weekday, hour: u32) -> Vec<ClockFact> {
+pub(crate) fn facts_for(weekday: Weekday, hour: u32) -> Vec<ClockFact> {
     let in_business_hours = is_business_hours(weekday, hour);
     vec![
         ClockFact {

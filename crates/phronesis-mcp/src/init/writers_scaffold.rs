@@ -478,6 +478,59 @@ pub(super) fn write_guard_scaffold(
     Ok(())
 }
 
+const WORK_CALENDAR_JSON: &str = r#"{
+  "version": 1,
+  "timezone": "local",
+  "work_hours": {"days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "start": "09:00", "end": "17:00"},
+  "during_work_hours": "block",
+  "release_freeze": [],
+  "during_release_freeze": "block",
+  "holiday_years": [],
+  "company_holidays": {},
+  "personal_vacation": {}
+}
+"#;
+
+/// Write a starter `.phronesis/work-calendar.json` for the `chronology` pack.
+/// An existing calendar is left alone. The file gets no `.gitignore`
+/// carveout: it holds one person's hours and vacation dates.
+pub(super) fn write_chronology_scaffold(
+    root: &Path,
+    opts: &InitOpts,
+    report: &mut InitReport,
+) -> Result<(), InitError> {
+    if !opts.packs.contains(&Pack::Chronology) {
+        return Ok(());
+    }
+    let phr = root.join(".phronesis");
+    let path = phr.join("work-calendar.json");
+    if path.exists() {
+        report
+            .steps
+            .push("= .phronesis/work-calendar.json already exists — leaving unchanged".to_string());
+        return Ok(());
+    }
+    if opts.dry_run {
+        report
+            .steps
+            .push("+ would create .phronesis/work-calendar.json".to_string());
+        return Ok(());
+    }
+    std::fs::create_dir_all(&phr).map_err(|e| InitError::Io {
+        path: phr.display().to_string(),
+        source: e,
+    })?;
+    std::fs::write(&path, WORK_CALENDAR_JSON).map_err(|e| InitError::Io {
+        path: path.display().to_string(),
+        source: e,
+    })?;
+    report.steps.push(
+        "+ created .phronesis/work-calendar.json (work hours Mon-Fri 09:00-17:00 on this machine's clock; set your own hours, time zone and days off there)"
+            .to_string(),
+    );
+    Ok(())
+}
+
 /// Write the confidence configuration, known-bug registry, and
 /// toolchains.json example when the `confidence` pack is selected. Idempotent (leaves existing files alone).
 pub(super) fn write_confidence_scaffold(
