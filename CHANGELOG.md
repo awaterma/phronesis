@@ -166,6 +166,19 @@ Projects that block on `change_untested` should read the migration note under
 - **Release safeguards ([#218](https://github.com/awaterma/phronesis/pull/218)).** Publishing waits for CI on
   the merged commit and for the release calendar.
 
+### Known limits
+
+- **Custom predicates on long files.** A project's own Rhai predicate that
+  splits a changed file into lines fails on files of 4,096 or more lines, and
+  the commit is refused. Since 0.45.0 this includes tracked files under
+  `.phronesis/`, such as `graph.jsonl`. Keep generated files there untracked,
+  as `phr-mcp init` does by default.
+- **Test selection can miss tests.** `coverage select` is a quick first check
+  and does not replace the full suite. In a trial with eight planted bugs it
+  picked 54 of the 108 tests that failed, and none for three of the bugs. Its
+  "coverage store is empty" message can also appear when a change is only in
+  untracked files, data files or `Cargo.toml`. Both were true in 0.44.0.
+
 ## [0.44.0] - 2026-12-25
 
 All nine workspace crates advance from 0.43.0 to 0.44.0 together. This release

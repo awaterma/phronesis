@@ -457,6 +457,22 @@ href="https://github.com/awaterma/phronesis/pull/218">#218</a>).</strong>
 Publishing waits for CI on the merged commit and for the release
 calendar.</li>
 </ul>
+<h3 id="known-limits">Known limits</h3>
+<ul>
+<li><strong>Custom predicates on long files.</strong> A project’s own
+Rhai predicate that splits a changed file into lines fails on files of
+4,096 or more lines, and the commit is refused. Since 0.45.0 this
+includes tracked files under <code>.phronesis/</code>, such as
+<code>graph.jsonl</code>. Keep generated files there untracked, as
+<code>phr-mcp init</code> does by default.</li>
+<li><strong>Test selection can miss tests.</strong>
+<code>coverage select</code> is a quick first check and does not replace
+the full suite. In a trial with eight planted bugs it picked 54 of the
+108 tests that failed, and none for three of the bugs. Its “coverage
+store is empty” message can also appear when a change is only in
+untracked files, data files or <code>Cargo.toml</code>. Both were true
+in 0.44.0.</li>
+</ul>
 <h2 id="section-1">[0.44.0] - 2026-12-25</h2>
 <p>All nine workspace crates advance from 0.43.0 to 0.44.0 together.
 This release adds opt-in diff-anchored governance with Codex hook
@@ -2919,7 +2935,7 @@ on <code>--packs llm</code> gained an unasked-for
 <code>.phronesis/graph.jsonl</code> and a per-save extraction pass. The
 graph’s own presence is now the opt-in signal.</li>
 </ul>
-<h3 id="known-limits">Known limits</h3>
+<h3 id="known-limits-1">Known limits</h3>
 <ul>
 <li><code>calls_api</code> is deliberately empty for Python: there is no
 defensible equivalent of Rust’s closed panic watchlist. Python projects
