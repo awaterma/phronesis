@@ -6,9 +6,22 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ## [Unreleased]
 
+## [0.45.0] - 2027-01-02
+
+All nine workspace crates advance from 0.44.0 to 0.45.0 together. This release
+adds an optional test-first rule, which looks for a failing test before a
+source edit and stays off until a project turns it on, and an opt-in
+`chronology` pack, which puts commits and releases on a schedule. It also adds
+function test evidence, a git-anchored governance action log, and test
+evidence bound to the exact staged change, and it corrects Rust test
+attribution, coverage identity and the Claude Code and Codex hooks.
+
+Projects that block on `change_untested` should read the migration note under
+"Diff-anchored candidate identity".
+
 ### Added
 
-- **Choose when commits are allowed, opt-in.** `phr-mcp init --packs chronology`
+- **Choose when commits are allowed, opt-in ([#219](https://github.com/awaterma/phronesis/pull/219)).** `phr-mcp init --packs chronology`
   allows `git commit` and `git push` only during the work hours in
   `.phronesis/work-calendar.json`, or only outside them, and blocks or warns at
   other times. The calendar also sets the time zone, holidays and days off,
@@ -21,7 +34,7 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   one they are unchanged. See the
   [guide](https://github.com/awaterma/phronesis/blob/main/docs/guides/chronology.md)
   and [sample calendars](https://github.com/awaterma/phronesis/tree/main/examples/chronology).
-- **Optional test-first rule.** `phr-mcp init --test-first` blocks a source
+- **Optional test-first rule ([#217](https://github.com/awaterma/phronesis/pull/217)).** `phr-mcp init --test-first` blocks a source
   edit until a new or changed test has been seen to fail since the last commit
   that changed source, and warns when source changed from the shell is
   committed without one. Works in the Claude Code and Codex hooks. Two new
@@ -34,17 +47,16 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   project, `phr-mcp init --test-first` adds it, keeps your other rules and
   refreshes the hooks in one step. It blocks; `--test-first=warn` only warns,
   and `--test-first=off` removes it.
-- **Function test evidence.** `phr-mcp graph evidence <function> [--path <root>] [--json]`
+- **Function test evidence ([#207](https://github.com/awaterma/phronesis/pull/207)).** `phr-mcp graph evidence <function> [--path <root>] [--json]`
   and MCP `get_test_evidence` distinguish direct calls, static reach, binary
   reach and current per-test execution. The report includes source status,
-  revision and region IDs where available. See [test evidence](docs/reference/TEST-EVIDENCE.md).
-- **Evidence-aware structural checks.** The Rust and TypeScript risky-call
+  revision and region IDs where available. See [test evidence](https://github.com/awaterma/phronesis/blob/main/docs/reference/TEST-EVIDENCE.md).
+- **Evidence-aware structural checks ([#207](https://github.com/awaterma/phronesis/pull/207)).** The Rust and TypeScript risky-call
   starters now use `no_test_evidence` in hooks and audit. A stale graph cannot
   establish absence. Hooks limit evidence lookups to the relevant API callers
   when every rule using the new predicate requires that match. Existing
   direct-only rules can still use `no_direct_test`.
-
-- **Git-anchored governance action log, opt-in ([#194](https://github.com/awaterma/phronesis/pull/194)).**
+- **Git-anchored governance action log, opt-in ([#194](https://github.com/awaterma/phronesis/pull/194), [#214](https://github.com/awaterma/phronesis/pull/214)).**
   Setting `"git_log": true` in `.phronesis/scope.json` chains every line
   appended to `.phronesis/log.jsonl` into a hash-chained orphan git branch,
   `refs/heads/phronesis/log-<id>`. Each clone, linked work tree and
@@ -53,8 +65,8 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   markers and `GIT_NO_REPLACE_OBJECTS=1`. Adds `phr-mcp log status`,
   `phr-mcp log verify [--remote <remote>]`, and `phr-mcp log push <remote>`.
   Independent of and complementary to `seal_state` — a project can enable
-  either or both. See [docs/reference/GIT-LOG.md](docs/reference/GIT-LOG.md).
-- **Ten demos you can replay.** `python3 examples/demos/demo.py` plays a
+  either or both. See [docs/reference/GIT-LOG.md](https://github.com/awaterma/phronesis/blob/main/docs/reference/GIT-LOG.md).
+- **Ten demos you can replay ([#216](https://github.com/awaterma/phronesis/pull/216), [#222](https://github.com/awaterma/phronesis/pull/222)).** `python3 examples/demos/demo.py` plays a
   scripted agent making a mistake, first with only Git hooks and CI, then with
   Phronesis, and ends with what the rule cannot stop and what it costs. New
   ones cover test-first work, risky code no test reaches, import cycles, an
@@ -64,26 +76,26 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
-- **Failed commands under Claude Code.** Claude Code reports a command that
+- **Failed commands under Claude Code ([#217](https://github.com/awaterma/phronesis/pull/217)).** Claude Code reports a command that
   exits nonzero as `PostToolUseFailure`, which `phr-mcp init` did not connect.
   Failing builds and test runs were missing from the journey and confidence
   records. Existing projects need `phr-mcp init --hooks-only` once;
   `phr-mcp doctor` warns until then.
-- **Rejected commits.** A `git commit` that exits nonzero, for example because
+- **Rejected commits ([#217](https://github.com/awaterma/phronesis/pull/217)).** A `git commit` that exits nonzero, for example because
   a git hook rejected it, no longer closes the open work unit.
-- **Codex journey tags.** The Codex hook now evaluates
+- **Codex journey tags ([#212](https://github.com/awaterma/phronesis/pull/212)).** The Codex hook now evaluates
   `bash_command_matches` and `file_extension_is` in `journey.json` taggers,
   as the Claude Code and Gemini CLI hooks do. Before, those taggers never
   matched under Codex, so rules that depend on them saw no history: a
   "not seen this session" rule always fired and a "seen" rule or context
   nudge never did.
-- **Codex patches with full paths.** An `apply_patch` that names a file inside
+- **Codex patches with full paths ([#217](https://github.com/awaterma/phronesis/pull/217)).** An `apply_patch` that names a file inside
   the project by its absolute path is no longer refused. Rules, scope checks,
   the action log and the journal see the path relative to the project. Paths
   that leave the project are still refused, now including a new file under a
   symlinked directory that leads outside, and the message says that the path
   is the problem.
-- **Rust test attribution.** The graph now follows explicit generic calls
+- **Rust test attribution ([#207](https://github.com/awaterma/phronesis/pull/207)).** The graph now follows explicit generic calls
   such as `check::<u8>()`, including simple cases in assertions. It resolves
   named imports in their declaring scope, including aliases and private
   imports reached through `super`. Calling a local closure that shadows an
@@ -97,35 +109,35 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   functions with nested generic arguments in LLVM symbols. Rebuild with
   `phr-mcp graph rebuild` after upgrading and refresh the structural
   starters to use the new checks.
-- **Coverage identity.** Match Go receiver methods and Lua functions to
+- **Coverage identity ([#207](https://github.com/awaterma/phronesis/pull/207)).** Match Go receiver methods and Lua functions to
   their recorded regions. Withhold observations when overloads or other
   declarations share a graph ID.
-- **Dirty coverage.** When `--allow-dirty` overrides local changes, Rust
+- **Dirty coverage ([#207](https://github.com/awaterma/phronesis/pull/207)).** When `--allow-dirty` overrides local changes, Rust
   collection and LCOV or JaCoCo directory imports label hits as unverified.
   Restoring the original files can no longer give them credit for a test
   that ran against different code. Selection preserves rerun commands
   for known runners on unverified records.
-- **Rust module updates.** Recognize inner `#![cfg(test)]` gates in files
+- **Rust module updates ([#207](https://github.com/awaterma/phronesis/pull/207)).** Recognize inner `#![cfg(test)]` gates in files
   and inline modules, including their child modules. The incremental
   save API can reuse the existing graph after an ordinary body edit
   when module context is unchanged. It now uses the saved Rust buffer to
   reclassify child modules even when the editor writes the file later.
   This includes the first save of a module with an explicit path. Rebuild
   older graphs to get the updated classification.
-- **Rust async coverage.** The collector checks the file, method and body
+- **Rust async coverage ([#207](https://github.com/awaterma/phronesis/pull/207)).** The collector checks the file, method and body
   location in LLVM exports. Constructing a future alone no longer counts
   as executing it. The evidence query and structural rules disregard older
   `cargo-llvm-cov` hits on async functions, even at an unchanged revision.
   Recollect to refresh them. Ordinary function hits remain eligible.
-- **Rust source paths.** Coverage now retains test hits in modules such as
+- **Rust source paths ([#207](https://github.com/awaterma/phronesis/pull/207)).** Coverage now retains test hits in modules such as
   `rebuild.rs`. The build-script exclusion matches the whole filename
   `build.rs`.
-- **Large Rust collections.** `coverage collect` imports generated records
+- **Large Rust collections ([#207](https://github.com/awaterma/phronesis/pull/207)).** `coverage collect` imports generated records
   directly and preserves an existing scratch export. The 5 MiB limit
   remains in place for external JSONL imports.
-- **Evidence status.** Report the coverage store state independently when
+- **Evidence status ([#207](https://github.com/awaterma/phronesis/pull/207)).** Report the coverage store state independently when
   the graph cannot establish the requested function's identity.
-- **Diff-anchored candidate identity.** Strict change-set rules bind passing
+- **Diff-anchored candidate identity ([#213](https://github.com/awaterma/phronesis/pull/213)).** Strict change-set rules bind passing
   evidence to the HEAD parent, index tree, and changed-file modes and bytes;
   dirty working-tree evidence cannot certify a different staged candidate.
   Literal multi-line messages, repeated message options, signoff and signing
@@ -143,11 +155,29 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
   `git add` no longer counts. Heredoc messages, `-F`, `--amend`, pathspecs and
   most compound commands are refused and also assert
   `change_commit_form_unsupported`. The `guard` pack still only warns.
-- **Partial test selection.** Preserve readable changed-source selection
+- **Partial test selection ([#213](https://github.com/awaterma/phronesis/pull/213)).** Preserve readable changed-source selection
   alongside changed binary/unreadable files and include an explicit
   `unmapped_files` gap so selection is not mistaken for a complete plan.
   Project-root-relative selection also handles nested projects; unresolved
   data dependencies still need an explicit full-suite fallback.
+
+### Maintenance
+
+- **Release safeguards ([#218](https://github.com/awaterma/phronesis/pull/218)).** Publishing waits for CI on
+  the merged commit and for the release calendar.
+
+### Known limits
+
+- **Custom predicates on long files.** A project's own Rhai predicate that
+  splits a changed file into lines fails on files of 4,096 or more lines, and
+  the commit is refused. Since 0.45.0 this includes tracked files under
+  `.phronesis/`, such as `graph.jsonl`. Keep generated files there untracked,
+  as `phr-mcp init` does by default.
+- **Test selection can miss tests.** `coverage select` is a quick first check
+  and does not replace the full suite. In a trial with eight planted bugs it
+  picked 54 of the 108 tests that failed, and none for three of the bugs. Its
+  "coverage store is empty" message can also appear when a change is only in
+  untracked files, data files or `Cargo.toml`. Both were true in 0.44.0.
 
 ## [0.44.0] - 2026-12-25
 
