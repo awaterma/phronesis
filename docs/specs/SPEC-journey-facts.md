@@ -135,9 +135,9 @@ predicate vocabulary that already exists**:
     { "tag": "sql",     "when": [ { "or": [
                                      { "new_content_contains": "INSERT INTO" },
                                      { "new_content_contains": "DELETE FROM" },
-                                     { "file_path_matches": "migrations/" } ] } ] },
-    { "tag": "auth",    "when": [ { "file_path_matches": "src/auth/" } ] },
-    { "tag": "tests",   "when": [ { "file_path_matches": "tests/" } ] },
+                                     { "file_path_matches": "migrations" } ] } ] },
+    { "tag": "auth",    "when": [ { "file_path_matches": "auth" } ] },
+    { "tag": "tests",   "when": [ { "file_path_matches": "tests" } ] },
     { "tag": "build",   "when": [ { "bash_command_matches": "cargo (build|check|test)" } ] }
   ],
   "modules": [

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "taggers": [
+    { "tag": "code", "when": [ { "file_path_matches": "src" } ] },
+    { "tag": "tests", "when": [ { "bash_command_matches": "cargo test" } ] }
+  ],
+  "modules": []
+}

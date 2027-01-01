@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "id": "test-every-three-edits",
+      "phase": "pre",
+      "priority": 10,
+      "when": [
+        { "file_path_matches": "src" },
+        { "__script__": "facts_count('journey_filtered_since_ge', ['tests','code','3']) >= 1" }
+      ],
+      "then": { "block": "Three code edits since the tests last ran. Run them before the next one." }
+    }
+  ]
+}
