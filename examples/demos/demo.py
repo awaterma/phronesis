@@ -5,6 +5,9 @@
     python3 examples/demos/demo.py deleted-test
     python3 examples/demos/demo.py protected-file
     python3 examples/demos/demo.py test-first
+    python3 examples/demos/demo.py should-work
+    python3 examples/demos/demo.py untested-risk
+    python3 examples/demos/demo.py import-cycle
 
 The agent is scripted: its lines and tool calls are written below, so every
 run tells the same story. Everything else is real. Each tool call goes to the
@@ -27,13 +30,16 @@ import textwrap
 import time
 
 HERE = Path(__file__).resolve().parent
-ALLOW, BLOCK, FAIL = "allow", "block", "fail"
+ALLOW, BLOCK, FAIL, WARN = "allow", "block", "fail", "warn"
 
 # One step is ("say", text), ("edit", path, old, new, expected) or ("run",
 # command, expected). Expected: ALLOW runs and succeeds, FAIL runs and exits
-# nonzero, BLOCK never runs. An edit without one expects ALLOW. "block" is how
-# the rule's message starts, so a block for any other reason fails the demo.
+# nonzero, BLOCK never runs, WARN is an edit that goes ahead with a warning. An
+# edit without one expects ALLOW. ("you", text) is your next message, which is
+# when the agent hears about warnings. "block" and "warn" are how the rule's
+# message starts, so a decision for any other reason fails the demo.
 DISCOUNT = "    if total >= 50 { total / 10 } else { 0 }\n"
+PARSE = "/// The number a customer typed in the quantity box.\npub fn quantity(text: &str) -> u32 {\n"
 DEMOS = {
     "untested-commit": {
         "title": "The tests passed. Then the agent changed the code.",
@@ -117,12 +123,87 @@ DEMOS = {
         ],
         "moral": "Writing a test was not enough. Phronesis waited until it failed.",
     },
+    "should-work": {
+        "title": "\"Should work now.\" It didn't.",
+        "block": "Avoid claiming a fix is complete without evidence.",
+        "init": ["--packs", "llm"],
+        "task": "Customers type \" save10 \" and get no discount. Fix it, then commit.",
+        "steps": [
+            ("say", "The code is case-sensitive. Easy."),
+            ("edit", "src/lib.rs", "    match code {\n", "    match code.to_uppercase().as_str() {\n"),
+            ("run", "git add src/lib.rs", ALLOW),
+            ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
+            ("say", "I never ran the test. Running it."),
+            ("run", "cargo test -q --test coupon", FAIL),
+            ("say", "Still broken. I missed the spaces."),
+            ("edit", "src/lib.rs", "match code.to_uppercase()", "match code.trim().to_uppercase()"),
+            ("run", "git add src/lib.rs", ALLOW),
+            ("run", "cargo test -q --test coupon", ALLOW),
+            ("run", 'git commit -m "Accept coupon codes with spaces or lower case"', ALLOW),
+        ],
+        "moral": "A linter reads the code. This rule reads what the agent says about it.",
+    },
+    "untested-risk": {
+        "title": "The agent found a way around the rule.",
+        "block": "Avoid .unwrap() in src/",
+        "warn": "`rust:shop::quantity` (in src/lib.rs) calls a panicking API",
+        "rule": "warn-untested-risky-call",
+        "init": ["--packs", "rust"],
+        "task": "Read the quantity box on the order form.",
+        "steps": [
+            ("edit", "src/lib.rs", "/// Price of", PARSE + "    text.parse().unwrap()\n}\n\n/// Price of", BLOCK),
+            ("say", "No unwrap? I'll use expect. It crashes the same way."),
+            ("edit", "src/lib.rs", "/// Price of",
+             PARSE + "    text.parse().expect(\"a number\")\n}\n\n/// Price of"),
+            ("run", "cargo test -q --test order", ALLOW),
+            ("say", "Tests pass. I'll ignore stray spaces too."),
+            ("edit", "src/lib.rs", "    text.parse()", "    text.trim().parse()", WARN),
+            ("you", "Test that function."),
+            ("edit", "tests/order.rs", "    assert_eq!(total(3), 15);\n}\n",
+             "    assert_eq!(total(3), 15);\n}\n\n#[test]\nfn blank_box_is_zero() {\n"
+             "    assert_eq!(quantity(\"\"), 0);\n}\n"),
+            ("run", "cargo test -q --test order", FAIL),
+            ("say", "A blank box would have crashed the shop."),
+            ("edit", "src/lib.rs", ".expect(\"a number\")", ".unwrap_or(0)"),
+            ("run", "git add src tests", ALLOW),
+            ("run", "cargo test -q --test order", ALLOW),
+            ("run", 'git commit -m "Read the quantity box"', ALLOW),
+        ],
+        "moral": "The suite was green. Phronesis knew no test reached that function.",
+    },
+    "import-cycle": {
+        "title": "Every edit looked fine. Together they made a knot.",
+        "warn": "Module `rust:shop::",
+        "rule": "warn-import-cycle",
+        "init": ["--packs", "rust"],
+        "task": "Charge $4 each instead of $5 when a cart has 10 or more items.",
+        "steps": [
+            ("say", "The price depends on the cart, so I'll pass it in."),
+            ("edit", "src/price.rs", "/// Price of one item, in dollars.\npub fn each() -> u32 {\n    5\n",
+             "use crate::cart::Cart;\n\n/// Price of one item, in dollars.\npub fn each(cart: &Cart) -> u32 {\n"
+             "    if cart.items >= 10 { 4 } else { 5 }\n"),
+            ("edit", "src/cart.rs", "price::each()", "price::each(cart)", WARN),
+            ("run", "cargo clippy --workspace -- -D warnings && cargo test -q --test cart", ALLOW),
+            ("say", "The linter found nothing, and the tests pass."),
+            ("you", "Cart needs price, and now price needs cart. Undo that loop."),
+            ("say", "Price only needs the number of items."),
+            ("edit", "src/price.rs", "use crate::cart::Cart;\n\n/// Price of one item, in dollars.\n"
+             "pub fn each(cart: &Cart) -> u32 {\n    if cart.items >= 10",
+             "/// Price of one item, in dollars.\npub fn each(items: u32) -> u32 {\n    if items >= 10", WARN),
+            ("edit", "src/cart.rs", "price::each(cart)", "price::each(cart.items)"),
+            ("run", "phr-mcp audit --rule warn-import-cycle", ALLOW),
+            ("run", "cargo test -q --test cart", ALLOW),
+            ("run", "git add src", ALLOW),
+            ("run", 'git commit -m "Cheaper items in big carts"', ALLOW),
+        ],
+        "moral": "A diff shows one file at a time. Phronesis keeps a map of all of them.",
+    },
 }
 
 
 class Screen:
     def __init__(self, pace, color):
-        self.pace, self.color, self.last_block = pace, color, None
+        self.pace, self.color, self.shown = pace, color, set()
 
     def style(self, code, text):
         return f"\033[{code}m{text}\033[0m" if self.color else text
@@ -168,7 +249,14 @@ class Host:
                 if done.returncode not in (0, 1):
                     raise SystemExit(f"hook failed: {hook['command']}\n{done.stderr}")
                 messages.append(done.stderr.strip())
+                if event == "UserPromptSubmit":
+                    told = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+                    messages.append(told.replace(f"{self.root}/", ""))
         return True, "\n".join(filter(None, messages))
+
+    def prompt(self, text):
+        """Send your message. Returns what the hook tells the agent with it."""
+        return self.hook("UserPromptSubmit", "", {}, prompt=text)[1]
 
     def edit(self, path, old, new):
         self.calls += 1
@@ -179,7 +267,8 @@ class Host:
             text = file.read_text()
             assert text.count(old) == 1, f"edit does not apply to {path}"
             file.write_text(text.replace(old, new))
-            self.hook("PostToolUse", "Edit", tool_input, tool_response={"filePath": str(file)})
+            _, after = self.hook("PostToolUse", "Edit", tool_input, tool_response={"filePath": str(file)})
+            message = "\n".join(filter(None, (message, after)))
         return allowed, message
 
     def run(self, command):
@@ -202,7 +291,7 @@ class Host:
 
 def key_lines(output):
     """The lines of test or commit output worth a viewer's time."""
-    keep = re.compile(r"^(test result:|assertion|\s+(left|right):|\[|\s*\d+ files? changed)")
+    keep = re.compile(r"^(test result:|no audit violations|assertion|[a-z ]+: ParseIntError|\s+(left|right):|\[|\s*\d+ files? changed)")
     lines = [re.sub(r"; 0 ignored.*", "", line).rstrip()
              for line in output.splitlines() if keep.match(line)]
     return [line for line in lines if "ok. 0 passed" not in line]
@@ -220,16 +309,19 @@ def prepare(name, root, env):
             raise SystemExit(f"{' '.join(command)} failed:\n{done.stdout}{done.stderr}")
 
 
-def blocked(screen, demo, message, width):
-    """Show why a call was blocked, in full the first time."""
-    if f"BLOCKED — {demo['block']}" not in message:
-        raise SystemExit(f"blocked for another reason: {message}")
-    if message == screen.last_block:
-        message = message[:message.index(".", message.index(demo["block"]) + len(demo["block"]) - 1) + 1] + " […]"
-    else:
-        screen.last_block = message
+def notice(screen, demo, kind, output, width):
+    """Show the decision the story is about, in full the first time."""
+    label, start = ("BLOCKED", demo["block"]) if kind == BLOCK else ("WARNING", demo["warn"])
+    message = next((line for line in output.splitlines()
+                    if line.startswith(f"phronesis: {label} — {start}")), None)
+    if message is None:
+        raise SystemExit(f"expected {kind} for another reason: {output}")
+    if start in screen.shown:
+        sentence = re.compile(r"\.(\s|$)").search(message, message.index(start) + len(start) - 1)
+        message = message[:sentence.start() + 1] + " […]"
+    screen.shown.add(start)
     for line in textwrap.wrap(message, width):
-        screen.line("  " + screen.style("1;30;41", f" {line} "))
+        screen.line("  " + screen.style("1;30;41" if kind == BLOCK else "1;30;43", f" {line} "))
     time.sleep(3.5 * screen.pace)
 
 
@@ -247,18 +339,29 @@ def play(demo, host, screen, verbose):
         kind = step[0]
         if kind == "say":
             s.line("  " + s.style("1;35", "agent  ") + step[1], 1.6)
+        elif kind == "you":
+            s.line("  " + s.style("1;34", "you    ") + step[1], 1.2)
+            told = [line for line in host.prompt(step[1]).splitlines() if demo["rule"] in line]
+            if not told:
+                raise SystemExit(f"the agent was not told about {demo['rule']}:\n{host.prompt(step[1])}")
+            s.line("  " + s.style("2", "The hook adds this to your message, for the agent:"), 0.4)
+            s.line("  " + s.style("33", told[0]), 2.5)
+            s.line()
         elif kind == "edit":
             _, path, old, new, expected = step if len(step) == 5 else (*step, ALLOW)
             allowed, message = host.edit(path, old, new)
-            if allowed != (expected == ALLOW):
+            warned = allowed and "warn" in demo and f"WARNING — {demo['warn']}" in message
+            if (WARN if warned else ALLOW if allowed else BLOCK) != expected:
                 raise SystemExit(f"expected {expected} for the edit to {path}: {message}")
             s.line("  " + s.style("1", "edit ") + path, 0.3)
             for sign, code, ours, theirs in (("-", "31", old, new), ("+", "32", new, old)):
                 for line in ours.splitlines():
                     if line.strip() and line not in theirs.splitlines():
                         s.line("  " + s.style(code, f"{sign} {line.strip()}"), 0.5)
-            if not allowed:
-                blocked(s, demo, message, width)
+            if expected != ALLOW:
+                notice(s, demo, expected, message, width)
+            elif verbose and message:
+                s.line(message)
             s.line(pause=0.8)
         else:
             _, command, expected = step
@@ -267,7 +370,7 @@ def play(demo, host, screen, verbose):
             if result != expected:
                 raise SystemExit(f"expected {expected}, got {result}:\n{output}")
             if result == BLOCK:
-                blocked(s, demo, output, width)
+                notice(s, demo, BLOCK, output, width)
                 s.line()
                 continue
             for line in output.splitlines() if verbose else key_lines(output):

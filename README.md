@@ -17,7 +17,7 @@ cargo install --locked phronesis-mcp
 python3 examples/demos/demo.py
 ```
 
-[Three more demos](examples/demos/README.md) show a deleted test, a script that changes a protected file, and an agent held to test-first work.
+[Six more demos](examples/demos/README.md) show a deleted test, a script that changes a protected file, test-first work, a fix that "should work now", risky code no test reaches, and an import cycle.
 
 ## First governed session
 
