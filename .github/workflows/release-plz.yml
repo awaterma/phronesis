@@ -8,11 +8,25 @@ on:
       - main
 
 jobs:
+  # The full CI suite on the commit that was pushed. This is main's only CI run,
+  # called from here so that publishing can depend on it: as separate workflows,
+  # a release could go out while the tests for the same commit were failing.
+  #
+  # Called as a reusable workflow rather than triggering this file with
+  # `workflow_run`, so the publishing job keeps the `push` event and the
+  # workflow filename that crates.io trusted publishing sees today.
+  ci:
+    name: CI
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   # Publishes unpublished versions + tags + GitHub release.
   # Ordinary pushes are harmless because release_always only publishes a
   # workspace version that is not already present in the registry.
   release-plz-release:
     name: Release-plz release
+    needs: ci
     runs-on: ubuntu-latest
     if: ${{ github.repository_owner == 'awaterma' }}
     permissions:
@@ -53,7 +67,10 @@ jobs:
     # release job published two crates, failed on tag creation, and this job
     # was skipped — leaving the partial publish unreported, which is the whole
     # failure mode it exists to catch.
-    if: ${{ always() && github.repository_owner == 'awaterma' }}
+    #
+    # Skipped only when the release job was itself skipped, because CI failed.
+    # Nothing was attempted then, and the run is already red for that reason.
+    if: ${{ always() && needs.release-plz-release.result != 'skipped' && github.repository_owner == 'awaterma' }}
     permissions: {}
     steps:
       - name: Checkout repository

@@ -34,10 +34,18 @@ operator guide.
    strength of an earlier crate's tag. Verify against crates.io anyway
    (step 6); that is the check that does not depend on this reasoning
    being right.
-5. **Merging the Release PR** triggers the release job
-   (`release_always = true`; ordinary pushes to `main` are harmless because
-   existing crates at an unchanged workspace version are already present in
-   the registry; a new crate is an exception and needs the bootstrap below). CI then:
+5. **Merging the Release PR** starts the release workflow. Its first job runs
+   the full CI suite (`ci.yml`) on the merged commit, and the release job waits
+   for it. If any CI job fails, nothing is published and the run is red. For a
+   flaky failure, use **Re-run failed jobs** on that run: CI's failed jobs run
+   again and the release continues if they pass. For a real failure, merge the
+   fix; that push publishes the version, because it is still missing from
+   crates.io. This is the only CI run on `main`; pull requests still trigger
+   `ci.yml` themselves.
+
+   The release job then runs (`release_always = true`; ordinary pushes to
+   `main` are harmless because existing crates at an unchanged workspace version are already present in
+   the registry; a new crate is an exception and needs the bootstrap below). It:
    - publishes `phronesis`, `phronesis-governance`, `phronesis-rhai`,
      `phronesis-metrics`, `phronesis-syntax`, `phronesis-drift`,
      `phronesis-graph`, `phronesis-coverage`, and `phronesis-mcp` to
@@ -176,6 +184,10 @@ together. Do not merge both the superseded and replacement release PRs.
   not match the workflow — verify owner `awaterma`, repo `phronesis`,
   and workflow filename exactly `release-plz.yml` (a renamed workflow
   file breaks the OIDC claim match), environment empty.
+- **Release job skipped**: CI failed on the same run, so nothing was
+  published and the registry check was skipped too. Fix or re-run CI as
+  described in step 5. Publishing does not wait for a CI run started any other
+  way.
 - **Partial publish** (some crates published, then a failure — seen on
   v0.20.1 after a squash merge AND on v0.21.0 after a merge commit, so
   treat it as expected on any group release): a plain re-run
