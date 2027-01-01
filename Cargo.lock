@@ -1296,7 +1296,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1311,7 +1311,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-coverage"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "anyhow",
  "fs2",
@@ -1330,7 +1330,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-drift"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "dirs",
  "phronesis",
@@ -1345,7 +1345,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-governance"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "anyhow",
  "phronesis",
@@ -1357,7 +1357,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-graph"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "globset",
  "ignore",
@@ -1380,7 +1380,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-mcp"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-metrics"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -1442,7 +1442,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-rhai"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "phronesis",
  "regex",
@@ -1454,7 +1454,7 @@ dependencies = [
 
 [[package]]
 name = "phronesis-syntax"
-version = "0.44.0"
+version = "0.45.0"
 dependencies = [
  "anyhow",
  "phronesis",
