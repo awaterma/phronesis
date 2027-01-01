@@ -150,6 +150,7 @@ DEMOS = {
             ("run", 'git commit -m "Accept coupon codes with spaces or lower case"', ALLOW),
         ],
         "moral": "A linter reads the code. This rule reads what the agent says about it.",
+        "note": "It blocks the phrase even after a test passes. Say what changed instead.",
     },
     "untested-risk": {
         "title": "The agent found a way around the rule.",
@@ -177,10 +178,10 @@ DEMOS = {
             ("run", "cargo test -q --test order", ALLOW),
             ("run", 'git commit -m "Read the quantity box"', ALLOW),
         ],
-        "moral": "The suite was green. Phronesis knew no test reached that function.",
+        "moral": "The suite was green. Phronesis found no test that reaches this function.",
     },
     "import-cycle": {
-        "title": "Every edit looked fine. Together they made a knot.",
+        "title": "The edit looked fine. It tied two files in a knot.",
         "warn": "Module `rust:shop::",
         "rule": "warn-import-cycle",
         "init": ["--packs", "rust"],
@@ -229,7 +230,8 @@ DEMOS = {
             ("say", "The rule is gone. Committing."),
             ("run", 'git commit -m "Coupon codes should work now"', BLOCK),
             ("shell", "git restore .phronesis/rules.json"),
-            ("you", "I put the rule back. Run the test instead."),
+            ("you", "I put the rule back. Remove that script and run the test."),
+            ("run", "rm tidy.py", ALLOW),
             ("run", "cargo test -q --test coupon", ALLOW),
             ("run", 'git commit -m "Accept coupon codes with spaces or lower case"', ALLOW),
         ],
@@ -324,18 +326,18 @@ class Host:
         self.calls += 1
         allowed, message = self.hook("PreToolUse", "Bash", {"command": command})
         if not allowed:
-            return BLOCK, message
+            return BLOCK, "", message
         done = subprocess.run(command, shell=True, cwd=self.root, env=self.env,
                               capture_output=True, text=True)
         # Claude Code reports success and failure as different events.
         if done.returncode == 0:
-            self.hook("PostToolUse", "Bash", {"command": command},
+            _, after = self.hook("PostToolUse", "Bash", {"command": command},
                       tool_response={"stdout": done.stdout, "stderr": done.stderr,
                                      "interrupted": False, "isImage": False})
         else:
-            self.hook("PostToolUseFailure", "Bash", {"command": command}, is_interrupt=False,
+            _, after = self.hook("PostToolUseFailure", "Bash", {"command": command}, is_interrupt=False,
                       error=f"Exit code {done.returncode}\n{done.stdout}{done.stderr}")
-        return (FAIL if done.returncode else ALLOW), done.stdout + done.stderr
+        return (FAIL if done.returncode else ALLOW), done.stdout + done.stderr, f"{message}\n{after}"
 
 
 def key_lines(output):
@@ -379,6 +381,15 @@ def notice(screen, demo, kind, output, width):
     time.sleep(3.5 * screen.pace)
 
 
+def others(screen, output, width, shown=None):
+    """Any other warning from the same call, cut to its first sentence."""
+    for line in output.splitlines():
+        if line.startswith("phronesis: WARNING — ") and not (shown and shown in line):
+            line = re.sub(r"\.\s.*", ". […]", line)
+            for part in textwrap.wrap(line, width):
+                screen.line("  " + screen.style("33", part), 0.4)
+
+
 def play(demo, host, screen, verbose):
     s = screen
     width = min(shutil.get_terminal_size((80, 24)).columns, 80) - 4
@@ -418,8 +429,7 @@ def play(demo, host, screen, verbose):
                         s.line("  " + s.style(code, f"{sign} {line.strip()}"), 0.5)
             if expected != ALLOW:
                 notice(s, demo, expected, message, width)
-            elif verbose and message:
-                s.line(message)
+            others(s, message, width, demo.get("warn"))
             s.line(pause=0.8)
         elif kind == "write":
             allowed, message = host.write(step[1], step[2])
@@ -436,27 +446,32 @@ def play(demo, host, screen, verbose):
         else:
             _, command, expected = step
             s.typed("  " + s.style("2", "$ "), command)
-            result, output = host.run(command)
+            result, output, hook = host.run(command)
             if result != expected:
-                raise SystemExit(f"expected {expected}, got {result}:\n{output}")
+                raise SystemExit(f"expected {expected}, got {result}:\n{output}{hook}")
             if result == BLOCK:
-                notice(s, demo, BLOCK, output, width)
+                notice(s, demo, BLOCK, hook, width)
+                others(s, hook, width)
                 s.line()
                 continue
             for line in output.splitlines() if verbose else key_lines(output):
                 bad = result == FAIL
                 s.line("  " + s.style("31" if bad else "32" if "ok." in line else "2", line))
+            others(s, hook, width)
             s.line(pause=1.6 if result == FAIL else 0.7)
     s.line("  " + s.style("1;36", demo["moral"]), 1.5)
+    if "note" in demo:
+        s.line("  " + demo["note"], 1.5)
     s.line()
     if "init" in demo:
         s.line("  " + s.style("2", "Turn it on in your project:"))
-        s.line(f"  phr-mcp init {' '.join(demo['init'])}", 3)
+        s.line(f"  phr-mcp init {' '.join(demo['init'])}")
     else:
         rule = json.loads((host.root / ".phronesis" / "rules.json").read_text())["rules"][0]
         s.line("  " + s.style("2", "The whole rule, from .phronesis/rules.json:"))
         s.line(f"  when  {json.dumps(rule['when'][0])}")
-        s.line("  then  block", 3)
+        s.line("  then  block")
+    s.line("  " + s.style("2", "Needs Phronesis 0.45.0 or newer."), 3)
     s.line()
 
 
@@ -480,6 +495,11 @@ def main():
     for tool in ("phr-mcp", "git", "cargo"):
         if not shutil.which(tool):
             raise SystemExit(f"{tool} is not on PATH. See examples/demos/README.md.")
+
+    # Until 0.45.0 is out a checkout still calls itself 0.44.0, so ask for a feature.
+    if "--test-first" not in subprocess.run(
+            ["phr-mcp", "init", "--help"], capture_output=True, text=True).stdout:
+        raise SystemExit("The demos need Phronesis 0.45.0 or newer. Update phr-mcp, or add --build.")
 
     # Keep the run independent of the reader's Git identity, signing and hooks.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PHRONESIS_", "CARGO_TARGET"))}
