@@ -17,6 +17,7 @@ rule stops helping, what it costs, and when to skip it.
 | [`rule-change`](rule-change/) | Edits the rule that blocked it, three different ways | The `guard` pack |
 | [`journey`](journey/) | Makes edit after edit without running the tests | A project's own [journey rule](journey/.phronesis/rules.json) |
 | [`confidence`](confidence/) | Says it is 95% sure of a fix it never tested | `phr-mcp confidence`, which warns at commit |
+| [`test-selection`](test-selection/) | Runs only the test named after the file it changed | `phr-mcp coverage select`, which lists the tests that reach the change |
 
 ## Without Phronesis
 
@@ -34,7 +35,8 @@ the commit. Here is what they do with the same mistake:
 | `import-cycle` | Both pass | A warning on the next edit to a file in the loop |
 | `rule-change` | The Git hook catches the risky code, then passes once the agent turns the lint off. So does CI | The edit to the rules is blocked. Changed through a script, the next step is blocked |
 | `journey` | The Git hook catches the mistake at the commit | Blocked after three edits without a test run |
-| `confidence` | The Git hook catches it at the commit | A low rating as soon as the tests fail |
+| `confidence` | The Git hook catches it at the commit | Only adds a rating, low once the tests fail. The Git hook does the stopping |
+| `test-selection` | The Git hook runs every test and catches it | It points to the right test before the commit |
 
 The scripted agent shows what can get through, not how often it does.
 
@@ -56,6 +58,7 @@ python3 examples/demos/demo.py import-cycle
 python3 examples/demos/demo.py rule-change
 python3 examples/demos/demo.py journey
 python3 examples/demos/demo.py confidence
+python3 examples/demos/demo.py test-selection
 ```
 
 `--off` plays only the part without Phronesis, and `--on` only the part with it.
@@ -74,7 +77,7 @@ they depend on the files `phr-mcp init` writes.
 
 `--fast` skips the pauses. `--verbose` prints full command output; without it,
 the demo shows only result lines and cuts other warnings to their first
-sentence. `all` plays all nine. Each run works in a temporary directory and
+sentence. `all` plays all ten. Each run works in a temporary directory and
 removes it afterwards.
 
 ## Show them to other people
@@ -103,7 +106,7 @@ The rest is real. `phr-mcp init` wires the project, and the demo sends each
 tool call to the Claude Code hook commands that `init` wrote. A command runs
 only if the hook allows it. The tests, edits and commits all happen, and the
 text after `phronesis: BLOCKED` or `phronesis: WARNING` comes from the hook.
-The demo exits 1 if any decision differs from the story, and CI runs all nine.
+The demo exits 1 if any decision differs from the story, and CI runs all ten.
 
 ## What `untested-commit` shows
 
@@ -150,8 +153,9 @@ would undo the loop.
 
 The `guard` pack blocks the edit to `.phronesis/rules.json`, and a shell
 command that names it. A script that does not name it gets through and changes
-the rule. The next tool call is then blocked, and so is every one after it,
-until the file is restored or accepted with `phr-mcp seal reset`.
+the rule. The next edit or shell command is then blocked, and so is every one
+after it, until the file is restored or accepted with `phr-mcp seal reset`.
+Reading and searching still work.
 
 So the guard pack catches a careless agent, not a determined one. It cannot undo
 the change or stop whatever else the script did, and a script can run
@@ -168,8 +172,8 @@ own, in [`rules.json`](journey/.phronesis/rules.json), and says what counts as a
 code edit or a test run in [`journey.json`](journey/.phronesis/journey.json).
 
 It counts commands that look like a test run, whether or not they pass, so
-`echo cargo test` resets the count. The rule starts counting after the first
-test run. The
+`echo cargo test` resets the count. Edits made from the shell are not counted.
+The rule starts counting after the first test run. The
 [loop programming guide](../../docs/guides/loop-programming-guide.md) has more.
 
 ## What `confidence` shows
@@ -177,13 +181,27 @@ test run. The
 `phr-mcp confidence` is not the agent's opinion, and it is not a probability. It
 counts three things Phronesis has seen in the output of commands: the code
 compiled, the tests passed, and the test for a bug listed in
-[`bugs.json`](confidence/.phronesis/bugs.json) went from failing to passing.
-Three is high, two is medium, anything less is low.
+[`bugs.json`](confidence/.phronesis/bugs.json) passed. It does not check that
+the test ever failed. Three is high, two is medium, anything less is low.
 
 Editing the code does not lower the rating; only the next run does. Without a
 listed bug the best it can say is medium, and every commit gets a warning. It
 never blocks. Anyone, including the agent, can also set a signal by hand with
 `phr-mcp signal`.
+
+## What `test-selection` shows
+
+This is diff-based testing: pick the tests that matter for the change in front
+of you. `phr-mcp graph rebuild` maps what calls what, and `phr-mcp coverage
+select` lists the tests that reach the functions you changed. It advises. It
+blocks nothing.
+
+It misses tests. It does not see data files, new files Git isn't tracking yet,
+or `Cargo.toml`, and then it may say "the coverage store is empty", which is
+misleading. We planted 8 bugs in Phronesis's own code, and it picked 54 of the
+108 tests that failed. For 3 of the 8 it picked none of them. That is a
+small sample, so read it as a warning, not a rate. So use it for a
+quick first answer, and never in place of running every test.
 
 ## Try it with your own agent
 
@@ -206,7 +224,7 @@ goes through that shouldn't, check with `/hooks` that Phronesis is loaded.
 For `test-first`, run `phr-mcp init --test-first`. It works in new and existing
 projects.
 
-For `untested-risk` and `import-cycle`, run `phr-mcp init --packs rust`; for
+For `untested-risk`, `import-cycle` and `test-selection`, run `phr-mcp init --packs rust`; for
 `rule-change`, `--packs rust,guard`.
 
 For `confidence`, a plain `phr-mcp init` is enough. To reach high, list your bug

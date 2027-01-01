@@ -66,11 +66,12 @@ Projects that block on `change_untested` should read the migration note under
   `phr-mcp log verify [--remote <remote>]`, and `phr-mcp log push <remote>`.
   Independent of and complementary to `seal_state` — a project can enable
   either or both. See [docs/reference/GIT-LOG.md](https://github.com/awaterma/phronesis/blob/main/docs/reference/GIT-LOG.md).
-- **Nine demos you can replay ([#216](https://github.com/awaterma/phronesis/pull/216), [#222](https://github.com/awaterma/phronesis/pull/222)).** `python3 examples/demos/demo.py` plays a
+- **Ten demos you can replay ([#216](https://github.com/awaterma/phronesis/pull/216), [#222](https://github.com/awaterma/phronesis/pull/222)).** `python3 examples/demos/demo.py` plays a
   scripted agent making a mistake, first with only Git hooks and CI, then with
   Phronesis, and ends with what the rule cannot stop and what it costs. New
   ones cover test-first work, risky code no test reaches, import cycles, an
-  agent editing its own rules, journey rules and confidence. See the
+  agent editing its own rules, journey rules, confidence and
+  picking which tests to run. See the
   [demos](https://github.com/awaterma/phronesis/tree/main/examples/demos).
 
 ### Fixed

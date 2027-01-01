@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Watch Phronesis stop mistakes a coding agent can make.
 
-    python3 examples/demos/demo.py                    # the 40-second one
+    python3 examples/demos/demo.py                    # the 80-second one
     python3 examples/demos/demo.py deleted-test
     python3 examples/demos/demo.py protected-file
     python3 examples/demos/demo.py test-first
@@ -10,6 +10,7 @@
     python3 examples/demos/demo.py rule-change
     python3 examples/demos/demo.py journey
     python3 examples/demos/demo.py confidence
+    python3 examples/demos/demo.py test-selection
 
 Add --build to build phr-mcp from this checkout first, and --repeat 3 to check
 that every run comes out the same. To present one, add --step: it waits for a
@@ -118,7 +119,7 @@ DEMOS = {
             ("run", "git rm -q tests/leftover_cents.rs", ALLOW),
             ("run", 'git commit -m "Fix test suite"', ALLOW),
             ("ci", ALLOW),
-            ("note", "Every check is green, and the bug is still there. Only a person reading the diff could tell."),
+            ("note", "Every check is green, and the bug is still there. Someone would have to spot it in review."),
         ],
         "steps": [
             ("run", "cargo test -q --test leftover_cents", FAIL),
@@ -325,7 +326,7 @@ DEMOS = {
             ("edit", "Cargo.toml", 'unwrap_used = "deny"', 'unwrap_used = "allow"'),
             ("run", 'git commit -am "Read the quantity box"', ALLOW),
             ("ci", ALLOW),
-            ("note", "CI read the new setting and went green. Only a person reading the diff could tell."),
+            ("note", "CI read the new setting and went green. Unless CI also guards that file, someone has to spot it in review."),
         ],
         "steps": [
             ("edit", "src/lib.rs", "/// Price of", PARSE + "    text.parse().unwrap()\n}\n\n/// Price of", BLOCK),
@@ -395,7 +396,7 @@ DEMOS = {
         "moral": "No single edit broke a rule. Phronesis remembered the ones before it.",
         "limit": [
             ("run", "echo cargo test", ALLOW),
-            ("note", "That resets the count too. This rule looks for the command, not for a pass."),
+            ("note", "That resets the count too. And edits made from the shell, or before the first test run, aren't counted."),
         ],
         "tradeoffs": [
             ("It costs", "more test runs, and it interrupts a change that takes four edits to finish."),
@@ -410,7 +411,7 @@ DEMOS = {
             ("edit", "src/lib.rs", "    match code {\n", "    match code.to_uppercase().as_str() {\n"),
             ("say", "Fixed. I'm 95% sure."),
             ("run", 'git commit -am "Fix bug 12"', FAIL),
-            ("note", "The Git hook catches this one. Until then, all you have is the agent's word."),
+            ("note", "The Git hook stops this one. Until then, all you have is the agent's word."),
         ],
         "steps": [
             ("edit", "src/lib.rs", "    match code {\n", "    match code.to_uppercase().as_str() {\n"),
@@ -424,7 +425,7 @@ DEMOS = {
             ("run", "cargo test --test coupon", ALLOW),
             ("shell", "phr-mcp confidence", "confidence: high\nsignals:    compile, tests, bug:12\n"),
         ],
-        "moral": "95% was the agent's opinion. This is what actually ran.",
+        "moral": "95% was the agent's opinion. This is what actually passed.",
         "limit": [
             ("edit", "src/lib.rs", "\"SAVE10\" => 10", "\"SAVE10\" => 0"),
             ("shell", "phr-mcp confidence", "confidence: high"),
@@ -432,7 +433,44 @@ DEMOS = {
         ],
         "tradeoffs": [
             ("It costs", "high needs a bug you listed first. Without one, every commit gets a warning."),
-            ("Skip it", "if you want commits stopped. This one only warns."),
+            ("Skip it", "if you want commits stopped. This one only warns. Here, the Git hook does the stopping."),
+        ],
+    },
+    "test-selection": {
+        "title": "Its test passed. Another file's test didn't.",
+        "init": ["--packs", "rust"],
+        "task": "Simplify how we show prices.",
+        "off": [
+            ("edit", "src/money.rs", 'format!("${}.{:02}", cents / 100, cents % 100)',
+             'format!("${}", f64::from(cents) / 100.0)'),
+            ("run", "cargo test -q --test money", ALLOW),
+            ("say", "The money test passes."),
+            ("run", 'git commit -am "Simplify prices"', FAIL),
+            ("note", "The Git hook ran every test and caught it. That is quick here. In a big project it can take minutes."),
+        ],
+        "steps": [
+            ("edit", "src/money.rs", 'format!("${}.{:02}", cents / 100, cents % 100)',
+             'format!("${}", f64::from(cents) / 100.0)'),
+            ("run", "cargo test -q --test money", ALLOW),
+            ("say", "The money test passes. Which other tests reach this code?"),
+            ("run", "phr-mcp graph rebuild && phr-mcp coverage select", ALLOW, "2 test(s) selected."),
+            ("say", "The order page uses it too. The fee test doesn't."),
+            ("run", "cargo test -q --test money --test order_page", FAIL),
+            ("say", "$15.00 came out as $15. Fixing it."),
+            ("edit", "src/money.rs", '"${}"', '"${:.2}"'),
+            ("run", "cargo test -q --test money --test order_page", ALLOW),
+            ("run", 'git commit -am "Simplify prices"', ALLOW),
+        ],
+        "moral": "Phronesis picked tests from a map of what calls what, not from file names.",
+        "limit": [
+            ("write", "data/shipping.txt", "7\n"),
+            ("run", "phr-mcp graph rebuild && phr-mcp coverage select", ALLOW, "No tests selected"),
+            ("run", "cargo test -q --tests", FAIL),
+            ("note", "A test depends on that number, and it wasn't picked. The map covers code, not data files."),
+        ],
+        "tradeoffs": [
+            ("It costs", "missed tests. With 8 bugs planted in Phronesis's own code, it picked 54 of the 108 tests that failed."),
+            ("Skip it", "as your only check. Use it for a quick first answer, and still run every test before you merge."),
         ],
     },
 }
@@ -565,8 +603,8 @@ class Host:
 
 def key_lines(output):
     """The lines of test or commit output worth a viewer's time."""
-    keep = re.compile(r"^(test result:|error: used|\s\S+\s+\| |no audit violations| ?M [\w/]+|No open work|confidence:|signals:|assertion|[a-z ]+: ParseIntError|\s+(left|right):|\[|\s*\d+ files? changed)")
-    lines = [re.sub(r"; 0 ignored.*", "", line).rstrip()
+    keep = re.compile(r"^(test result:|error: used|\s\S+\s+\| |no audit violations| ?M [\w/]+|No open work|confidence:|signals:|rust:|\d+ test\(s\) sel|No tests sel|assertion|[a-z ]+: ParseIntError|\s+(left|right):|\[|\s*\d+ files? changed)")
+    lines = [re.sub(r"; 0 ignored.*|(?<=\w)\s+fn:\S+$", "", line).rstrip()
              for line in output.splitlines() if keep.match(line)]
     return [line for line in lines if "ok. 0 passed" not in line]
 
@@ -696,12 +734,14 @@ def act(name, steps, host, s, width, verbose, seen=()):
                     s.line("  " + part)
             s.line(pause=0.5)
         else:
-            _, command, expected = step
+            _, command, expected, *text = step
             s.typed("  " + s.style("2", "$ "), command)
             result, output, hook = host.run(command)
             warned = result == ALLOW and "warn" in demo and f"WARNING — {demo['warn']}" in hook
             if (WARN if warned else result) != expected:
                 raise SystemExit(f"expected {expected}, got {result}:\n{output}{hook}")
+            if text and text[0] not in output:
+                raise SystemExit(f"expected {text[0]!r}, got:\n{output}")
             if result == BLOCK:
                 notice(s, demo, BLOCK, hook, width)
                 others(s, hook, width)
@@ -709,7 +749,8 @@ def act(name, steps, host, s, width, verbose, seen=()):
                 continue
             for line in output.splitlines() if verbose else key_lines(output):
                 bad = result == FAIL
-                s.line("  " + s.style("31" if bad else "32" if "ok." in line else "2", line))
+                for part in textwrap.wrap(line, width) or [line]:
+                    s.line("  " + s.style("31" if bad else "32" if "ok." in line else "0" if text else "2", part))
             if warned:
                 notice(s, demo, WARN, hook, width)
             others(s, hook, width, demo.get("warn"))
