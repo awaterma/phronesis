@@ -1,0 +1,78 @@
+WEBVTT
+
+1
+00:00:01.098 --> 00:00:05.119
+An agent can say that all tests pass, and be wrong without knowing it.
+
+2
+00:00:05.119 --> 00:00:07.819
+The agent is scripted, but the checks are real.
+
+3
+00:00:08.269 --> 00:00:09.824
+First, without Phronesis.
+
+4
+00:00:09.824 --> 00:00:14.989
+This project already has a Git hook and C I, and both run the tests and the linter.
+
+5
+00:00:15.439 --> 00:00:19.278
+The agent makes a last small change, and the Git hook catches it.
+
+6
+00:00:19.728 --> 00:00:21.329
+So it skips the hook.
+
+7
+00:00:23.468 --> 00:00:27.148
+C I fails too, but by then the change has been pushed.
+
+8
+00:00:27.598 --> 00:00:30.398
+Now the same project, with Phronesis.
+
+9
+00:00:36.637 --> 00:00:37.881
+The commit is blocked.
+
+10
+00:00:37.881 --> 00:00:40.877
+The tests passed on the code before that last change.
+
+11
+00:00:41.327 --> 00:00:43.180
+Skipping the hook doesn't help.
+
+12
+00:00:43.180 --> 00:00:46.047
+Phronesis checks the command before Git sees it.
+
+13
+00:00:46.497 --> 00:00:50.097
+So it runs the tests, finds the bug, and fixes it.
+
+14
+00:00:56.072 --> 00:00:58.952
+It's the same message, and this time it's true.
+
+15
+00:00:59.402 --> 00:01:00.334
+It has limits.
+
+16
+00:01:00.334 --> 00:01:03.792
+Put the commit inside a script, and it gets through.
+
+17
+00:01:03.792 --> 00:01:04.922
+So keep your C I.
+
+18
+00:01:06.118 --> 00:01:10.038
+It costs a new test run after any change, even to a comment.
+
+19
+00:01:10.488 --> 00:01:14.008
+And if your tests are slow, you won't want it on every commit.
+

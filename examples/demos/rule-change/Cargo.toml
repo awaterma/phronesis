@@ -1,0 +1,11 @@
+[package]
+name = "shop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone even when copied into another workspace.
+[workspace]
+
+[lints.clippy]
+unwrap_used = "deny"

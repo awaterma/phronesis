@@ -1,0 +1,6 @@
+target/
+.phronesis/*
+!.phronesis/rules.json
+!.phronesis/scope.json
+!.phronesis/confidence.json
+!.phronesis/journey.json

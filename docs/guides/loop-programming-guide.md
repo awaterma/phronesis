@@ -212,17 +212,20 @@ Rust project look like this:
 {
   "taggers": [
     { "tag": "build", "when": [ { "bash_command_matches": "cargo (build|check|test)" } ] },
-    { "tag": "tests", "when": [ { "file_path_matches": "tests/" } ] },
+    { "tag": "tests", "when": [ { "file_path_matches": "tests" } ] },
     { "tag": "sql",   "when": [ { "or": [
                                     { "new_content_contains": "INSERT INTO" },
                                     { "new_content_contains": "DELETE FROM" },
-                                    { "file_path_matches": "migrations/" } ] } ] }
+                                    { "file_path_matches": "migrations" } ] } ] }
   ],
   "modules": [
     { "name": "engine", "paths": [ "crates/phronesis-mcp/src/engine/**" ] }
   ]
 }
 ```
+
+`file_path_matches` compares one folder or file name with each part of the path.
+Write `tests`, not `tests/` or `src/tests`, which never match.
 
 Pick the handful of surfaces where churn or absence actually hurts in *your*
 loop: the module you keep re-touching, the test directory you keep forgetting,
