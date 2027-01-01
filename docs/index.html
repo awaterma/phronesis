@@ -449,14 +449,16 @@
   <section class="surfaces" id="demo">
     <h2>See it stop an untested commit</h2>
     <p style="margin-top: 1rem;">
-      The tests pass, the agent changes the code, and Phronesis blocks the
-      commit. The agent is scripted; the hooks, tests and commits are real.
+      The tests pass, the agent changes the code, then commits. See what Git
+      hooks and CI do about it, what Phronesis does, and what it can't stop.
+      The agent is scripted; the hooks, tests and commits are real.
       <a href="https://github.com/awaterma/phronesis/tree/main/examples/demos">Run it yourself</a>.
     </p>
-    <video controls muted playsinline preload="none" poster="./assets/demo-poster.png"
+    <video controls playsinline preload="none" poster="./assets/demo-poster.png"
       width="1280" height="720" style="display: block; width: 100%; height: auto;"
-      aria-label="42-second silent terminal recording: Phronesis blocks a commit because the code changed after its tests passed. The tests then fail, the agent fixes the bug, and the commit is allowed.">
+      aria-label="77-second narrated terminal recording. Without Phronesis, the agent skips a Git hook and only CI catches its bug. With Phronesis, the commit is blocked because the code changed after its tests passed. The agent fixes the bug and the commit is allowed. Then a commit hidden in a script gets through.">
       <source src="./assets/demo.mp4" type="video/mp4">
+      <track kind="captions" src="./assets/demo.vtt" srclang="en" label="English">
     </video>
   </section>
 

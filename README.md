@@ -17,7 +17,7 @@ cargo install --locked phronesis-mcp
 python3 examples/demos/demo.py
 ```
 
-[Two more demos](examples/demos/README.md) show a deleted test and a script that changes a protected file.
+The recording shows the part with Phronesis. The demo plays the same work without it first, with only Git hooks and CI, then shows where the rule stops helping and what it costs. [Nine more demos](examples/demos/README.md) do the same for a deleted test, a script that changes a protected file, test-first work, risky code no test reaches, an import cycle, an agent editing its own rules, a long run of untested edits, an agent's claim to be sure, and picking which tests to run.
 
 ## First governed session
 

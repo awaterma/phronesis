@@ -45,6 +45,10 @@ source that way too.
 Steps 1 to 5 are one *cycle*. A cycle starts after the newest commit that
 changed source code, so committing only the failing test does not end it.
 
+To watch it happen, run the [`test-first` demo](../../examples/demos/README.md)
+from a checkout: `python3 examples/demos/demo.py test-first`. Its agent is
+scripted; the hooks and tests are real.
+
 ## What counts as a red run
 
 The command must match a toolchain definition. Cargo, `xcodebuild` and
