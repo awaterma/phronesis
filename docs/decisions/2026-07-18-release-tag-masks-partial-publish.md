@@ -104,9 +104,11 @@ which decouples publishing from PR authorship.
   `verify-crates-io` job of `.github/workflows/release-plz.yml`. It runs on
   every push to `main`: an ordinary push has the workspace version already on
   crates.io and passes, while a release that silently published nothing
-  fails the build. *2027-01-01: the release job now waits for CI. When CI
-  fails, the release job and this check are both skipped and the run is red,
-  so a skipped publish still does not look like success.*
+  fails the build. *2027-01-01: the release job now waits for CI and the
+  release calendar. When either stops it, this check is skipped too. A CI
+  failure or an unreadable calendar leaves the run red. A release held by the
+  calendar ends green but with a "Nothing published" warning,
+  the one case where a green run has published nothing.*
 - Merge-method choice remains a process step no rule can express.
   Documented in `docs/RELEASING.md` (flow step and Troubleshooting).
 - Tag masking is enforced structurally rather than by a rule, as of
