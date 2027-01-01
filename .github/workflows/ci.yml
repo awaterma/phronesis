@@ -1,9 +1,10 @@
 name: CI
 
+# No `push` trigger: on `main` this runs as the `ci` job of release-plz.yml,
+# which publishes only after it passes. Adding `push` here would run it twice.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 env:
   CARGO_TERM_COLOR: always

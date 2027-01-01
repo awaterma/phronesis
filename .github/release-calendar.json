@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "timezone": "America/Los_Angeles",
+  "allow_commits": "anytime",
+  "release_freeze": [
+    {"days": ["Fri"], "start": "00:00", "end": "24:00"}
+  ]
+}

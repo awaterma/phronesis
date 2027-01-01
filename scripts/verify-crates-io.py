@@ -23,6 +23,11 @@ This turns that step into a build failure. It runs on every push to `main`,
 where the invariant is simple: the version in the workspace manifest is the
 version that should be on crates.io. If `main` is ahead of the registry, a
 release was supposed to happen and did not — whatever the release job said.
+
+With `--pending` it asks the question from the other side, before publishing:
+is there anything to release? It looks once, prints what is missing, and exits
+0 when nothing is pending or 3 when something is. An unreachable registry
+counts as pending, so the release gate is consulted rather than skipped.
 """
 
 from __future__ import annotations
@@ -43,6 +48,9 @@ USER_AGENT = "phronesis-release-verify (https://github.com/awaterma/phronesis)"
 # here is a confusing red build on a release that actually worked.
 ATTEMPTS = int(os.environ.get("VERIFY_ATTEMPTS", "10"))
 SLEEP_SECONDS = int(os.environ.get("VERIFY_SLEEP_SECONDS", "30"))
+
+# `--pending` exit code. Not 1, which is what an uncaught exception exits with.
+PENDING = 3
 
 
 def publishable_packages() -> list[tuple[str, str]]:
@@ -88,11 +96,27 @@ def is_published(name: str, version: str) -> bool:
         return False
 
 
-def main() -> int:
+def pending(expected: list[tuple[str, str]]) -> int:
+    """Report what a release would publish now: 0 for nothing, 3 for something."""
+    missing = [(n, v) for n, v in expected if not is_published(n, v)]
+    if not missing:
+        print("Nothing to release: every crate is on crates.io at this version.")
+        return 0
+    for name, version in missing:
+        print(f"{name} {version} is not on crates.io yet")
+    return PENDING
+
+
+def main(argv: list[str]) -> int:
+    if argv not in ([], ["--pending"]):
+        print("usage: verify-crates-io.py [--pending]", file=sys.stderr)
+        return 2
     expected = publishable_packages()
     if not expected:
         print("No publishable workspace packages found — refusing to pass vacuously.")
         return 1
+    if argv:
+        return pending(expected)
 
     print("Expecting on crates.io:")
     for name, version in expected:
@@ -125,4 +149,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

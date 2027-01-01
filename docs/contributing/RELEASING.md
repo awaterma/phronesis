@@ -34,10 +34,22 @@ operator guide.
    strength of an earlier crate's tag. Verify against crates.io anyway
    (step 6); that is the check that does not depend on this reasoning
    being right.
-5. **Merging the Release PR** triggers the release job
-   (`release_always = true`; ordinary pushes to `main` are harmless because
-   existing crates at an unchanged workspace version are already present in
-   the registry; a new crate is an exception and needs the bootstrap below). CI then:
+5. **Merging the Release PR** starts the release workflow. Its first job runs
+   the full CI suite (`ci.yml`) on the merged commit, and the release job waits
+   for it. If any CI job fails, nothing is published and the run is red. For a
+   flaky failure, use **Re-run failed jobs** on that run: CI's failed jobs run
+   again and the release continues if they pass. For a real failure, merge the
+   fix; that push publishes the version, because it is still missing from
+   crates.io. This is the only CI run on `main`; pull requests still trigger
+   `ci.yml` themselves.
+
+   Next, if a crate is waiting to be published, the **Release window** job asks
+   the release calendar whether it may go out now (see
+   [Release calendar](#release-calendar)).
+
+   The release job then runs (`release_always = true`; ordinary pushes to
+   `main` are harmless because existing crates at an unchanged workspace version are already present in
+   the registry; a new crate is an exception and needs the bootstrap below). It:
    - publishes `phronesis`, `phronesis-governance`, `phronesis-rhai`,
      `phronesis-metrics`, `phronesis-syntax`, `phronesis-drift`,
      `phronesis-graph`, `phronesis-coverage`, and `phronesis-mcp` to
@@ -56,6 +68,44 @@ operator guide.
    a complete publish (see "Partial publish" below).
 7. **Locally**, after each release: `cargo install --path
    crates/phronesis-mcp` so the binary your hooks invoke matches.
+
+## Release calendar
+
+Releases are held all day on Fridays, Pacific time. The schedule is
+`.github/release-calendar.json`, and the **Release window** job in
+`release-plz.yml` checks it with the `chronology` pack:
+
+```bash
+phr-mcp chronology check-release --calendar .github/release-calendar.json
+```
+
+Add `--at 2030-06-14T15:00:00-07:00` to try another time. The job builds
+`phr-mcp` from the commit being released.
+
+| Calendar's answer | What the run does |
+|---|---|
+| Allowed | Publishes |
+| Held | Publishes nothing and ends green, with a "Nothing published" warning and the time the hold ends |
+| Cannot decide (file missing or invalid) | Publishes nothing and ends red |
+
+A push with nothing to publish skips the check, so ordinary merges are
+unaffected on Fridays.
+
+- **Send a held release out.** It does not resume by itself. After the hold
+  ends, open the run and re-run its **Release window** job; the jobs after it
+  follow. Prefer this to waiting for the next push, which would publish that
+  later commit under the version you reviewed.
+- **Release during a hold.** Actions → Release-plz → Run workflow on `main`,
+  and write down why. The reason and your name go in the job summary. This
+  overrides only the calendar: CI must still pass. It releases the newest
+  commit on `main`.
+- **A partial publish counts as waiting**, so finishing one on a Friday needs
+  the same override.
+
+The hold covers what this workflow publishes. To have Phronesis also stop an
+agent's `cargo publish` or version-tag push on your machine, install the
+`chronology` pack and copy the `release_freeze` entry into your own
+`.phronesis/work-calendar.json`. That file is private and is not tracked.
 
 ## One-time setup
 
@@ -176,6 +226,10 @@ together. Do not merge both the superseded and replacement release PRs.
   not match the workflow — verify owner `awaterma`, repo `phronesis`,
   and workflow filename exactly `release-plz.yml` (a renamed workflow
   file breaks the OIDC claim match), environment empty.
+- **Release job skipped**: nothing was published, and the registry check was
+  skipped too. In a red run, CI failed (see step 5) or the release calendar
+  could not be read. In a green run, the release is held: see
+  [Release calendar](#release-calendar).
 - **Partial publish** (some crates published, then a failure — seen on
   v0.20.1 after a squash merge AND on v0.21.0 after a merge commit, so
   treat it as expected on any group release): a plain re-run
