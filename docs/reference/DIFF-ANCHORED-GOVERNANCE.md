@@ -153,6 +153,7 @@ and seal are independent of this exclusion.
 | `change_outside_scope(rel)` | Each changed path outside the project or `write_scope`. |
 | `change_protected(rel)` | Each changed path matching `protected`, including tracked policy or runtime files under `.phronesis/`. |
 | `change_untested` | A changed tree lacks matching passing evidence or the proposed commit identity is unsupported/unknown. A failed status probe also asserts it. |
+| `change_untested_because(why)` | Asserted with every `change_untested`. `why` is a sentence naming what was missing and the next step. It explains the refusal and never changes it. |
 | `change_commit_form_unsupported(reason)` | A changed tree has an unsupported command form. Also asserts the legacy `change_untested` fact; `reason` is `unsupported-shell-or-commit-options`. |
 | `last_test_partial` | There is at least one change and the last recorded run passed but was not the declared `test_suite`. |
 | `change_unreadable(rel)` | A changed regular file over 1 MiB (1,048,576 bytes) or not valid UTF-8. |

@@ -152,6 +152,29 @@ fi
             pre && code == 2
         }
     }
+    /// What a refused call is told, or nothing when it is allowed.
+    fn refusal(&self, command: &str) -> String {
+        let payload = serde_json::json!({
+            "cwd":self.root(), "hook_event_name":"PreToolUse", "tool_name":"Bash",
+            "tool_input":{"command":command}, "session_id":"receipt-fixture", "tool_use_id":"c"
+        });
+        let mut child = Command::new(env!("CARGO_BIN_EXE_phr-mcp"))
+            .args(["claude-hook", "PreToolUse"])
+            .current_dir(self.root())
+            .env("PHRONESIS_PROJECT_ROOT", self.root())
+            .env("PHRONESIS_NO_ACTION_LOG", "1")
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(payload.to_string().as_bytes()).unwrap();
+        drop(stdin);
+        let out = child.wait_with_output().unwrap();
+        let blocked = out.status.code() == Some(2);
+        let text = String::from_utf8_lossy(&out.stderr).into_owned();
+        if blocked { text } else { String::new() }
+    }
     fn pre(&self, id: Option<&str>, command: &str) {
         assert!(!self.hook(true, id, command, None), "{:?}", self.host);
     }
@@ -323,4 +346,85 @@ fn absent_session_and_tool_id_or_different_session_cannot_credit() {
         );
         assert!(p.held(), "{host:?} accepted post from a different session");
     }
+}
+
+/// The refusal says what was missing, for each way an honest run fails to count.
+#[test]
+fn a_refused_commit_says_why_the_last_test_run_did_not_count() {
+    const TEST: &str = "sh ./test.sh";
+    let why = |prepare: &dyn Fn(&Project)| {
+        let project = Project::new(Host::Claude);
+        std::fs::write(
+            project.root().join(".phronesis/rules.json"),
+            r#"{"rules":[{"id":"u","phase":"pre","priority":50,
+                "when":[{"change_untested_because":"?why"}],
+                "then":{"block":"WHY ?why"}}]}"#,
+        )
+        .unwrap();
+        prepare(&project);
+        project.refusal("git commit -m work")
+    };
+    let write = |p: &Project, rel: &str, text: &str| {
+        std::fs::write(p.root().join(rel), text).unwrap();
+    };
+    let cases: [(&str, String); 9] = [
+        ("No test run has been seen", why(&|_| {})),
+        (
+            "did not show whether the tests passed",
+            why(&|p| p.run("t", "sh ./test.sh | grep -c nothing")),
+        ),
+        (
+            "by the same command that ran the tests",
+            why(&|p| {
+                write(p, "src/value", "GOOD\n\n");
+                // The runner's own pattern needs the test first.
+                p.run("t", "sh ./test.sh && git add -A");
+            }),
+        ),
+        (
+            "before these files were staged",
+            why(&|p| {
+                git(p.root(), &["reset", "-q"]);
+                p.run("t", TEST);
+                git(p.root(), &["add", "-A"]);
+            }),
+        ),
+        (
+            "not staged, so the tests ran with something this commit leaves out: notes.txt.",
+            why(&|p| {
+                write(p, "notes.txt", "x");
+                p.run("t", TEST);
+            }),
+        ),
+        (
+            "Files have changed since",
+            why(&|p| {
+                p.run("t", TEST);
+                write(p, "src/value", "GOOD\n\n");
+                git(p.root(), &["add", "-A"]);
+            }),
+        ),
+        (
+            "The last test run failed",
+            why(&|p| {
+                write(p, "src/value", "BAD\n");
+                git(p.root(), &["add", "-A"]);
+                p.run("t", TEST);
+            }),
+        ),
+        ("was not seen to finish", why(&|p| p.pre(Some("t"), TEST))),
+        (
+            "since the last commit",
+            why(&|p| {
+                p.run("t", TEST);
+                git(p.root(), &["commit", "-qm", "one"]);
+                write(p, "src/value", "GOOD\n\n");
+                git(p.root(), &["add", "-A"]);
+            }),
+        ),
+    ];
+    for (expected, got) in cases {
+        assert!(got.contains(expected), "expected {expected:?} in {got:?}");
+    }
+    assert_eq!(why(&|p| p.run("t", TEST)), "", "a tested commit is allowed");
 }

@@ -18,6 +18,7 @@
 //! | `change_imports(rel, module)` | at a HEAD-moving call: a changed Python file imports `module` and its `HEAD` version did not, read from the syntax tree (`crate::syntax::python_imports`) |
 //! | `change_dynamic_load(rel, what)` | the same, for a use of the import machinery the change adds (`module:importlib`, `name:exec`) |
 //! | `change_untested` | no matching passing run, or the proposed commit identity cannot be established |
+//! | `change_untested_because(why)` | with every `change_untested`: a sentence saying what is missing and what to do next |
 //! | `change_commit_form_unsupported(reason)` | changed tree with a command outside the supported literal commit forms (also asserts `change_untested` for existing policies) |
 //! | `last_test_partial` | the last passing run did not match the declared `test_suite` |
 //!
@@ -157,6 +158,21 @@ struct State {
     last_test: Option<TestRun>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     test_attempts: Option<TestAttempts>,
+    /// Why the newest test run left no receipt. Read only to explain a
+    /// refusal; it never counts as evidence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    no_receipt: Option<NoReceipt>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum NoReceipt {
+    /// Started, and no end was seen: interrupted, or still running.
+    Unfinished,
+    /// Ended, and its output showed neither a pass nor a failure.
+    NoResult,
+    /// The files or the index were different when it ended.
+    Moved,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -213,7 +229,11 @@ fn load_state(root: &Path) -> State {
 
 fn save_state(root: &Path, state: &State) -> std::io::Result<()> {
     let path = state_path(root);
-    if state.governance.is_none() && state.last_test.is_none() && state.test_attempts.is_none() {
+    if state.governance.is_none()
+        && state.last_test.is_none()
+        && state.test_attempts.is_none()
+        && state.no_receipt.is_none()
+    {
         return match std::fs::remove_file(path) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             result => result,
@@ -767,6 +787,90 @@ fn tested_candidate(
         })
 }
 
+fn runs_tests(command: &str) -> bool {
+    static TEST: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"test\b").expect("static pattern"));
+    TEST.is_match(command)
+}
+
+/// Changed files that a plain `git commit` would leave out.
+fn unstaged_files(changes: &GitChanges) -> Vec<String> {
+    let listed = |args: &[&str]| {
+        git_output(&changes.top, args)
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+            .unwrap_or_default()
+    };
+    let text = listed(&["diff", "--name-only", "-z"])
+        + listed(&["ls-files", "--others", "--exclude-standard", "-z"]).as_str();
+    text.split('\0')
+        .filter(|rel| !rel.is_empty() && !changes.in_project(rel).is_some_and(untracked_runtime))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Say what [`tested_candidate`] found missing, and the next step. This only
+/// explains a refusal that has been decided: it must never decide one.
+fn untested_because(
+    root: &Path,
+    changes: &GitChanges,
+    form: Option<CommitForm>,
+    state: &State,
+) -> String {
+    const AGAIN: &str =
+        "Run the full tests again as a command of their own, then commit in a separate command.";
+    let stages_all = matches!(form, Some(CommitForm::StageAll));
+    if changes.worktree_dirty && !(stages_all && !changes.staged) {
+        let files = unstaged_files(changes);
+        let more = files.len().saturating_sub(5);
+        let mut names = files.into_iter().take(5).collect::<Vec<_>>().join(", ");
+        if more > 0 {
+            names += &format!(" and {more} more");
+        }
+        return format!(
+            "These changed files are not staged, so the tests ran with something this commit leaves out: {names}. Stage them too (or undo them if they should not be kept). {AGAIN}"
+        );
+    }
+    let Some(run) = state.last_test.as_ref() else {
+        return match state.no_receipt {
+            None => format!("No test run has been seen. {AGAIN}"),
+            Some(NoReceipt::Unfinished) => {
+                format!("The last test run was not seen to finish. {AGAIN}")
+            }
+            Some(NoReceipt::NoResult) => "The output of the last test run did not show whether the tests passed. Run the full tests again as a command of their own, with no pipe, filter or redirect (such as tail or grep), then commit in a separate command.".to_string(),
+            Some(NoReceipt::Moved) => format!(
+                "Files were staged or changed by the same command that ran the tests, so the run does not count. Everything is staged now: leave it. {AGAIN}"
+            ),
+        };
+    };
+    if !run.passed {
+        return format!("The last test run failed. Fix it and stage the fix. {AGAIN}");
+    }
+    let now = receipt_identity(root, changes);
+    let (Some((tree, identity)), Some(tested)) = (now, run.git_identity.as_ref()) else {
+        return format!(
+            "The state of this repository could not be compared with the last test run. {AGAIN}"
+        );
+    };
+    if tested.base_commit != identity.base_commit {
+        return format!("No full test run has been seen since the last commit. {AGAIN}");
+    }
+    if run.tree != tree {
+        return format!("Files have changed since the last test run. {AGAIN}");
+    }
+    if tested.index_tree != identity.index_tree {
+        return format!(
+            "The tests passed, but before these files were staged. Everything is staged now: leave it. {AGAIN}"
+        );
+    }
+    if run.governance_identity.as_ref() != Some(&governance_files(root)) {
+        return format!("The Phronesis settings have changed since the last test run. {AGAIN}");
+    }
+    if form.is_none() {
+        return "The tests have passed on exactly this; only the form of the commit command is in the way.".to_string();
+    }
+    "The tests passed, but these files cannot be matched with what was tested.".to_string()
+}
+
 fn fact(predicate: &str, args: Vec<String>) -> Fact {
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     Fact {
@@ -966,6 +1070,10 @@ pub async fn assert_pre_facts(
     if judge_change_set && snapshot.is_none() {
         // A strict policy must not silently accept on a failed Git probe.
         facts.push(fact("change_untested", Vec::new()));
+        facts.push(fact(
+            "change_untested_because",
+            vec!["Git could not list the changes.".to_string()],
+        ));
     }
     if let Some(snapshot) = snapshot {
         let changes = &snapshot.paths;
@@ -1000,6 +1108,10 @@ pub async fn assert_pre_facts(
             let state = load_state(root);
             if !tested_candidate(root, &snapshot, call.command, state.last_test.as_ref()) {
                 facts.push(fact("change_untested", Vec::new()));
+                facts.push(fact(
+                    "change_untested_because",
+                    vec![untested_because(root, &snapshot, form, &state)],
+                ));
             }
             if state
                 .last_test
@@ -1193,6 +1305,7 @@ pub(crate) fn begin_test_run(root: &Path, call: &TestCall<'_>) -> Result<(), Rec
         if required {
             attempts.latest_required = seq;
             state.last_test = None;
+            state.no_receipt = Some(NoReceipt::Unfinished);
         }
         if let Some(prior) = attempts.pending.get_mut(&key) {
             // Duplicate ids and concurrent identical no-id payloads are not
@@ -1272,9 +1385,14 @@ pub(crate) fn record_test_run(
             // already invalidated at its allowed pre; unmatched required
             // posts also cannot retain an old pass.
             let cleared = required && state.last_test.take().is_some();
-            return (consumed || cleared, ());
+            let explained = required || runs_tests(call.command);
+            if explained {
+                state.no_receipt = Some(NoReceipt::NoResult);
+            }
+            return (consumed || cleared || explained, ());
         }
         let after = test_snapshot(root);
+        let seen = before.is_some();
         state.last_test = before
             .filter(|before| Some(before) == after.as_ref())
             .map(|snapshot| TestRun {
@@ -1286,6 +1404,11 @@ pub(crate) fn record_test_run(
                 pre_bound: true,
                 governance_identity: Some(snapshot.governance),
             });
+        state.no_receipt = match (&state.last_test, seen) {
+            (Some(_), _) => None,
+            (None, true) => Some(NoReceipt::Moved),
+            (None, false) => Some(NoReceipt::Unfinished),
+        };
         if state.last_test.is_none() {
             eprintln!(
                 "phronesis: test receipt not recorded: missing, ambiguous, or changed pre/post identity"

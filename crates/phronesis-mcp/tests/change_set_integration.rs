@@ -989,10 +989,16 @@ fn parity_redirected_test_evidence_needs_a_fresh_matched_call() {
             serde_json::json!({"command":command}),
             Some(serde_json::json!({"stdout":"", "stderr":"", "exit_code":0})),
         );
+        // The file may say why the run did not count, but must hold no receipt.
+        let state: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(p.root().join(".phronesis/change-set.json")).expect("state"),
+        )
+        .expect("state JSON");
         assert!(
-            !p.root().join(".phronesis/change-set.json").exists(),
-            "{adapter:?}: stale file credited"
+            state.get("last_test").is_none(),
+            "{adapter:?}: stale file credited: {state}"
         );
+        assert_eq!(state["no_receipt"], "no_result", "{adapter:?}");
         assert!(!p.pre(command).0);
         std::fs::write(&log, "1 passed in 0.02s\n").expect("fresh test output");
         p.tool(
