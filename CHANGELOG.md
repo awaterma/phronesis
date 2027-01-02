@@ -64,6 +64,18 @@ pre-1.0: while `0.x`, MINOR versions may carry breaking changes.
 
 ### Fixed
 
+- **Starter rules that read syntax now work in Codex.** The Codex hook gave
+  rules the text of a patch but not the facts parsed from it, so every rule
+  built on those facts was installed and never fired. That covers most of the
+  Rust, Python, TypeScript and Swift packs, for example the blocks on
+  `.unwrap()`, `panic!` and a bare `except:`, plus one Rhai and one Go rule.
+  Rules that run after an edit, and rules on added functions, imports, missing
+  tests, coverage or properties, were silent for patches too. A patch is
+  refused only for what it adds, not for code that was already in the file.
+  `change_type` is now `apply_patch` for a patch; it was `bash`.
+
+  *Upgrading:* in a Codex project these rules start to block and warn. Nothing
+  needs to be reinstalled. Claude Code and Gemini CLI are unchanged.
 - **Failed commands under Claude Code.** Claude Code reports a command that
   exits nonzero as `PostToolUseFailure`, which `phr-mcp init` did not connect.
   Failing builds and test runs were missing from the journey and confidence

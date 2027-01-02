@@ -44,6 +44,10 @@ fn apply(text: &str, hunks: &[Hunk]) -> Option<String> {
         {
             at += found + 1;
         }
+        // A header with no lines only narrows where the next hunk applies.
+        if hunk.old.is_empty() && hunk.new.is_empty() {
+            continue;
+        }
         let start = if hunk.old.is_empty() {
             lines.len()
         } else {
@@ -55,6 +59,46 @@ fn apply(text: &str, hunks: &[Hunk]) -> Option<String> {
         at = start + hunk.new.len();
     }
     Some(lines.join("\n") + "\n")
+}
+
+/// The text the patch starts from: the file itself, or a move's source.
+pub fn prior(file: &PatchFile, read: impl Fn(&str) -> DiskImage) -> Option<String> {
+    let path = match &file.change {
+        Change::Update {
+            from: Some(from), ..
+        } => from,
+        _ => &file.path,
+    };
+    match read(path) {
+        DiskImage::Text(text) => Some(text),
+        _ => None,
+    }
+}
+
+/// The file before a patch that has been applied, worked out from the file
+/// after it. `None` when the patch created the file, or when a hunk could
+/// have landed in more than one place.
+pub fn reverse(file: &PatchFile, after: &str) -> Option<String> {
+    let Change::Update { hunks, .. } = &file.change else {
+        return None;
+    };
+    let lines: Vec<&str> = after.lines().map(str::trim_end).collect();
+    let mut inverse = Vec::new();
+    for hunk in hunks {
+        let header_only = hunk.old.is_empty() && hunk.new.is_empty();
+        if !header_only {
+            let placed = |w: &&[&str]| w.iter().zip(&hunk.new).all(|(a, b)| *a == b.trim_end());
+            if hunk.new.is_empty() || lines.windows(hunk.new.len()).filter(placed).count() != 1 {
+                return None;
+            }
+        }
+        inverse.push(Hunk {
+            after: hunk.after.clone(),
+            old: hunk.new.clone(),
+            new: hunk.old.clone(),
+        });
+    }
+    apply(after, &inverse)
 }
 
 /// The whole file before and after the patch. `read` returns what is on disk.

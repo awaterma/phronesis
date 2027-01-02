@@ -5,7 +5,7 @@
 //! RETE network has the facts a rule's conditions can match against."
 //! No I/O orchestration here; that stays in `hook.rs`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use phr::{Fact, ReteNetwork, Rule};
@@ -174,6 +174,13 @@ pub(crate) async fn assert_values_facts(
     content: &str,
     old_content: Option<&str>,
 ) -> Result<(), HookError> {
+    for fact in values_facts(file_path, content, old_content) {
+        network.assert_fact(fact).await?;
+    }
+    Ok(())
+}
+
+fn values_facts(file_path: &str, content: &str, old_content: Option<&str>) -> Vec<Fact> {
     // Production-only predicates run against test-stripped content so rules
     // like `function_returns_result_string` don't fire on inline test code.
     let production = diff_extract::strip_test_blocks(file_path, content);
@@ -203,10 +210,70 @@ pub(crate) async fn assert_values_facts(
         );
     }
 
-    for fact in facts.all_facts(file_path) {
-        network.assert_fact(fact).await?;
+    facts.all_facts(file_path)
+}
+
+/// Facts that describe a function or type rather than report a problem in it.
+/// Rules join them with other facts ("public, and takes `&String`").
+const DESCRIPTIVE: &[&str] = &[
+    "function_is_public",
+    "function_is_async",
+    "function_param_type",
+    "function_throws",
+    "struct_derives",
+];
+
+/// Assert the syntax facts an edit brings into a file, given the whole file
+/// before and after it. What the file already held is left out, so an edit
+/// is not refused for a problem it did not add. A changed function or type
+/// keeps its descriptive facts, which rules join on.
+pub(crate) async fn assert_introduced_values_facts(
+    network: &ReteNetwork,
+    file_path: &str,
+    old: Option<&str>,
+    new: &str,
+) -> Result<(), HookError> {
+    let facts = values_facts(file_path, new, old);
+    let before = old.map_or_else(HashMap::new, |old| {
+        fact_totals(&values_facts(file_path, old, None))
+    });
+    let after = fact_totals(&facts);
+    let introduced = |fact: &Fact| {
+        let (key, _) = counted(fact);
+        after.get(&key).copied().unwrap_or(0) > before.get(&key).copied().unwrap_or(0)
+    };
+    let changed: HashSet<String> = facts
+        .iter()
+        .filter(|fact| introduced(fact))
+        .filter_map(|fact| fact.args.get(1).cloned())
+        .collect();
+    for fact in facts {
+        let described = DESCRIPTIVE.contains(&fact.predicate.as_str())
+            && fact.args.get(1).is_some_and(|name| changed.contains(name));
+        if described || introduced(&fact) {
+            network.assert_fact(fact).await?;
+        }
     }
     Ok(())
+}
+
+/// What a fact is about, and how many it stands for: some facts end in a
+/// count (`ts_console_log_call(file, fn, 3)`), others occur once per find.
+fn counted(fact: &Fact) -> ((String, Vec<String>), usize) {
+    let mut args = fact.args.clone();
+    let count = args.last().and_then(|last| last.parse().ok());
+    if count.is_some() {
+        args.pop();
+    }
+    ((fact.predicate.clone(), args), count.unwrap_or(1))
+}
+
+fn fact_totals(facts: &[Fact]) -> HashMap<(String, Vec<String>), usize> {
+    let mut totals = HashMap::new();
+    for (key, count) in facts.iter().map(counted) {
+        *totals.entry(key).or_insert(0) += count;
+    }
+    totals
 }
 
 /// Assert `test_exists_for(name)` or `no_test_for(name)` per function name.

@@ -144,6 +144,13 @@ This is not a general patch engine. Schema-authored fixtures protect the
 documented contract; captured payloads must be promoted separately with honest
 provenance.
 
+Each changed file gets the syntax, diff, test-presence, coverage and property
+facts the Claude hooks assert (`codex_hook/patch_facts.rs`), taken from the
+whole file before and after the patch. Until 0.44.0 only text patterns, graph
+facts and language-pack facts were asserted, so starter rules built on syntax
+facts never fired. `tests/codex_patch_facts.rs` compares the two hosts for each
+starter pack that has such rules.
+
 For multi-file patches, evaluate every changed file and combine results: any block wins; otherwise any warning wins. Log one action event per Codex call with a `files` array (while retaining `file` for single-file compatibility); append one journey record per affected path because tags/modules are path-based. Shell commands get one record. Taggers see the same path, extension, and shell-command facts as under the other hosts (`journey::tagger::call_facts`).
 
 ### Codex output
