@@ -328,7 +328,8 @@ above:
         { "change_type": "write" },
         { "change_type": "multiedit" },
         { "change_type": "replace" },
-        { "change_type": "write_file" }
+        { "change_type": "write_file" },
+        { "change_type": "apply_patch" }
     ] }
   ],
   "then": { "warn": "8+ tool calls since the last build/test. Run the build before reporting done." }

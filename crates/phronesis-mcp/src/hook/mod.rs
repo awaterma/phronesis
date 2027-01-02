@@ -13,6 +13,7 @@ mod pre;
 pub(crate) mod seq;
 
 pub use post::run_post_check;
+pub(crate) use post::{PostContentInput, assert_post_content_facts};
 pub use pre::run_pre_check;
 
 use std::collections::HashSet;

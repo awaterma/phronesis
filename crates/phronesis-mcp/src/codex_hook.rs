@@ -14,6 +14,7 @@
 //! MCP calls and other tools are allowed without comment.
 
 mod codex_patch;
+mod patch_facts;
 mod renderer;
 
 use std::path::Path;
@@ -840,11 +841,17 @@ async fn evaluate_pre(
         Err(e) => return Err(block_decision(format!("rules error: {}", e))),
     };
 
-    let (network, stale_graph_rules) =
-        match build_pre_network(&loaded.rules, &loaded.override_facts, &file_path, root).await {
-            Ok(built) => built,
-            Err(decision) => return Err(decision),
-        };
+    let (network, stale_graph_rules) = match build_pre_network(
+        &loaded.rules,
+        &loaded.override_facts,
+        (call.tool_name, &file_path),
+        root,
+    )
+    .await
+    {
+        Ok(built) => built,
+        Err(decision) => return Err(decision),
+    };
     let command = extract_bash_command(payload);
 
     // Assert content fact
@@ -870,6 +877,9 @@ async fn evaluate_pre(
             .await
             .map_err(|message| diff_gate_block("change_set", message))?;
     }
+    patch_facts::assert_evidence(&network, &loaded.rules, root, &[])
+        .await
+        .map_err(|error| block_decision(format!("evidence fact assertion failed: {error}")))?;
     assert_test_first(&network, &loaded.rules, root, &[], Some(&command)).await?;
     if let Err(error) = crate::predicate_provider::assert_facts(
         &network,
@@ -1098,8 +1108,13 @@ async fn evaluate_patch_batch(
     } else {
         ""
     };
-    let (batch_network, _) =
-        build_pre_network(&loaded.rules, &loaded.override_facts, clock_target, root).await?;
+    let (batch_network, _) = build_pre_network(
+        &loaded.rules,
+        &loaded.override_facts,
+        (call.tool_name, clock_target),
+        root,
+    )
+    .await?;
     let mut batch_event = codex_provider_event(call, "pre", "");
     batch_event.files = paths.to_vec();
     crate::predicate_provider::assert_facts(&batch_network, root, &batch_event)
@@ -1154,12 +1169,22 @@ async fn evaluate_patch_file(
         pf.added.clone()
     };
 
-    let (network, stale_graph_rules) =
-        build_pre_network(&loaded.rules, &loaded.override_facts, &pf.path, root).await?;
-    if !content.is_empty() {
-        assert_patch_content(&network, &loaded.rules, &pf.path, &content).await?;
-    }
+    let (network, stale_graph_rules) = build_pre_network(
+        &loaded.rules,
+        &loaded.override_facts,
+        (call.tool_name, &pf.path),
+        root,
+    )
+    .await?;
     let image = codex_patch::image(pf, |path| crate::hook::read_disk_image(path, root));
+    if !content.is_empty() {
+        let whole = image.unmapped.is_none() && pf.change != codex_patch::Change::Remove;
+        let whole = whole.then_some(image.new.as_str());
+        assert_patch_content(&network, &loaded.rules, &pf.path, &content, whole).await?;
+    }
+    patch_facts::assert_pre(&network, &loaded.rules, root, pf, &image)
+        .await
+        .map_err(|error| block_decision(format!("patch fact assertion failed: {error}")))?;
     assert_test_first(&network, &loaded.rules, root, &[image], None).await?;
     // Judge each patch path, including deletes and both sides of a move.
     if let Some(scope) = scope {
@@ -1188,12 +1213,14 @@ async fn evaluate_patch_file(
 
 /// Assert a patched file's content facts: the raw content, the derived
 /// `new_content_contains` pattern facts rules actually match on (mirroring
-/// the Claude pre-hook's pattern scan), and language-pack facts.
+/// the Claude pre-hook's pattern scan), and language-pack facts. A pack that
+/// reads structure gets the `whole` patched file when it is known.
 async fn assert_patch_content(
     network: &phr::ReteNetwork,
     rules: &[phr::Rule],
     path: &str,
     content: &str,
+    whole: Option<&str>,
 ) -> Result<(), CodexDecision> {
     let fact_id = crate::fact_id::fact_id("new_content", &[path]);
     assert_new_content(network, &fact_id, content)
@@ -1209,12 +1236,14 @@ async fn assert_patch_content(
     let rel = phronesis_graph::mcp_support::repo_relative(&root, path)
         .unwrap_or_else(|| path.to_string());
     let predicates = crate::hook_facts::collect_rule_predicates(rules);
+    let demanded = registry.structural_facts_demanded(&rel, &predicates);
+    let pack_content = whole.filter(|_| demanded).unwrap_or(content);
     crate::hook_facts::assert_language_pack_facts_with_registry(
         network,
         path,
-        content,
+        pack_content,
         &registry,
-        registry.structural_facts_demanded(&rel, &predicates),
+        demanded,
     )
     .await
     .map_err(|error| block_decision(format!("language-pack fact assertion failed: {error}")))?;
@@ -1275,16 +1304,22 @@ async fn evaluate_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
         }
     };
 
-    let network =
-        match build_post_network(&loaded.rules, &loaded.override_facts, &file_path, root).await {
-            Ok(network) => network,
-            Err(message) => {
-                // Advisory, as `post-check` warns: the tool already ran.
-                eprintln!("phronesis: WARNING — {message}");
-                journal_supported_post(payload, &file_path, inflight_ts).await;
-                return warn_decision(message);
-            }
-        };
+    let network = match build_post_network(
+        &loaded.rules,
+        &loaded.override_facts,
+        (call.tool_name, &file_path),
+        root,
+    )
+    .await
+    {
+        Ok(network) => network,
+        Err(message) => {
+            // Advisory, as `post-check` warns: the tool already ran.
+            eprintln!("phronesis: WARNING — {message}");
+            journal_supported_post(payload, &file_path, inflight_ts).await;
+            return warn_decision(message);
+        }
+    };
 
     let command = if call.tool_name == "Bash" {
         extract_bash_command(payload)
@@ -1308,7 +1343,13 @@ async fn evaluate_post(payload: &CodexPayload, root: &Path) -> CodexDecision {
         return warn_decision(error.to_string());
     }
 
-    match fire_verdict(&network, root).await {
+    let verdict = match fire_verdict(&network, root).await {
+        Ok(verdict) if call.tool_name == "apply_patch" => {
+            patch_facts::evaluate_post(&call, &loaded, root, verdict).await
+        }
+        other => other,
+    };
+    match verdict {
         Ok(verdict) => verdict.finish_post(&call, inflight_ts).await,
         Err(message) => {
             journal_supported_post(payload, &file_path, inflight_ts).await;
@@ -1440,14 +1481,14 @@ async fn build_context_body(root: &Path, kind: ContextKind) -> String {
 async fn build_pre_network(
     rules: &[phr::Rule],
     override_facts: &[phr::Fact],
-    file_path: &str,
+    (tool_name, file_path): (&str, &str),
     root: &Path,
 ) -> Result<(phr::ReteNetwork, std::collections::BTreeSet<phr::RuleId>), CodexDecision> {
     let net = crate::hook::build_rule_network(crate::hook::RuleNetworkInput {
         rules,
         override_facts,
         file_path,
-        tool_name: "Bash",
+        tool_name,
         phase: "pre",
         project_root: root,
     })
@@ -1510,14 +1551,14 @@ async fn assert_structural_facts(
 async fn build_post_network(
     rules: &[phr::Rule],
     override_facts: &[phr::Fact],
-    file_path: &str,
+    (tool_name, file_path): (&str, &str),
     root: &Path,
 ) -> Result<phr::ReteNetwork, String> {
     let net = crate::hook::build_rule_network(crate::hook::RuleNetworkInput {
         rules,
         override_facts,
         file_path,
-        tool_name: "Bash",
+        tool_name,
         phase: "post",
         project_root: root,
     })

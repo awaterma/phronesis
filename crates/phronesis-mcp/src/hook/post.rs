@@ -370,16 +370,16 @@ fn read_disk_content(file_path: &str) -> Result<Option<String>, PathViolation> {
 /// values facts, and TDD test-existence facts.  Logs the specific error message
 /// to stderr on failure and returns `Err` — the caller maps that to
 /// `process::exit(1)`.
-struct PostContentInput<'a> {
-    file_path: &'a str,
-    content: &'a str,
-    content_patterns: &'a [String],
-    missing_patterns: &'a [String],
-    rule_predicates: &'a HashSet<String>,
-    registry: &'a crate::language_packs::PackRegistry,
+pub(crate) struct PostContentInput<'a> {
+    pub(crate) file_path: &'a str,
+    pub(crate) content: &'a str,
+    pub(crate) content_patterns: &'a [String],
+    pub(crate) missing_patterns: &'a [String],
+    pub(crate) rule_predicates: &'a HashSet<String>,
+    pub(crate) registry: &'a crate::language_packs::PackRegistry,
 }
 
-async fn assert_post_content_facts(
+pub(crate) async fn assert_post_content_facts(
     network: &phr::ReteNetwork,
     input: PostContentInput<'_>,
 ) -> Result<(), HookError> {

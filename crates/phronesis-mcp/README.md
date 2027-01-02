@@ -171,6 +171,15 @@ and can expose other local or MCP tools. Phronesis v0.30 governs only `Bash` and
 absolute path: rules see it relative to the project. A patch path that contains
 `..` or leaves the project, also through a symlink, is refused.
 
+Rules see the same facts for a patch as for a Claude Code edit: syntax facts
+such as `rust_governed_invocation`, added and removed functions and imports,
+and coverage evidence. Before the edit, syntax facts are limited to what the
+patch adds: code that was already in the file does not get a patch refused, and
+neither does replacing one `.unwrap()` with another in the same function. A
+patch that does not match the file is judged on its added lines alone. After
+the edit, each patched file is checked as it is on disk. The `change_type` of a
+patch is `apply_patch`.
+
 The Codex adapter always exits 0 after producing valid JSON. A pre-tool block
 is represented by `hookSpecificOutput.permissionDecision = "deny"`; an
 advisory is represented by `additionalContext` or `systemMessage`. This keeps
