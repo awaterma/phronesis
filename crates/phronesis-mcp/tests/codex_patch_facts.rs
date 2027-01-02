@@ -181,6 +181,10 @@ fn starter_rules_fire_for_a_codex_patch_as_they_do_for_a_claude_write() {
         ("yaml", "a.yaml", "a: 1\na: 2\nb:\n  <<: {x: 1}\n", 1),
         ("go", "a.go", "package a\nimport . \"fmt\"\n", 1),
     ] {
+        // A build without the Go grammar installs the pack but cannot parse.
+        if pack == "go" && !cfg!(feature = "go-grammar") {
+            continue;
+        }
         let claude = starter_project(pack);
         let call = json!({"tool_name": "Write",
             "tool_input": {"file_path": path, "content": source}})
