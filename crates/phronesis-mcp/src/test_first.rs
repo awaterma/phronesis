@@ -39,7 +39,7 @@ const UNRELATED_TAG: &str = "test_first:unrelated:";
 /// Commits searched for the last one that changed source code.
 const MAX_COMMITS: &str = "200";
 
-const NO_RUN: &str = "No failing test run has been seen since the last commit that changed source.";
+const NO_RUN: &str = "No failing test run has been seen since the last commit that changed source. If your new test did fail, or did not compile because the code it needs is missing, run it again with nothing filtering its output (no pipe to tail or grep): the failure has to be visible to count.";
 const UNRELATED: &str = "The last failing run did not show a failure in a test that is new or changed since the last commit that changed source. If your test did fail, rerun it with its output unfiltered.";
 const NO_GIT: &str = "This project is not in a git repository, so new tests cannot be told from old ones; run `git init`.";
 
